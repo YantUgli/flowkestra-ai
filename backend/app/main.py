@@ -1,0 +1,41 @@
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.config import pengaturan
+from app.db.koneksi import mesin
+
+log = logging.getLogger("flowkestra")
+
+app = FastAPI(title="Flowkestra API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[pengaturan().frontend_origin],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/v1/sehat")
+def sehat():
+    """Cek backend dan database."""
+    try:
+        with mesin().connect() as koneksi:
+            koneksi.execute(text("select 1"))
+    except SQLAlchemyError:
+        log.exception("Database tidak dapat dihubungi")
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": {
+                    "kode": "DATABASE_TIDAK_TERHUBUNG",
+                    "pesan": "Database belum dapat dihubungi. Coba lagi sebentar.",
+                    "rincian": [],
+                }
+            },
+        )
+    return {"status": "ok", "database": "ok"}
