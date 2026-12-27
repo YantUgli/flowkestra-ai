@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BERKAS_ENV = Path(__file__).resolve().parents[1] / ".env"
@@ -14,6 +15,8 @@ class Pengaturan(BaseSettings):
     database_url: str
     database_url_unpooled: str
     frontend_origin: str = "http://localhost:3000"
+    token_secret: SecretStr = Field(min_length=32)
+    room_process_limit: int = 40
 
 
 @lru_cache

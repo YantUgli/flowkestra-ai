@@ -53,6 +53,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:tes@localhost:5432/postgres
       DATABASE_URL_UNPOOLED: postgresql://postgres:tes@localhost:5432/postgres
+      TOKEN_SECRET: ini-bukan-rahasia-sungguhan-hanya-untuk-ci-0123456789abcdef
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
