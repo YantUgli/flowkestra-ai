@@ -1,0 +1,47 @@
+name: Tes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: tes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:tes@localhost:5432/postgres
+      DATABASE_URL_UNPOOLED: postgresql://postgres:tes@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Migrasi tidak bercabang
+        run: test "$(alembic heads | wc -l)" -eq 1
+      - run: alembic upgrade head
+      - run: pytest -q
+      - name: Kontrak API sudah diperbarui
+        run: |
+          python skrip/buat_kontrak.py
+          git diff --exit-code ../kontrak

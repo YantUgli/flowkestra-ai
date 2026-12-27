@@ -1,0 +1,26 @@
+{
+  "info": {
+    "title": "Flowkestra API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/sehat": {
+      "get": {
+        "description": "Cek backend dan database.",
+        "operationId": "sehat_api_v1_sehat_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sehat"
+      }
+    }
+  }
+}
