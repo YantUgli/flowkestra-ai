@@ -16,7 +16,8 @@ git push -u origin tugas/3.4-layar-chat
 - Satu tugas, satu branch, satu pemegang. Usahakan selesai dalam satu hari.
 - Kalau `git pull --ff-only` gagal, berarti ada commit di `main` lokal. Pindahkan ke branch, jangan dipaksa.
 - Branch yang sudah di-push tidak di-rebase dan tidak di-force push.
-- Pekerjaan paralel dengan beberapa AI agent memakai `git worktree`, satu folder per branch.
+- Pekerjaan paralel memakai `git worktree`, satu folder per branch.
+- Perbaikan kecil tanpa nomor tugas memakai branch `perbaikan/<nama-singkat>`.
 
 ## Commit
 
@@ -37,6 +38,8 @@ feat(frontend): tambah layar chat (3.4)
 
 Cakupan: `backend`, `frontend`, `kontrak`, atau `migrasi`. Angka di belakang adalah nomor tugas.
 
+Satu commit punya satu penulis, jadi pesan commit tidak memuat `Co-authored-by`. Kalau tes `kebersihan` menemukannya, pindahkan perubahan ke branch baru dengan `git merge --squash`.
+
 ## Pull request
 
 - Usahakan 100–300 baris, di luar berkas yang dihasilkan otomatis. Kalau lebih besar, pecah.
@@ -44,7 +47,7 @@ Cakupan: `backend`, `frontend`, `kontrak`, atau `migrasi`. Angka di belakang ada
 - Tes otomatis harus lulus. Digabung dengan **Squash and merge**, lalu branch dihapus.
 - Respons review paling lambat 2 jam. Setelah itu, pembuat boleh menggabungkannya sendiri.
 - Perubahan di `kontrak/`, `backend/migrasi/`, dan komponen bersama frontend selalu menunggu persetujuan satu orang lain.
-- Pembuat pull request harus bisa menjelaskan kodenya, termasuk yang ditulis AI.
+- Pembuat pull request harus sudah membaca seluruh kodenya dan bisa menjelaskannya.
 
 ## Kalau terjadi konflik
 
