@@ -1,10 +1,212 @@
 {
+  "components": {
+    "schemas": {
+      "AccountInfo": {
+        "properties": {
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "owner",
+              "kreatif",
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "peran",
+          "nama",
+          "token"
+        ],
+        "title": "AccountInfo",
+        "type": "object"
+      },
+      "CompanyInfo": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nama"
+        ],
+        "title": "CompanyInfo",
+        "type": "object"
+      },
+      "DemoResponse": {
+        "properties": {
+          "akun": {
+            "items": {
+              "$ref": "#/components/schemas/AccountInfo"
+            },
+            "title": "Akun",
+            "type": "array"
+          },
+          "perusahaan": {
+            "$ref": "#/components/schemas/CompanyInfo"
+          },
+          "sisa_proses_ai": {
+            "title": "Sisa Proses Ai",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "perusahaan",
+          "akun",
+          "sisa_proses_ai"
+        ],
+        "title": "DemoResponse",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "kode": {
+            "title": "Kode",
+            "type": "string"
+          },
+          "pesan": {
+            "title": "Pesan",
+            "type": "string"
+          },
+          "rincian": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rincian",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kode",
+          "pesan",
+          "rincian"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "MeResponse": {
+        "properties": {
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "owner",
+              "kreatif",
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          },
+          "perusahaan": {
+            "$ref": "#/components/schemas/CompanyInfo"
+          }
+        },
+        "required": [
+          "nama",
+          "peran",
+          "perusahaan"
+        ],
+        "title": "MeResponse",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
   "info": {
     "title": "Flowkestra API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/demo": {
+      "post": {
+        "description": "Membuat satu perusahaan dan empat akun, lalu membalas empat token.",
+        "operationId": "create_demo_room_api_v1_demo_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Demo Room"
+      }
+    },
+    "/api/v1/saya": {
+      "get": {
+        "description": "Membaca nama, peran, dan perusahaan dari token.",
+        "operationId": "read_me_api_v1_saya_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Me"
+      }
+    },
     "/api/v1/sehat": {
       "get": {
         "description": "Cek backend dan database.",

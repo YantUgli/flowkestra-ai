@@ -6,6 +6,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.demo import router as demo_router
+from app.api.errors import ApiError, handle_api_error
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
@@ -18,6 +20,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(demo_router, prefix="/api/v1")
+app.add_exception_handler(ApiError, handle_api_error)
 
 
 @app.get("/api/v1/sehat")
