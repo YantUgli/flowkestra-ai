@@ -222,6 +222,22 @@ export interface FinanceNote {
   statusTinjauan: "menunggu" | "sesuai_batas" | "perlu_penyesuaian";
 }
 
+export interface CopilotImageAttachment {
+  id: string;
+  nama: string;
+  ukuranByte: number;
+  url: string;
+}
+
+export interface CopilotAudioAttachment {
+  id: string;
+  nama: string;
+  durasiDetik: number;
+  url: string;
+  transkrip?: string;
+  simulasi?: boolean;
+}
+
 export interface CopilotMessage {
   id: string;
   pengirim: "pengguna" | "ai";
@@ -229,6 +245,8 @@ export interface CopilotMessage {
   konteksRoute: string;
   teks: string;
   langkahTool?: string[];
+  gambar?: CopilotImageAttachment[];
+  suara?: CopilotAudioAttachment;
   waktu: string;
 }
 

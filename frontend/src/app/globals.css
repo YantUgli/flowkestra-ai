@@ -270,6 +270,24 @@
   }
 }
 
+@keyframes fk-rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.fk-rec-dot {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fk-rec-pulse 1.2s ease-in-out infinite;
+  }
+}
+
 /* Route transitions stay scoped when NOT running a full-viewport theme circular reveal */
 html:not([data-theme-switching="true"]) .fk-main-canvas {
   view-transition-name: main-canvas;

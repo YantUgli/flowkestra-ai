@@ -651,7 +651,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[332px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
+          className="fixed inset-y-0 right-0 z-20 hidden w-[348px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"
@@ -678,7 +678,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div
         className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[248px] ${
-          desktopAiOpen ? "xl:pr-[332px]" : ""
+          desktopAiOpen ? "xl:pr-[348px]" : ""
         }`}
       >
         <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:px-6">

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { createIdempotencyGuard } from "@/api/idempotency";
+import { formatDurationSeconds } from "./copilotMedia";
 import {
   computeNextThemePreference,
   notifyThemeSubscribers,
@@ -53,6 +54,8 @@ import type {
   BriefResponse,
   CampaignLinkItem,
   ChatMessage,
+  CopilotAudioAttachment,
+  CopilotImageAttachment,
   CopilotMessage,
   CustomerItem,
   EvaluationResponse,
@@ -168,7 +171,15 @@ interface AppState {
   financeNote: FinanceNote;
   updateFinanceNote: (patch: Partial<FinanceNote>) => void;
   copilotMessages: CopilotMessage[];
-  runCopilotPrompt: (route: string, prompt: string) => void;
+  runCopilotPrompt: (
+    route: string,
+    prompt: string,
+    attachments?: {
+      gambar?: CopilotImageAttachment[];
+      suara?: CopilotAudioAttachment;
+    },
+  ) => void;
+  clearCopilotChat: () => void;
   logs: LogItem[];
   resetDemo: () => void;
 }
@@ -914,21 +925,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const runCopilotPrompt = useCallback(
-    (route: string, prompt: string) => {
+    (
+      route: string,
+      prompt: string,
+      attachments?: {
+        gambar?: CopilotImageAttachment[];
+        suara?: CopilotAudioAttachment;
+      },
+    ) => {
       const trimmed = prompt.trim();
-      if (!trimmed) return;
-      if (!guardRef.current.tryAcquire(`copilot:${route}:${trimmed}`)) return;
+      const hasImages = Boolean(attachments?.gambar && attachments.gambar.length > 0);
+      const hasAudio = Boolean(attachments?.suara);
+      if (!trimmed && !hasImages && !hasAudio) return;
 
-      const lower = trimmed.toLowerCase();
+      const mediaKey = [
+        ...(attachments?.gambar?.map((g) => g.id) ?? []),
+        attachments?.suara?.id ?? "",
+      ].join(",");
+      if (!guardRef.current.tryAcquire(`copilot:${route}:${trimmed}:${mediaKey}`)) {
+        return;
+      }
+
+      const spokenText = attachments?.suara?.transkrip?.trim() ?? "";
+      const effectivePrompt = trimmed || spokenText;
+      const lower = effectivePrompt.toLowerCase();
       const agent = subAgents.find((a) => a.id === activeAgentId) ?? subAgents[0];
       const contextLabel = getRouteContextLabel(route, activeStrategyStage);
+
+      const userDisplayText =
+        trimmed ||
+        (hasAudio && hasImages
+          ? `Mengirim pesan suara (${formatDurationSeconds(attachments!.suara!.durasiDetik)}) dan ${attachments!.gambar!.length} gambar`
+          : hasAudio
+            ? `Mengirim pesan suara (${formatDurationSeconds(attachments!.suara!.durasiDetik)})`
+            : `Mengirim ${attachments!.gambar!.length} gambar untuk ditinjau`);
 
       const userEntry: CopilotMessage = {
         id: nextId("cp"),
         pengirim: "pengguna",
         agentNama: agent.nama,
         konteksRoute: route,
-        teks: trimmed,
+        teks: userDisplayText,
+        gambar: attachments?.gambar,
+        suara: attachments?.suara,
         waktu: "Baru saja",
       };
 
@@ -959,8 +998,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const ruleSnippet = agent.aturan.split(".")[0];
       let replyText = "";
       let steps: string[] = [`Membaca memori ${companyName}`, `Aturan: ${agent.nama}`];
+      if (hasImages && attachments?.gambar) {
+        steps = [
+          ...steps,
+          `Menerima ${attachments.gambar.length} lampiran gambar (${attachments.gambar.map((g) => g.nama).join(", ")})`,
+        ];
+      }
+      if (hasAudio && attachments?.suara) {
+        steps = [
+          ...steps,
+          `Menerima pesan suara (${formatDurationSeconds(attachments.suara.durasiDetik)})`,
+        ];
+      }
 
-      if (route === "/") {
+      if (route === "/" && !hasImages && (!hasAudio || Boolean(spokenText))) {
         const snapshot = structuredClone(strategyBlocks);
         const stageMeta = STRATEGY_STAGE_META[activeStrategyStage];
         const targetBlock = strategyBlocks.find((b) => b.tahap === activeStrategyStage);
@@ -988,13 +1039,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setStrategyBlocks(snapshot),
         );
       } else if (route.startsWith("/brief")) {
-        const parsedAmount = extractBudgetFromPrompt(trimmed) ?? 2500000;
-        if (lower.includes("anggaran") || lower.includes("budget") || extractBudgetFromPrompt(trimmed)) {
+        const parsedAmount = extractBudgetFromPrompt(effectivePrompt) ?? 2500000;
+        if (
+          lower.includes("anggaran") ||
+          lower.includes("budget") ||
+          extractBudgetFromPrompt(effectivePrompt)
+        ) {
           if (activeRole === "kreatif") {
             const snapshot = structuredClone(briefs);
             const res = fillBriefBudget(parsedAmount);
             if (res.ok) {
-              steps = [...steps, `Mengisi anggaran Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}`];
+              steps = [
+                ...steps,
+                `Mengisi anggaran Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}`,
+              ];
               replyText = `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}. Brief siap Anda ajukan ke Owner.`;
               pushToast("Anggaran brief diisi AI.", () => setBriefs(snapshot));
             } else {
@@ -1003,6 +1061,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           } else {
             replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif untuk mengubah draf brief.`;
           }
+        } else if (hasImages) {
+          replyText = `${agent.nama} mencatat lampiran gambar sebagai referensi visual brief. Pastikan materi tetap mengacu harga promo Rp116.100, diskon 10%, dan kode GLOW10.`;
         } else {
           replyText = `${agent.nama} siap membantu brief Serum Januari. Tulis nominal anggaran (mis. "isi anggaran 2500000") untuk mengedit kanvas.`;
         }
@@ -1046,6 +1106,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         generateEvaluationSummary();
         steps = [...steps, "Menulis penjelasan evaluasi Desember"];
         replyText = "Penjelasan evaluasi campaign Desember sudah ditulis ke kanvas.";
+      } else if (hasImages && attachments?.gambar) {
+        const names = attachments.gambar.map((g) => g.nama).join(", ");
+        replyText = `${agent.nama} menerima ${attachments.gambar.length} gambar (${names}) pada konteks ${contextLabel}. Menurut aturan aktif (${ruleSnippet}), pastikan materi memuat diskon 10%, harga promo Rp116.100, serta kode GLOW10. Analisis isi gambar oleh model AI aktif saat tersambung ke backend.`;
+      } else if (hasAudio && attachments?.suara) {
+        replyText = `Pesan suara (${formatDurationSeconds(attachments.suara.durasiDetik)}) diterima pada konteks ${contextLabel}.${
+          spokenText
+            ? ` Transkrip: "${spokenText}".`
+            : " Transkripsi suara oleh AI terhubung pada tugas backend."
+        }`;
       } else {
         replyText = `${agent.nama} membaca konteks ${contextLabel}. Buka Dashboard, Brief, Caption, Meeting, Finance, atau Evaluasi untuk mengedit draf langsung di kanvas.`;
       }
@@ -1089,6 +1158,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateStrategyBlock,
     ],
   );
+
+  const clearCopilotChat = useCallback(() => {
+    const prevSnapshot = structuredClone(copilotMessages);
+    setCopilotMessages(createInitialCopilotMessages());
+    pushToast("Riwayat chat AI dibersihkan.", () =>
+      setCopilotMessages(prevSnapshot),
+    );
+  }, [copilotMessages, pushToast]);
 
   const resetDemo = useCallback(() => {
     setCompanyName(MOCK_DEMO.perusahaan.nama);
@@ -1185,6 +1262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateFinanceNote,
       copilotMessages,
       runCopilotPrompt,
+      clearCopilotChat,
       logs,
       resetDemo,
     }),
@@ -1200,6 +1278,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       briefChat,
       briefs,
       captionAsset,
+      clearCopilotChat,
       commandOpen,
       companyName,
       completeOnboarding,
