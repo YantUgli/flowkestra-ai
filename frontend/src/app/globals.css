@@ -26,7 +26,6 @@
     background-color: var(--fk-bg-secondary);
     color: var(--fk-text-primary);
     font-family: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif;
-    /* Keep predictive OS back gesture natural without clipping horizontal root */
     overscroll-behavior-x: auto;
     scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
@@ -59,7 +58,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Pointer affordance set once in base layer */
   a[href],
   button:not(:disabled),
   summary,
@@ -77,18 +75,11 @@
     cursor: not-allowed;
   }
 
-  /* Accessible focus rings */
   :focus-visible {
     outline: 2px solid var(--fk-blue-600);
     outline-offset: 2px;
   }
 
-  [data-surface="dark"] :focus-visible {
-    outline: 2px solid var(--fk-focus-on-dark);
-    outline-offset: 2px;
-  }
-
-  /* Native modal scroll containment */
   dialog:modal {
     overscroll-behavior: contain;
   }
@@ -123,16 +114,16 @@
   }
 }
 
-/* Eased dark sidebar gradient (6 smooth stops) */
+/* Eased theme-consistent sidebar gradient */
 .fk-sidebar-eased {
+  background-color: var(--fk-bg-sidebar);
   background-image: linear-gradient(
     180deg,
-    #0b1020 0%,
-    #0c1122 22%,
-    #0d1325 46%,
-    #0e1529 70%,
-    #0f162b 88%,
-    #0e1529 100%
+    var(--fk-sidebar-stop-1) 0%,
+    var(--fk-sidebar-stop-2) 26%,
+    var(--fk-sidebar-stop-3) 52%,
+    var(--fk-sidebar-stop-4) 76%,
+    var(--fk-sidebar-stop-5) 100%
   );
 }
 
@@ -152,52 +143,34 @@
   inset: -6px;
 }
 
-/* Refined scrollbars matching light and dark surfaces */
+/* Refined scrollbars automatically adapting to active color-scheme (never transitioned) */
 .fk-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--fk-scroll-thumb) transparent;
 }
 
-.fk-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+@supports not (scrollbar-color: auto) {
+  .fk-scroll {
+    scrollbar-width: auto;
+  }
 
-.fk-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
+  .fk-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
 
-.fk-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 9999px;
-}
+  .fk-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-.fk-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
-}
+  .fk-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--fk-scroll-thumb);
+    border-radius: 9999px;
+  }
 
-.fk-dark-scroll {
-  color-scheme: dark;
-  scrollbar-width: thin;
-  scrollbar-color: #2c3a5e transparent;
-}
-
-.fk-dark-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.fk-dark-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.fk-dark-scroll::-webkit-scrollbar-thumb {
-  background-color: #2c3a5e;
-  border-radius: 9999px;
-}
-
-.fk-dark-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #425480;
+  .fk-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--fk-scroll-thumb-hover);
+  }
 }
 
 /* Safe-area padding utilities */
@@ -217,11 +190,66 @@
   }
 }
 
-/* Interruptible UI motion helpers */
+/* Interruptible motion helpers (no color transitions on static surfaces to keep view-transition wipes crisp) */
 .fk-interactive {
   transition-property: transform, opacity, background-color, border-color, color, box-shadow;
   transition-duration: var(--fk-dur-fast);
   transition-timing-function: var(--fk-ease-flow);
+}
+
+/* Sun-to-Moon Morphing SVG animations (interruptible mid-flight) */
+.fk-sun-core,
+.fk-moon-cutout,
+.fk-sun-rays,
+.fk-moon-stars {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition-property: transform, opacity;
+  transition-duration: 460ms;
+  transition-timing-function: cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+.fk-sun-core {
+  transform-origin: 12px 12px;
+  transform: scale(1) rotate(0deg);
+}
+
+.fk-sun-core[data-dark="true"] {
+  transform: scale(1.62) rotate(-18deg);
+}
+
+.fk-moon-cutout {
+  transform-origin: 12px 12px;
+  transform: translate(11px, -11px) scale(0.01);
+}
+
+.fk-moon-cutout[data-dark="true"] {
+  transform: translate(4.8px, -3.8px) scale(1);
+}
+
+.fk-sun-rays {
+  transform-origin: 12px 12px;
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  transition-duration: 380ms;
+}
+
+.fk-sun-rays[data-dark="true"] {
+  opacity: 0;
+  transform: scale(0.25) rotate(85deg);
+}
+
+.fk-moon-stars {
+  transform-origin: 19px 7px;
+  opacity: 0;
+  transform: scale(0.2) rotate(-25deg);
+  color: var(--fk-blue-700);
+}
+
+.fk-moon-stars[data-dark="true"] {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  transition-delay: 110ms;
 }
 
 /* Toast entrance */
@@ -237,11 +265,13 @@
 }
 
 .fk-toast-enter {
-  animation: fk-toast-in var(--fk-dur-standard) var(--fk-ease-flow) both;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fk-toast-in var(--fk-dur-standard) var(--fk-ease-flow) both;
+  }
 }
 
-/* View Transitions between routes */
-.fk-main-canvas {
+/* Route transitions stay scoped when NOT running a full-viewport theme circular reveal */
+html:not([data-theme-switching="true"]) .fk-main-canvas {
   view-transition-name: main-canvas;
 }
 
@@ -251,10 +281,24 @@
   animation-timing-function: var(--fk-ease-flow);
 }
 
+/* Full-viewport circular clip-path wipe when toggling Light <-> Dark */
+html[data-theme-switching="true"]::view-transition-old(root),
+html[data-theme-switching="true"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-switching="true"]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-switching="true"]::view-transition-new(root) {
+  z-index: 2;
+}
+
 /* Native <dialog> swipe-to-dismiss drawers */
 .fk-drawer {
   --drawer-width: min(276px, 84dvw, 100dvw - 24px);
-  --drawer-backdrop: 0.46;
   inset: 0;
   width: auto;
   height: auto;
@@ -268,7 +312,7 @@
 }
 
 .fk-drawer::backdrop {
-  background: rgba(11, 16, 32, var(--drawer-backdrop));
+  background: var(--fk-backdrop);
 }
 
 .fk-drawer-scroller {
@@ -299,8 +343,8 @@
 
 .fk-drawer-sheet {
   height: 100svh;
-  background-color: var(--fk-deep-ink);
-  color: #fff;
+  background-color: var(--fk-bg-sidebar);
+  color: var(--fk-text-primary);
   overflow-y: auto;
   scroll-snap-align: start;
   box-shadow: var(--fk-shadow-float);
@@ -333,7 +377,7 @@
 
 .fk-drawer-sheet-right {
   height: 100svh;
-  background-color: #ffffff;
+  background-color: var(--fk-bg-card);
   color: var(--fk-text-primary);
   overflow-y: auto;
   scroll-snap-align: end;
@@ -359,7 +403,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: var(--fk-bg-primary);
+  background-color: var(--fk-bg-card);
 }
 
 @container (width < 600px) {
@@ -413,15 +457,13 @@
   }
 }
 
-/* Reduced motion */
+/* Reduced motion: dampen spatial/transform motion selectively without breaking states */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 80ms !important;
-    scroll-behavior: auto !important;
+  .fk-sun-core,
+  .fk-moon-cutout,
+  .fk-sun-rays,
+  .fk-moon-stars {
+    transition-duration: 90ms;
   }
 
   ::view-transition-group(*),

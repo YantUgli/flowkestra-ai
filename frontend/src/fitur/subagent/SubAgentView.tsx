@@ -163,7 +163,7 @@ export function SubAgentView() {
                 value={nama}
                 onChange={(event) => setNama(event.target.value)}
                 placeholder="Contoh: Agent Visual Skincare"
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
               />
             </div>
 
@@ -175,7 +175,7 @@ export function SubAgentView() {
                 id="sa-role"
                 value={peranSasaran}
                 onChange={(event) => setPeranSasaran(event.target.value as Role | "semua")}
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
               >
                 {TARGET_ROLES.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -195,7 +195,7 @@ export function SubAgentView() {
                 value={ringkasan}
                 onChange={(event) => setRingkasan(event.target.value)}
                 placeholder="Contoh: Menyusun arahan layout dan warna carousel"
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
               />
             </div>
 
@@ -209,7 +209,7 @@ export function SubAgentView() {
                 value={aturan}
                 onChange={(event) => setAturan(event.target.value)}
                 placeholder="Contoh: Selalu pakai kontras teks minimal 4.5:1, satu pesan utama per slide, dan jangan ubah harga promo."
-                className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3.5 text-sm leading-relaxed"
+                className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)]"
               />
             </div>
 

@@ -70,7 +70,7 @@ export function TugasView() {
               onClick={() => setTabRole(role)}
               className={`fk-frame-inner fk-interactive min-h-[40px] px-4 text-sm font-semibold ${
                 active
-                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -159,7 +159,7 @@ export function TugasView() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Tanya batas diskon atau kode promo"
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
             />
             <Button type="submit" variant="ai">
               Kirim

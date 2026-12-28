@@ -114,7 +114,7 @@ export function PersetujuanView() {
               onClick={() => setActiveBriefIndex(index)}
               className={`fk-frame-inner fk-interactive inline-flex min-h-[40px] items-center gap-2 px-3.5 text-sm font-semibold ${
                 active
-                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -216,7 +216,7 @@ export function PersetujuanView() {
             onChange={(event) => setNote(event.target.value)}
             disabled={!isOwner}
             placeholder="Contoh: Target order diturunkan ke 40"
-            className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+            className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
           />
           <p className="font-numeric mt-1 text-right text-xs text-[var(--fk-text-secondary)]">
             {note.length} / 1.000

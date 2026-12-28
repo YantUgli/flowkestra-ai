@@ -29,7 +29,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0B1020",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1020" },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -52,6 +55,9 @@ export const metadata: Metadata = {
   },
 };
 
+const COLOR_SCHEME_INIT_SCRIPT =
+  'try{var m=localStorage.getItem("fk-color-scheme");if(m==="light"||m==="dark"){var e=document.querySelector(\'meta[name="color-scheme"]\');if(e)e.setAttribute("content",m);}}catch(t){}';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -62,6 +68,10 @@ export default function RootLayout({
       lang="id"
       className={`${spaceGrotesk.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
     >
+      <head>
+        <meta name="color-scheme" content="light dark" suppressHydrationWarning />
+        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <AppProvider>
           <AppShell>{children}</AppShell>

@@ -7,9 +7,24 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createIdempotencyGuard } from "@/api/idempotency";
+import {
+  computeNextThemePreference,
+  notifyThemeSubscribers,
+  persistThemePreference,
+  readStoredThemePreference,
+  readSystemDark,
+  resolveTheme,
+  runThemeCircularReveal,
+  subscribeSystemDark,
+  subscribeThemePreference,
+  syncColorSchemeMeta,
+  type ResolvedTheme,
+  type ThemePreference,
+} from "./theme";
 import {
   INITIAL_FINANCE_NOTE,
   INITIAL_MEETING_MESSAGES,
@@ -68,6 +83,13 @@ interface AppState {
   activeRole: Role;
   setActiveRole: (role: Role) => void;
   sisaProsesAi: number;
+  themePreference: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  setThemePreference: (
+    pref: ThemePreference,
+    origin?: { x: number; y: number },
+  ) => void;
+  toggleTheme: (origin?: { x: number; y: number }) => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   commandOpen: boolean;
@@ -251,6 +273,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const idCounterRef = useRef(100);
   const guardRef = useRef(createIdempotencyGuard(1000));
+
+  const themePreference = useSyncExternalStore(
+    subscribeThemePreference,
+    readStoredThemePreference,
+    () => "system" as const,
+  );
+  const systemDark = useSyncExternalStore(
+    subscribeSystemDark,
+    readSystemDark,
+    () => false,
+  );
+  const resolvedTheme = resolveTheme(themePreference, systemDark);
+
+  const setThemePreference = useCallback(
+    (pref: ThemePreference, origin?: { x: number; y: number }) => {
+      runThemeCircularReveal({
+        origin,
+        applyDomUpdate: () => {
+          persistThemePreference(pref);
+          syncColorSchemeMeta(pref);
+          notifyThemeSubscribers();
+        },
+      });
+    },
+    [],
+  );
+
+  const toggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const nextPref = computeNextThemePreference(resolvedTheme, systemDark);
+      setThemePreference(nextPref, origin);
+    },
+    [resolvedTheme, setThemePreference, systemDark],
+  );
 
   const nextId = useCallback((prefix: string) => {
     idCounterRef.current += 1;
@@ -1070,6 +1126,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeRole,
       setActiveRole,
       sisaProsesAi,
+      themePreference,
+      resolvedTheme,
+      setThemePreference,
+      toggleTheme,
       viewMode,
       setViewMode,
       commandOpen,
@@ -1170,15 +1230,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       sendMeetingMessage,
       sendRoleChat,
       setActiveRole,
+      setThemePreference,
       sisaProsesAi,
       strategyBlocks,
       streamSteps,
       subAgents,
       submitBrief,
       tasks,
+      themePreference,
+      resolvedTheme,
       toast,
       toggleProfileConfirm,
       toggleTask,
+      toggleTheme,
       updateCaption,
       updateFinanceNote,
       updateMeetingNotes,

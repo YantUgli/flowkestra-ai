@@ -107,7 +107,7 @@ export function AiCopilotPanel({
   }
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="flex h-full flex-col bg-[var(--fk-bg-card)]">
       <div className="border-b border-[var(--fk-border-default)] px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -168,7 +168,7 @@ export function AiCopilotPanel({
               </span>
             </div>
             {msg.langkahTool && msg.langkahTool.length > 0 ? (
-              <ol className="space-y-1 pl-4 text-xs text-[var(--fk-purple-600)]">
+              <ol className="space-y-1 pl-4 text-xs text-[var(--fk-purple-text)]">
                 {msg.langkahTool.map((step, idx) => (
                   <li key={step} className="list-decimal">
                     {step}
@@ -192,7 +192,7 @@ export function AiCopilotPanel({
 
       <form
         onSubmit={handleSubmit}
-        className="border-t border-[var(--fk-border-default)] bg-white p-3.5"
+        className="border-t border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5"
       >
         {contextInfo.quickActions.length > 0 ? (
           <div className="mb-2.5 flex flex-wrap gap-1.5">
@@ -201,7 +201,7 @@ export function AiCopilotPanel({
                 key={action.label}
                 type="button"
                 onClick={() => runCopilotPrompt(pathname, action.prompt)}
-                className="fk-interactive min-h-[36px] rounded-full border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-3 text-xs font-semibold text-[var(--fk-purple-600)] hover:bg-[#EDE9FE]"
+                className="fk-interactive min-h-[36px] rounded-full border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-3 text-xs font-semibold text-[var(--fk-purple-text)] hover:opacity-90"
               >
                 {action.label}
               </button>

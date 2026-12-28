@@ -140,7 +140,7 @@ export function MeetingView() {
               value={messageDraft}
               onChange={(event) => setMessageDraft(event.target.value)}
               placeholder={`Kirim sebagai ${ROLE_META[activeRole].label}`}
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
             />
             <Button type="submit" variant="primary">
               Kirim pesan
@@ -164,7 +164,7 @@ export function MeetingView() {
             rows={11}
             value={meetingNotes}
             onChange={(event) => updateMeetingNotes(event.target.value, "pengguna")}
-            className="mt-3 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white"
+            className="mt-3 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
           />
         </Card>
       </div>

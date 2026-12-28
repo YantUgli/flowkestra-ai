@@ -153,13 +153,13 @@ export function EvaluasiView() {
 
           <div className="space-y-6">
             <Card dark>
-              <p className="text-xs font-semibold tracking-[0.06em] text-[var(--fk-deep-ink-muted)] uppercase">
+              <p className="text-xs font-semibold tracking-[0.06em] text-[var(--fk-text-secondary)] uppercase">
                 Omzet campaign Desember
               </p>
-              <p className="font-numeric mt-2 text-3xl font-medium text-white">
+              <p className="font-numeric mt-2 text-3xl font-medium text-[var(--fk-text-primary)]">
                 {formatRupiah(evaluation.omzet)}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-[var(--fk-deep-ink-muted)]">
+              <p className="mt-2 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
                 Dari order berkode promo pada laporan evaluasi Desember.
               </p>
             </Card>
@@ -269,7 +269,7 @@ export function EvaluasiView() {
               onChange={(event) => setKanalDraft(event.target.value)}
               disabled={!isMarketing}
               placeholder="Contoh: YouTube Shorts"
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
             <Button type="submit" variant="secondary" disabled={!isMarketing}>
               Buat tautan

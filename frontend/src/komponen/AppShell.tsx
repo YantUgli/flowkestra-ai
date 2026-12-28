@@ -34,6 +34,7 @@ import {
 } from "./icons";
 import { OnboardingWizard } from "./OnboardingWizard";
 import { isPointInSafeTriangle } from "./safeTriangle";
+import { ThemeToggle } from "./ThemeToggle";
 import { TransitionLink } from "./TransitionLink";
 import { UndoToast } from "./UndoToast";
 
@@ -127,14 +128,14 @@ function NavRow({
         aria-current={isActive ? "page" : undefined}
         className={`fk-interactive relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 text-sm ${
           isActive
-            ? "bg-[var(--fk-deep-ink-elevated)] font-semibold text-white"
-            : "font-medium text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
+            ? "bg-[var(--fk-bg-sidebar-elevated)] font-semibold text-[var(--fk-text-sidebar-active)]"
+            : "font-medium text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
         }`}
       >
         {isActive ? (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full bg-[#60A5FA]"
+            className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full bg-[var(--fk-blue-600)]"
           />
         ) : null}
         <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -218,7 +219,7 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
-        className="fk-interactive flex min-h-[48px] w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left hover:bg-[var(--fk-deep-ink-2)]"
+        className="fk-interactive flex min-h-[48px] w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left hover:bg-[var(--fk-bg-sidebar-hover)]"
       >
         <span
           aria-hidden="true"
@@ -227,10 +228,10 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
           {ROLE_META[activeRole].singkat}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-white">
+          <span className="block truncate text-sm font-semibold text-[var(--fk-text-sidebar-active)]">
             {ROLE_META[activeRole].label}
           </span>
-          <span className="block truncate text-xs text-[var(--fk-deep-ink-muted)]">
+          <span className="block truncate text-xs text-[var(--fk-text-sidebar-muted)]">
             {companyName}
           </span>
         </span>
@@ -241,9 +242,9 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
           ref={menuRef}
           role="menu"
           aria-label="Pilih peran aktif"
-          className="fk-squircle absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[14px] border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink-2)] p-1.5 shadow-[var(--fk-shadow-float)]"
+          className="fk-squircle absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
         >
-          <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-deep-ink-muted)]">
+          <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-text-secondary)]">
             Ganti peran
           </p>
           {accounts.map((acc) => {
@@ -260,20 +261,20 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
                 }}
                 className={`fk-interactive flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
                   selected
-                    ? "bg-[var(--fk-deep-ink-3)] font-semibold text-white"
-                    : "text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-3)] hover:text-white"
+                    ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
                 }`}
               >
                 <span className="truncate">{ROLE_META[acc.peran].label}</span>
                 {selected ? (
-                  <span aria-hidden="true" className="text-xs text-[#86EFAC]">
+                  <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
                     ✓
                   </span>
                 ) : null}
               </button>
             );
           })}
-          <div className="my-1 border-t border-[var(--fk-deep-ink-border)]" />
+          <div className="my-1 border-t border-[var(--fk-border-default)]" />
           <button
             type="button"
             role="menuitem"
@@ -282,7 +283,7 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
               onNavigate?.();
               setOnboardingOpen(true);
             }}
-            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-3)] hover:text-white"
+            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
           >
             Setup profil bisnis
           </button>
@@ -308,10 +309,7 @@ function SidebarContent({
   const extraItems = ALL_ROUTE_ITEMS.filter((item) => !roleHrefs.has(item.href));
 
   return (
-    <div
-      className="fk-sidebar-eased flex h-full flex-col px-3.5 py-4 text-white"
-      data-surface="dark"
-    >
+    <div className="fk-sidebar-eased flex h-full flex-col px-3.5 py-4 text-[var(--fk-text-primary)]">
       <div className="mb-6 flex items-center justify-between gap-2 px-2">
         <TransitionLink
           href="/"
@@ -326,7 +324,7 @@ function SidebarContent({
             priority
             className="shrink-0"
           />
-          <span className="font-display text-[17px] font-bold tracking-[0.04em] text-white">
+          <span className="font-display text-[17px] font-bold tracking-[0.04em] text-[var(--fk-text-sidebar-active)]">
             FLOWKESTRA
           </span>
         </TransitionLink>
@@ -335,14 +333,14 @@ function SidebarContent({
             type="button"
             onClick={onClose}
             aria-label="Tutup menu"
-            className="fk-hit-slop inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
+            className="fk-hit-slop inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
           >
             <IconClose className="h-5 w-5" />
           </button>
         ) : null}
       </div>
 
-      <nav aria-label="Navigasi utama" className="fk-dark-scroll flex-1 space-y-6 overflow-y-auto">
+      <nav aria-label="Navigasi utama" className="fk-scroll flex-1 space-y-6 overflow-y-auto">
         <ul className="space-y-0.5">
           {WORKSPACE_ITEMS.map((item) => (
             <NavRow
@@ -369,7 +367,7 @@ function SidebarContent({
             type="button"
             aria-expanded={showOther}
             onClick={() => setShowOther((prev) => !prev)}
-            className="fk-interactive mt-1 flex min-h-[40px] w-full items-center justify-between rounded-[10px] px-3 text-xs font-medium text-[var(--fk-deep-ink-muted)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
+            className="fk-interactive mt-1 flex min-h-[40px] w-full items-center justify-between rounded-[10px] px-3 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
           >
             <span>{showOther ? "Tutup menu lain" : "Menu lain"}</span>
             <span aria-hidden="true">{showOther ? "−" : "+"}</span>
@@ -400,7 +398,7 @@ function SidebarContent({
         </ul>
       </nav>
 
-      <div className="mt-4 border-t border-[var(--fk-deep-ink-border)] pt-3">
+      <div className="mt-4 border-t border-[var(--fk-border-default)] pt-3">
         <RoleFlyout onNavigate={onNavigate} />
       </div>
     </div>
@@ -638,7 +636,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] lg:block">
         <SidebarContent />
       </aside>
 
@@ -653,7 +651,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[332px] border-l border-[var(--fk-border-default)] bg-white xl:block"
+          className="fixed inset-y-0 right-0 z-20 hidden w-[332px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"
@@ -683,7 +681,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           desktopAiOpen ? "xl:pr-[332px]" : ""
         }`}
       >
-        <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-white/95 px-4 pb-2 backdrop-blur-sm sm:px-6">
+        <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               ref={leftTriggerRef}
@@ -691,7 +689,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={openLeftDrawer}
               aria-expanded={leftDrawerOpen}
               aria-label="Buka menu navigasi"
-              className="fk-interactive inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)] lg:hidden"
+              className="fk-interactive inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] lg:hidden"
             >
               <IconMenu className="h-5 w-5" />
               <span className="hidden sm:inline">Menu</span>
@@ -709,10 +707,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="fk-interactive inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
             >
               <span>Cari...</span>
-              <kbd className="font-numeric hidden rounded-[6px] border border-[var(--fk-border-default)] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)] sm:inline">
+              <kbd className="font-numeric hidden rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)] sm:inline">
                 Ctrl K
               </kbd>
             </button>
+
+            <ThemeToggle />
 
             <button
               ref={rightTriggerRef}
@@ -733,7 +733,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
               className={`fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold xl:inline-flex ${
                 desktopAiOpen
-                  ? "border-[var(--fk-border-default)] bg-white text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  ? "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
                   : "border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)]"
               }`}
             >

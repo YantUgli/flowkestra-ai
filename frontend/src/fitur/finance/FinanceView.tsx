@@ -113,10 +113,10 @@ export function FinanceView() {
         </Card>
 
         <Card dark className="flex flex-col justify-center p-5 sm:p-5">
-          <p className="text-xs font-semibold tracking-[0.05em] text-[var(--fk-deep-ink-muted)] uppercase">
+          <p className="text-xs font-semibold tracking-[0.05em] text-[var(--fk-text-secondary)] uppercase">
             Omzet Desember
           </p>
-          <p className="font-numeric mt-1 text-xl font-medium text-white">
+          <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
             {formatRupiah(evaluation.omzet)}
           </p>
         </Card>
@@ -152,7 +152,7 @@ export function FinanceView() {
               onChange={(event) =>
                 updateFinanceNote({ biayaProduksiPerUnit: event.target.value })
               }
-              className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
           </div>
 
@@ -171,7 +171,7 @@ export function FinanceView() {
               onChange={(event) =>
                 updateFinanceNote({ catatanAnggaran: event.target.value })
               }
-              className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white disabled:opacity-70"
+              className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)] disabled:opacity-70"
             />
           </div>
 

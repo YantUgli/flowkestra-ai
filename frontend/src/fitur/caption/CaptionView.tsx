@@ -42,7 +42,7 @@ function CaptionEditorForm({
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value)}
           disabled={!isMarketing}
-          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white disabled:opacity-70"
+          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)] disabled:opacity-70"
         />
       </div>
 
@@ -62,7 +62,7 @@ function CaptionEditorForm({
           value={discountDraft}
           onChange={(event) => setDiscountDraft(event.target.value)}
           disabled={!isMarketing}
-          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
         />
       </div>
 

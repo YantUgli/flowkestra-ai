@@ -7,9 +7,9 @@ export type BadgeTone = "plan" | "ai" | "alert" | "growth" | "neutral";
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
   plan: "bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
-  ai: "bg-[var(--fk-purple-50)] text-[var(--fk-purple-600)]",
+  ai: "bg-[var(--fk-purple-50)] text-[var(--fk-purple-text)]",
   alert: "bg-[var(--fk-red-50)] text-[var(--fk-red-700)]",
-  growth: "bg-[var(--fk-green-50)] text-[var(--fk-green-700)]",
+  growth: "bg-[var(--fk-green-50)] text-[var(--fk-green-text)]",
   neutral: "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]",
 };
 
@@ -54,8 +54,7 @@ export function Card({
   if (dark) {
     return (
       <section
-        data-surface="dark"
-        className={`fk-squircle rounded-[var(--fk-radius-card)] border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] p-5 text-white sm:p-6 ${className}`}
+        className={`fk-squircle rounded-[var(--fk-radius-card)] border border-[var(--fk-border-highlight)] bg-[var(--fk-bg-highlight)] p-5 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)] sm:p-6 ${className}`}
       >
         {children}
       </section>
@@ -80,12 +79,12 @@ const BUTTON_CLASSES: Record<ButtonVariant, string> = {
   primary:
     "bg-[var(--fk-green-700)] text-white shadow-[var(--fk-shadow-cta)] hover:bg-[var(--fk-green-800)] active:translate-y-[0.5px] active:bg-[#14532D] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
   secondary:
-    "bg-white text-[var(--fk-text-primary)] border border-[var(--fk-border-default)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
+    "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] border border-[var(--fk-border-default)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
   ai: "bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
   danger:
-    "bg-[var(--fk-red-700)] text-white hover:bg-[#991B1B] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
+    "bg-[var(--fk-red-solid)] text-white hover:bg-[#991B1B] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   ghost:
-    "bg-transparent text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] active:bg-[#E2E8F0] disabled:text-[var(--fk-text-secondary)]",
+    "bg-transparent text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] active:bg-[var(--fk-border-default)] disabled:text-[var(--fk-text-secondary)]",
 };
 
 export function Button({
@@ -168,12 +167,12 @@ export function CanvasSkeleton({ label }: { label: string }) {
         <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
         <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
       </div>
-      <div className="rounded-[16px] border border-[var(--fk-border-default)] bg-white p-6">
+      <div className="rounded-[16px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-6">
         <div className="h-5 w-52 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
-        <div className="mt-2.5 h-4 w-3/4 animate-pulse rounded-[8px] bg-[#EEF2F8]" />
+        <div className="mt-2.5 h-4 w-3/4 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
         <div className="mt-6 space-y-3">
-          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[#EEF2F8]" />
-          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[#EEF2F8]" />
+          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[var(--fk-bg-subtle)]" />
+          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[var(--fk-bg-subtle)]" />
         </div>
       </div>
     </div>

@@ -216,7 +216,7 @@ export function PenjualanView() {
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-green-700)] bg-[var(--fk-green-50)] px-4 text-sm font-semibold text-[var(--fk-green-700)] hover:bg-[#DCFCE7]"
+                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-green-200)] bg-[var(--fk-green-50)] px-4 text-sm font-semibold text-[var(--fk-green-text)] hover:opacity-90"
               >
                 Buka pratinjau WhatsApp
               </a>
@@ -251,8 +251,8 @@ export function PenjualanView() {
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
             <label
               htmlFor="csv-order-input"
-              className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] ${
-                isSales ? "cursor-pointer hover:bg-[var(--fk-bg-secondary)]" : "opacity-60"
+              className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 text-sm font-semibold text-[var(--fk-text-primary)] ${
+                isSales ? "cursor-pointer hover:bg-[var(--fk-bg-subtle)]" : "opacity-60"
               }`}
             >
               Pilih berkas CSV order

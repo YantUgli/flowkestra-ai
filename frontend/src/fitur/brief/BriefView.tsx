@@ -199,7 +199,7 @@ export function BriefView() {
                 onChange={(event) => setBudgetInput(event.target.value)}
                 disabled={!isKreatif}
                 placeholder="Contoh: 2500000"
-                className="font-numeric min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+                className="font-numeric min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
               />
               <Button type="submit" variant="secondary" disabled={!isKreatif}>
                 Simpan anggaran
@@ -212,7 +212,7 @@ export function BriefView() {
           <h2 className="mb-3 text-base font-bold text-[var(--fk-text-primary)]">
             Riwayat penyusunan brief
           </h2>
-          <ol className="mb-4 space-y-1.5 text-sm text-[var(--fk-purple-600)]">
+          <ol className="mb-4 space-y-1.5 text-sm text-[var(--fk-purple-text)]">
             {streamSteps.map((step) => (
               <li key={step.urutan}>
                 <span className="font-numeric font-semibold">{step.urutan}.</span>{" "}

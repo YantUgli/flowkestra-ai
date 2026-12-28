@@ -82,7 +82,7 @@ export function RiwayatView() {
               aria-pressed={active}
               className={`fk-frame-inner fk-interactive min-h-[40px] whitespace-nowrap px-3.5 text-sm font-semibold ${
                 active
-                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -101,7 +101,7 @@ export function RiwayatView() {
             <button
               type="button"
               onClick={() => setFilter("semua")}
-              className="fk-interactive min-h-[44px] whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+              className="fk-interactive min-h-[44px] whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
             >
               Tampilkan semua kategori
             </button>

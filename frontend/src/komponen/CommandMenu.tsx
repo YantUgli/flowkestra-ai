@@ -33,6 +33,10 @@ export function CommandMenu({
     setActiveAgentId,
     setOnboardingOpen,
     resetDemo,
+    resolvedTheme,
+    themePreference,
+    toggleTheme,
+    setThemePreference,
   } = useAppState();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,6 +107,25 @@ export function CommandMenu({
         run: () => onToggleAi(),
       },
       {
+        id: "act-theme-toggle",
+        group: "Aksi",
+        label:
+          resolvedTheme === "dark"
+            ? "Ganti ke mode terang"
+            : "Ganti ke mode gelap",
+        run: () => toggleTheme(),
+      },
+      ...(themePreference !== "system"
+        ? [
+            {
+              id: "act-theme-system",
+              group: "Aksi",
+              label: "Ikuti tema sistem perangkat",
+              run: () => setThemePreference("system"),
+            },
+          ]
+        : []),
+      {
         id: "act-reset",
         group: "Aksi",
         label: "Ulang data contoh",
@@ -117,11 +140,15 @@ export function CommandMenu({
     activeRole,
     onToggleAi,
     resetDemo,
+    resolvedTheme,
     router,
     setActiveAgentId,
     setActiveRole,
     setOnboardingOpen,
+    setThemePreference,
     subAgents,
+    themePreference,
+    toggleTheme,
   ]);
 
   const filtered = useMemo(() => {
@@ -192,7 +219,7 @@ export function CommandMenu({
     <dialog
       ref={dialogRef}
       aria-labelledby="cmd-menu-label"
-      className="fk-squircle m-auto mt-[10svh] w-[min(540px,92dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-white p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[rgba(11,16,32,0.42)]"
+      className="fk-squircle m-auto mt-[10svh] w-[min(540px,92dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
     >
       <div className="flex items-center gap-2 border-b border-[var(--fk-border-default)] px-4 py-3">
         <label id="cmd-menu-label" htmlFor="cmd-menu-input" className="sr-only">
@@ -268,12 +295,12 @@ export function CommandMenu({
                     <span className="truncate">{item.label}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {item.hint ? (
-                        <span className="text-xs font-medium text-[var(--fk-green-700)]">
+                        <span className="text-xs font-medium text-[var(--fk-green-text)]">
                           {item.hint}
                         </span>
                       ) : null}
                       {item.shortcut ? (
-                        <kbd className="font-numeric rounded-[6px] border border-[var(--fk-border-default)] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)]">
+                        <kbd className="font-numeric rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)]">
                           {item.shortcut}
                         </kbd>
                       ) : null}

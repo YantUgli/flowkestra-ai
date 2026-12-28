@@ -107,7 +107,7 @@ export function OnboardingWizard() {
     <dialog
       ref={dialogRef}
       aria-labelledby="onboarding-title"
-      className="m-auto w-[min(640px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-white p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-overlay)] backdrop:bg-[rgba(11,16,32,0.5)]"
+      className="m-auto w-[min(640px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-overlay)] backdrop:bg-[var(--fk-backdrop)]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-[var(--fk-border-default)] px-5 py-4 sm:px-6">
         <div>
@@ -123,7 +123,7 @@ export function OnboardingWizard() {
           type="button"
           onClick={() => setOnboardingOpen(false)}
           aria-label="Tutup setup bisnis"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-white hover:bg-[var(--fk-bg-secondary)]"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] hover:bg-[var(--fk-bg-subtle)]"
         >
           <IconClose className="h-5 w-5" />
         </button>
@@ -133,7 +133,7 @@ export function OnboardingWizard() {
         {errorText ? (
           <div
             role="alert"
-            className="mb-4 rounded-[12px] border border-[#FECACA] bg-[var(--fk-red-50)] px-3.5 py-2.5 text-sm text-[var(--fk-red-700)]"
+            className="mb-4 rounded-[12px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-3.5 py-2.5 text-sm text-[var(--fk-red-700)]"
           >
             {errorText}
           </div>
@@ -141,8 +141,8 @@ export function OnboardingWizard() {
 
         {step === 1 ? (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[#DDD6FE] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
-              <p className="font-semibold text-[var(--fk-purple-600)]">
+            <div className="rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
+              <p className="font-semibold text-[var(--fk-purple-text)]">
                 Pertanyaan 1 dari AI
               </p>
               <p className="mt-1">
@@ -218,8 +218,8 @@ export function OnboardingWizard() {
 
         {step === 2 ? (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[#DDD6FE] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
-              <p className="font-semibold text-[var(--fk-purple-600)]">
+            <div className="rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
+              <p className="font-semibold text-[var(--fk-purple-text)]">
                 Pertanyaan 2 dari AI
               </p>
               <p className="mt-1">

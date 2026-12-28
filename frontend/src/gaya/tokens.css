@@ -1,32 +1,45 @@
-/* Flowkestra Brand Identity System v3.0 tokens (single-hue cool ink-slate neutrals) */
+/* Flowkestra Brand Identity System v3.0 tokens (consistent light & dark slate-ink) */
 :root {
-  /* Brand & semantic accents */
-  --fk-blue-50: #eff6ff;
-  --fk-blue-200: #bfdbfe;
-  --fk-blue-500: #3b82f6;
-  --fk-blue-600: #2563eb;
-  --fk-blue-700: #1d4ed8;
+  color-scheme: light dark;
 
-  --fk-purple-50: #f5f3ff;
-  --fk-purple-200: #ddd6fe;
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Brand & semantic accents (high-contrast across both schemes) */
+  --fk-blue-50: light-dark(#eff6ff, #1a2947);
+  --fk-blue-200: light-dark(#bfdbfe, #284172);
+  --fk-blue-500: #3b82f6;
+  --fk-blue-600: light-dark(#2563eb, #60a5fa);
+  --fk-blue-700: light-dark(#1d4ed8, #93c5fd);
+
+  --fk-purple-50: light-dark(#f5f3ff, #231b45);
+  --fk-purple-200: light-dark(#ddd6fe, #43327d);
   --fk-purple-500: #8b5cf6;
   --fk-purple-600: #6d28d9;
   --fk-purple-700: #5b21b6;
+  --fk-purple-text: light-dark(#6d28d9, #ddd6fe);
 
-  --fk-red-50: #fef2f2;
-  --fk-red-200: #fecaca;
+  --fk-red-50: light-dark(#fef2f2, #351621);
+  --fk-red-200: light-dark(#fecaca, #682538);
   --fk-red-500: #f04444;
   --fk-red-600: #dc2626;
-  --fk-red-700: #b91c1c;
+  --fk-red-700: light-dark(#b91c1c, #fca5a5);
+  --fk-red-solid: #b91c1c;
 
-  --fk-green-50: #f0fdf4;
-  --fk-green-200: #bbf7d0;
+  --fk-green-50: light-dark(#f0fdf4, #112d24);
+  --fk-green-200: light-dark(#bbf7d0, #1f5442);
   --fk-green-300: #86efac;
   --fk-green-500: #22c55e;
   --fk-green-700: #15803d;
   --fk-green-800: #166534;
+  --fk-green-text: light-dark(#15803d, #86efac);
 
-  /* Neutrals (all aligned to cool slate-ink hue) */
+  /* Unified single-hue slate-ink neutrals */
   --fk-deep-ink: #0b1020;
   --fk-deep-ink-2: #12192e;
   --fk-deep-ink-3: #1b2542;
@@ -36,14 +49,39 @@
   --fk-deep-ink-text: #cbd5e1;
   --fk-focus-on-dark: #93c5fd;
 
-  --fk-bg-primary: #ffffff;
-  --fk-bg-secondary: #f6f8fc;
-  --fk-bg-subtle: #eef2f8;
-  --fk-bg-card: #ffffff;
-  --fk-text-primary: #0f172a;
-  --fk-text-secondary: #475569;
-  --fk-border-default: #e2e8f0;
-  --fk-border-strong: #cbd5e1;
+  /* Consistent adaptive surfaces */
+  --fk-bg-primary: light-dark(#ffffff, #0e1529);
+  --fk-bg-secondary: light-dark(#f6f8fc, #0b1020);
+  --fk-bg-subtle: light-dark(#eef2f8, #18223d);
+  --fk-bg-card: light-dark(#ffffff, #12192e);
+  --fk-bg-elevated: light-dark(#ffffff, #1b2542);
+  --fk-bg-highlight: light-dark(#eff6ff, #162038);
+  --fk-border-highlight: light-dark(#bfdbfe, #24304f);
+
+  --fk-bg-sidebar: light-dark(#f3f6fb, #0b1020);
+  --fk-bg-sidebar-elevated: light-dark(#e6ecf6, #162038);
+  --fk-bg-sidebar-hover: light-dark(#e9eff8, #12192e);
+  --fk-sidebar-stop-1: light-dark(#f6f8fc, #0b1020);
+  --fk-sidebar-stop-2: light-dark(#f4f7fb, #0c1122);
+  --fk-sidebar-stop-3: light-dark(#f1f5fa, #0d1325);
+  --fk-sidebar-stop-4: light-dark(#edf2f8, #0e1529);
+  --fk-sidebar-stop-5: light-dark(#e9eef6, #0f162b);
+
+  --fk-bg-topbar: light-dark(rgba(255, 255, 255, 0.92), rgba(14, 21, 41, 0.9));
+  --fk-toast-bg: light-dark(#0f172a, #1b2542);
+  --fk-toast-border: light-dark(#1e293b, #324166);
+  --fk-backdrop: light-dark(rgba(11, 16, 32, 0.42), rgba(4, 8, 18, 0.7));
+
+  --fk-text-primary: light-dark(#0f172a, #f1f5f9);
+  --fk-text-secondary: light-dark(#475569, #94a3b8);
+  --fk-text-sidebar: light-dark(#334155, #cbd5e1);
+  --fk-text-sidebar-active: light-dark(#0f172a, #ffffff);
+  --fk-text-sidebar-muted: light-dark(#475569, #94a3b8);
+  --fk-border-default: light-dark(#e2e8f0, #24304f);
+  --fk-border-strong: light-dark(#cbd5e1, #4f6085);
+
+  --fk-scroll-thumb: light-dark(#cbd5e1, #2c3a5e);
+  --fk-scroll-thumb-hover: light-dark(#94a3b8, #425480);
 
   /* Concentric shape tokens: inner = outer - padding */
   --fk-radius-outer: 16px;
@@ -70,11 +108,14 @@
   --fk-dur-standard: 220ms;
   --fk-ease-flow: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Color-tinted elevation shadows */
-  --fk-shadow-card: 0 1px 2px rgba(11, 16, 32, 0.04), 0 8px 24px -12px rgba(11, 16, 32, 0.08);
+  /* Color-tinted shadows adapted to scheme */
+  --fk-shadow-edge: light-dark(rgba(11, 16, 32, 0.04), rgba(0, 0, 0, 0.28));
+  --fk-shadow-ink: light-dark(rgba(11, 16, 32, 0.08), rgba(0, 0, 0, 0.48));
+  --fk-shadow-float-ink: light-dark(rgba(11, 16, 32, 0.24), rgba(0, 0, 0, 0.65));
+  --fk-shadow-card: 0 1px 2px var(--fk-shadow-edge), 0 8px 24px -12px var(--fk-shadow-ink);
   --fk-shadow-cta: 0 4px 14px -4px rgba(21, 128, 61, 0.34);
-  --fk-shadow-ai: 0 4px 14px -4px rgba(109, 40, 217, 0.3);
-  --fk-shadow-float: 0 20px 44px -12px rgba(11, 16, 32, 0.24), 0 2px 6px rgba(11, 16, 32, 0.08);
+  --fk-shadow-ai: 0 4px 14px -4px rgba(109, 40, 217, 0.34);
+  --fk-shadow-float: 0 20px 44px -12px var(--fk-shadow-float-ink), 0 2px 6px var(--fk-shadow-edge);
   --fk-shadow-elevated: var(--fk-shadow-card);
   --fk-shadow-overlay: var(--fk-shadow-float);
 }

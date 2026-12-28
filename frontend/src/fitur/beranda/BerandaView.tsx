@@ -209,7 +209,7 @@ export function BerandaView() {
 
       {/* Quiet single-row setup reminder */}
       {!onboardingDone ? (
-        <div className="mb-6 flex flex-col gap-3 rounded-[14px] border border-[var(--fk-border-default)] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-3 rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[var(--fk-text-primary)]">
             Lengkapi profil bisnis agar AI mengenal produk dan batas diskon Anda.
           </p>
@@ -237,7 +237,7 @@ export function BerandaView() {
               onClick={() => setActiveStrategyStage(stageKey)}
               className={`fk-frame-inner fk-interactive min-h-[48px] px-3 py-2 text-left ${
                 isActive
-                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -284,7 +284,7 @@ export function BerandaView() {
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
                 placeholder="Misalnya: Analisis pesaing lokal"
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
               />
             </div>
             <div>
@@ -297,7 +297,7 @@ export function BerandaView() {
                 value={newFramework}
                 onChange={(event) => setNewFramework(event.target.value)}
                 placeholder={activeMeta.kerangka}
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
               />
             </div>
             <div className="sm:col-span-2">
@@ -331,7 +331,7 @@ export function BerandaView() {
                 rows={4}
                 value={block.isi}
                 onChange={(event) => updateStrategyBlock(block.id, event.target.value, "pengguna")}
-                className="w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white"
+                className="w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
               />
             </div>
           ))}
@@ -356,7 +356,7 @@ export function BerandaView() {
           >
             Perlu tindakan
           </h2>
-          <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-white">
+          <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]">
             {urgentItems.map((item) => (
               <div
                 key={item.id}
@@ -377,7 +377,7 @@ export function BerandaView() {
                 </div>
                 <TransitionLink
                   href={item.href}
-                  className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
                 >
                   {item.cta}
                 </TransitionLink>
@@ -395,7 +395,7 @@ export function BerandaView() {
         >
           Status alur campaign
         </h2>
-        <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-white">
+        <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]">
           {flowRows.map((row) => (
             <TransitionLink
               key={row.label}
