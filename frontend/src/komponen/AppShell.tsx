@@ -656,7 +656,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleAiAny = useCallback(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
       setDesktopAiOpen((prev) => !prev);
       return;
     }
@@ -834,7 +834,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {adminAiOpen ? (
           <aside
             aria-label="Panel Asisten AI Admin"
-            className="fixed inset-y-0 right-0 z-20 hidden w-[348px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
+            className="fixed inset-y-0 right-0 z-20 hidden w-[300px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block lg:w-[312px] xl:w-[348px]"
           >
             <AiCopilotPanel
               idPrefix="admin-copilot"
@@ -859,7 +859,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </dialog>
 
-        <div className={`flex min-h-[100svh] min-w-0 flex-col ${adminAiOpen ? "xl:pr-[348px]" : ""}`}>
+        <div
+          className={`flex min-h-[100svh] min-w-0 flex-col ${
+            adminAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""
+          }`}
+        >
           <header className="fk-safe-top sticky top-0 z-10 flex min-h-[58px] items-center justify-between gap-2 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:gap-3 sm:px-6">
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
               <TransitionLink
@@ -895,7 +899,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={openRightDrawer}
                 aria-expanded={rightDrawerOpen}
                 aria-label="Buka Asisten AI"
-                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] xl:hidden"
+                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] md:hidden"
               >
                 <IconPanelRight className="h-4 w-4 shrink-0" />
                 <span>AI</span>
@@ -905,7 +909,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setAdminAiOpen((prev) => !prev)}
                 aria-expanded={adminAiOpen}
-                className="fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] xl:inline-flex"
+                className="fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] md:inline-flex"
               >
                 <IconPanelRight className="h-4 w-4 shrink-0" />
                 <span>{adminAiOpen ? "Tutup AI" : "Asisten AI"}</span>
@@ -950,7 +954,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] lg:block lg:w-[216px] xl:w-[248px]">
         <SidebarContent onOpenAddBusiness={() => setAddBusinessOpen(true)} />
       </aside>
 
@@ -969,7 +973,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[348px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
+          className="fixed inset-y-0 right-0 z-20 hidden w-[300px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block lg:w-[312px] xl:w-[348px]"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"
@@ -995,8 +999,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </dialog>
 
       <div
-        className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[248px] ${
-          desktopAiOpen ? "xl:pr-[348px]" : ""
+        className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[216px] xl:pl-[248px] ${
+          desktopAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""
         }`}
       >
         <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:px-6">
@@ -1038,7 +1042,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={openRightDrawer}
               aria-expanded={rightDrawerOpen}
               aria-label="Buka Asisten AI"
-              className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] xl:hidden"
+              className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] md:hidden"
             >
               <IconPanelRight className="h-4 w-4 shrink-0" />
               <span>AI</span>
@@ -1049,7 +1053,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setDesktopAiOpen((prev) => !prev)}
               aria-expanded={desktopAiOpen}
               aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
-              className={`fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold xl:inline-flex ${
+              className={`fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold md:inline-flex ${
                 desktopAiOpen
                   ? "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
                   : "border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)]"

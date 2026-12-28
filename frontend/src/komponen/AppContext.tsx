@@ -55,6 +55,7 @@ import type {
   TenantSubscription,
   ViewMode,
 } from "@/api/types";
+import { buildAgenticStrategyAction } from "./StrategyAiAgent";
 import { formatDurationSeconds } from "./copilotMedia";
 import {
   computeNextThemePreference,
@@ -140,6 +141,8 @@ interface AppState {
   setDashboardRange: (range: DashboardRangeKey) => void;
   dashboardAiNote: string | null;
   briefAiFeasibility: string | null;
+  lastAiEditedBlockId: string | null;
+  setLastAiEditedBlockId: (id: string | null) => void;
   activeStrategyStage: StrategyStageKey;
   setActiveStrategyStage: (stage: StrategyStageKey) => void;
   strategyBlocks: StrategyBlock[];
@@ -148,13 +151,18 @@ interface AppState {
     isi: string,
     diubahOleh?: StrategyBlock["diubahOleh"],
   ) => void;
+  updateStrategyBlockMeta: (
+    id: string,
+    patch: { judul?: string; kerangka?: string },
+  ) => void;
+  deleteStrategyBlock: (id: string) => void;
   addStrategyBlock: (
     tahap: StrategyStageKey,
     kerangka: string,
     judul: string,
     isi: string,
     diubahOleh?: StrategyBlock["diubahOleh"],
-  ) => void;
+  ) => string;
   briefs: BriefResponse[];
   activeBriefIndex: number;
   setActiveBriefIndex: (index: number) => void;
@@ -290,6 +298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [dashboardRange, setDashboardRange] = useState<DashboardRangeKey>("30d");
   const [dashboardAiNote, setDashboardAiNote] = useState<string | null>(null);
   const [briefAiFeasibility, setBriefAiFeasibility] = useState<string | null>(null);
+  const [lastAiEditedBlockId, setLastAiEditedBlockId] = useState<string | null>(null);
   const [activeStrategyStage, setActiveStrategyStage] =
     useState<StrategyStageKey>("audit");
   const [streamSteps] = useState<StreamStep[]>(() =>
@@ -780,6 +789,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [updateActiveBusiness],
   );
 
+  const updateStrategyBlockMeta = useCallback(
+    (id: string, patch: { judul?: string; kerangka?: string }) => {
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        strategyBlocks: ws.strategyBlocks.map((block) =>
+          block.id === id
+            ? {
+                ...block,
+                judul: patch.judul ?? block.judul,
+                kerangka: patch.kerangka ?? block.kerangka,
+                diubahOleh: "pengguna",
+              }
+            : block,
+        ),
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const deleteStrategyBlock = useCallback(
+    (id: string) => {
+      const target = activeBusiness.strategyBlocks.find((b) => b.id === id);
+      if (!target) return;
+      const prevBlocks = structuredClone(activeBusiness.strategyBlocks);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        strategyBlocks: ws.strategyBlocks.filter((b) => b.id !== id),
+      }));
+      appendLog("strategi", `Menghapus blok ${target.judul}.`, activeRole);
+      pushToast(`Blok "${target.judul}" dihapus.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, strategyBlocks: prevBlocks })),
+      );
+    },
+    [activeBusiness.strategyBlocks, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
   const addStrategyBlock = useCallback(
     (
       tahap: StrategyStageKey,
@@ -812,6 +857,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast("Catatan ditambahkan ke kanvas.", () =>
         updateActiveBusiness((ws) => ({ ...ws, strategyBlocks: prevBlocks })),
       );
+      return id;
     },
     [activeBusiness.strategyBlocks, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
@@ -1504,7 +1550,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const ruleSnippet = agent.aturan.split(".")[0];
       const currentBrief =
         activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
         activeBusiness.briefs[0];
@@ -1556,43 +1601,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
         (!hasAudio || Boolean(spokenText))
       ) {
         const snapshot = structuredClone(activeBusiness.strategyBlocks);
-        const stageMeta = STRATEGY_STAGE_META[activeStrategyStage];
-        const blockMatch = effectivePrompt.match(/\[blok:([^\]]+)\]/);
-        const targetedBlock = blockMatch
-          ? activeBusiness.strategyBlocks.find((b) => b.id === blockMatch[1])
-          : undefined;
-        const targetBlock =
-          targetedBlock ??
-          activeBusiness.strategyBlocks.find(
-            (b) => b.tahap === activeStrategyStage,
-          );
+        const plan = buildAgenticStrategyAction({
+          prompt: effectivePrompt,
+          activeStage: activeStrategyStage,
+          blocks: activeBusiness.strategyBlocks,
+          businessName: activeBusiness.nama,
+          brief: currentBrief,
+          evaluation: activeBusiness.evaluation,
+          agentName: agent.nama,
+          agentRules: agent.aturan,
+        });
 
-        const drafts: Record<StrategyStageKey, string> = {
-          audit: `Draf ${agent.nama} (${activeBusiness.nama} - Audit): Produk ${currentBrief?.isi.produk ?? "utama"} dengan batas diskon ${currentBrief?.hitungan.batas_diskon_persen ?? 15}%. ${ruleSnippet}.`,
-          focus: `Draf ${agent.nama} (${activeBusiness.nama} - Focus STP): Target audiens ${currentBrief?.isi.audiens ?? "pelanggan aktif"}, promo ${currentBrief?.isi.diskon_persen ?? 10}% kode ${currentBrief?.isi.kode_promo ?? "PROMO"}. ${ruleSnippet}.`,
-          execute: `Draf ${agent.nama} (${activeBusiness.nama} - Execute): Harga promo Rp${new Intl.NumberFormat("id-ID").format(currentBrief?.hitungan.harga_promo ?? 0)} di ${currentBrief?.isi.channel.join(", ") ?? "Instagram & WhatsApp"}.`,
-          measure: `Draf ${agent.nama} (${activeBusiness.nama} - Measure): Omzet evaluasi Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}. Fokus perbaikan pada tahap yang belum mencapai target.`,
-        };
+        setActiveStrategyStage(plan.targetStage);
 
-        if (targetBlock) {
-          const nextContent = targetedBlock
-            ? `[Diperkuat ${agent.nama}] ${drafts[targetBlock.tahap]}`
-            : drafts[activeStrategyStage];
-          updateStrategyBlock(targetBlock.id, nextContent, "ai");
-          steps = [...steps, `Memperbarui blok "${targetBlock.judul}"`];
-          replyText = `Blok "${targetBlock.judul}" (${stageMeta.judul}) diperbarui AI di kanvas tengah.`;
-        } else {
-          addStrategyBlock(
-            activeStrategyStage,
-            stageMeta.kerangka,
-            `Catatan ${stageMeta.judul}`,
-            drafts[activeStrategyStage],
+        if (plan.operation === "add" && plan.newBlock) {
+          const createdId = addStrategyBlock(
+            plan.targetStage,
+            plan.newBlock.kerangka,
+            plan.newBlock.judul,
+            plan.newBlock.isi,
             "ai",
           );
-          steps = [...steps, `Menambah blok ${stageMeta.judul}`];
-          replyText = `Blok baru tahap ${stageMeta.judul} ditambahkan AI.`;
+          setLastAiEditedBlockId(createdId);
+        } else if (plan.targetBlockId && plan.updatedContent) {
+          updateStrategyBlock(plan.targetBlockId, plan.updatedContent, "ai");
+          setLastAiEditedBlockId(plan.targetBlockId);
         }
-        pushToast(`Kanvas ${stageMeta.judul} diubah AI.`, () =>
+
+        const stageLabel = STRATEGY_STAGE_META[plan.targetStage].judul;
+        steps = [...steps, ...plan.steps];
+        replyText = plan.replyText;
+        pushToast(`Kanvas ${stageLabel} diperbarui AI.`, () =>
           updateActiveBusiness((ws) => ({ ...ws, strategyBlocks: snapshot })),
         );
       } else if (
@@ -2005,10 +2044,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDashboardRange,
       dashboardAiNote,
       briefAiFeasibility,
+      lastAiEditedBlockId,
+      setLastAiEditedBlockId,
       activeStrategyStage,
       setActiveStrategyStage,
       strategyBlocks: activeBusiness.strategyBlocks,
       updateStrategyBlock,
+      updateStrategyBlockMeta,
+      deleteStrategyBlock,
       addStrategyBlock,
       briefs: activeBusiness.briefs,
       activeBriefIndex: activeBusiness.activeBriefIndex,
@@ -2073,11 +2116,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dashboardAiNote,
       dashboardRange,
       decideBrief,
+      deleteStrategyBlock,
       deleteSubAgent,
       dismissToast,
       extendSubscriptionDays,
       fillBriefBudget,
       generateEvaluationSummary,
+      lastAiEditedBlockId,
       markSalesMessageUsed,
       markSubscriptionExpired,
       onboardingOpen,
@@ -2108,6 +2153,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateFinanceNote,
       updateMeetingNotes,
       updateStrategyBlock,
+      updateStrategyBlockMeta,
       viewMode,
     ],
   );
