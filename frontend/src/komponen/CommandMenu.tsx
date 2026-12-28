@@ -62,8 +62,9 @@ export function CommandMenu({
     };
 
     const nav: CommandItem[] = [
-      { id: "nav-/", group: "Halaman", label: "Dashboard", shortcut: "G D", run: () => go("/") },
-      { id: "nav-/profil", group: "Halaman", label: "Memori & Setup AI", run: () => go("/profil") },
+      { id: "nav-/", group: "Halaman", label: "Dashboard (Data)", shortcut: "G D", run: () => go("/") },
+      { id: "nav-/strategi", group: "Halaman", label: "Strategi (Audit & Focus)", shortcut: "G T", run: () => go("/strategi") },
+      { id: "nav-/profil", group: "Halaman", label: "Profil Bisnis", run: () => go("/profil") },
       { id: "nav-/brief", group: "Halaman", label: "Brief & Kreatif", shortcut: "G B", run: () => go("/brief") },
       { id: "nav-/persetujuan", group: "Halaman", label: "Persetujuan Brief", run: () => go("/persetujuan") },
       { id: "nav-/tugas", group: "Halaman", label: "Tugas & Chat", run: () => go("/tugas") },

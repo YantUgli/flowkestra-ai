@@ -22,6 +22,7 @@ import {
   IconChart,
   IconCheckShield,
   IconClose,
+  IconCompass,
   IconHistory,
   IconHome,
   IconLayers,
@@ -46,6 +47,7 @@ interface NavItem {
 
 const WORKSPACE_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: IconHome },
+  { href: "/strategi", label: "Strategi", icon: IconCompass },
   { href: "/profil", label: "Profil Bisnis", icon: IconBuilding },
 ];
 
@@ -96,6 +98,7 @@ const COLLAB_ITEMS: NavItem[] = [
 
 const PAGE_TITLES: Record<string, string> = {
   "/": "Dashboard",
+  "/strategi": "Strategi",
   "/profil": "Profil Bisnis",
   "/brief": "Brief & Kreatif",
   "/persetujuan": "Persetujuan",
@@ -529,6 +532,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         window.clearTimeout(gTimer);
         const map: Record<string, string> = {
           d: "/",
+          t: "/strategi",
           b: "/brief",
           c: "/caption",
           p: "/penjualan",

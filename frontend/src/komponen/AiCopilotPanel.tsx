@@ -62,13 +62,35 @@ function getContextInfo(
   stage: keyof typeof STRATEGY_STAGE_META,
 ): { label: string; quickActions: QuickAction[] } {
   if (pathname === "/") {
-    const meta = STRATEGY_STAGE_META[stage];
     return {
-      label: `Dashboard (${meta.nomor}. ${meta.judul})`,
+      label: "Dashboard Data",
       quickActions: [
         {
-          label: `Susun draf ${meta.judul}`,
-          prompt: `Susun draf analisis tahap ${meta.judul} di kanvas tengah`,
+          label: "Analisis performa AI",
+          prompt: "Analisis ringkasan data dashboard periode aktif",
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/strategi")) {
+    const meta = STRATEGY_STAGE_META[stage];
+    return {
+      label: `Strategi (${meta.nomor}. ${meta.judul})`,
+      quickActions: [
+        {
+          label: `Bangun ${meta.judul} AI`,
+          prompt: `Bangun draf lengkap tahap ${meta.judul} di kanvas strategi`,
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/profil")) {
+    return {
+      label: "Profil Bisnis",
+      quickActions: [
+        {
+          label: "Lengkapi draf profil",
+          prompt: "Lengkapi isian profil bisnis yang masih kosong memakai AI",
         },
       ],
     };
@@ -81,6 +103,28 @@ function getContextInfo(
       ],
     };
   }
+  if (pathname.startsWith("/persetujuan")) {
+    return {
+      label: "Persetujuan Brief",
+      quickActions: [
+        {
+          label: "Ringkas kelayakan AI",
+          prompt: "Tinjau kelayakan dan risiko diskon brief aktif untuk Owner",
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/tugas")) {
+    return {
+      label: "Tugas & Chat",
+      quickActions: [
+        {
+          label: "Susun prioritas tugas",
+          prompt: "Susun prioritas pengerjaan tugas tim di ruang chat",
+        },
+      ],
+    };
+  }
   if (pathname.startsWith("/caption")) {
     return {
       label: "Caption (TOFU)",
@@ -88,6 +132,17 @@ function getContextInfo(
         {
           label: "Perbaiki ke 10%",
           prompt: "Perbaiki draf caption agar sesuai diskon campaign 10%",
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/penjualan")) {
+    return {
+      label: "CRM & Penjualan",
+      quickActions: [
+        {
+          label: "Buat draf follow-up",
+          prompt: "Susun ulang draf pesan penjualan Dewi sesuai aturan brief",
         },
       ],
     };
@@ -122,6 +177,28 @@ function getContextInfo(
         {
           label: "Ringkas hasil Desember",
           prompt: "Buat ringkasan evaluasi campaign Desember di kanvas",
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/subagent")) {
+    return {
+      label: "Sub-Agent Kustom",
+      quickActions: [
+        {
+          label: "Saran aturan agent",
+          prompt: "Sarankan aturan sub-agent baru untuk tim konten",
+        },
+      ],
+    };
+  }
+  if (pathname.startsWith("/riwayat")) {
+    return {
+      label: "Riwayat Aktivitas",
+      quickActions: [
+        {
+          label: "Ringkas jejak aktivitas",
+          prompt: "Ringkas audit log aktivitas terbaru",
         },
       ],
     };

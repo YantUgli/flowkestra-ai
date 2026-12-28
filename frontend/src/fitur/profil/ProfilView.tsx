@@ -2,6 +2,7 @@
 
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function ProfilView() {
@@ -10,6 +11,7 @@ export function ProfilView() {
     profile,
     toggleProfileConfirm,
     setOnboardingOpen,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -48,6 +50,18 @@ export function ProfilView() {
         description="Informasi perusahaan beserta sumbernya. Profil yang belum dikonfirmasi tidak dipakai AI."
         actions={
           <>
+            <Button
+              variant="ai"
+              onClick={() =>
+                runCopilotPrompt(
+                  "/profil",
+                  "Lengkapi isian profil bisnis yang masih kosong memakai AI",
+                )
+              }
+            >
+              <IconSparkle className="h-4 w-4" />
+              <span>Lengkapi draf AI</span>
+            </Button>
             <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
               Setup bisnis
             </Button>

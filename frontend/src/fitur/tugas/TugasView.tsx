@@ -3,11 +3,20 @@
 import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function TugasView() {
-  const { activeRole, tasks, toggleTask, roleChat, sendRoleChat, viewMode, setViewMode } =
-    useAppState();
+  const {
+    activeRole,
+    tasks,
+    toggleTask,
+    roleChat,
+    sendRoleChat,
+    runCopilotPrompt,
+    viewMode,
+    setViewMode,
+  } = useAppState();
   const [tabRole, setTabRole] = useState<"marketing" | "sales">(
     activeRole === "sales" ? "sales" : "marketing",
   );
@@ -52,6 +61,20 @@ export function TugasView() {
       <PageHeader
         title="Tugas & Chat"
         description="Daftar pekerjaan dan tanya jawab kontekstual per tim dari brief aktif."
+        actions={
+          <Button
+            variant="ai"
+            onClick={() =>
+              runCopilotPrompt(
+                "/tugas",
+                "Susun prioritas pengerjaan tugas tim di ruang chat",
+              )
+            }
+          >
+            <IconSparkle className="h-4 w-4" />
+            <span>Susun prioritas pakai AI</span>
+          </Button>
+        }
       />
 
       <div

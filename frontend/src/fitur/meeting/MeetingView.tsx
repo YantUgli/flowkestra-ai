@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const PARTICIPANT_ROLES: Role[] = ["owner", "kreatif", "marketing", "sales", "finance"];
@@ -66,7 +67,8 @@ export function MeetingView() {
               )
             }
           >
-            Rangkum ke notulen AI
+            <IconSparkle className="h-4 w-4" />
+            <span>Rangkum ke notulen AI</span>
           </Button>
         }
       />
@@ -101,9 +103,21 @@ export function MeetingView() {
 
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]">
         <Card className="flex flex-col">
-          <h2 className="mb-4 text-lg font-bold text-[var(--fk-text-primary)]">
-            Chat rapat semua peran
-          </h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
+              Chat rapat semua peran
+            </h2>
+            <Button
+              variant="secondary"
+              className="min-h-[36px] px-3 text-xs"
+              onClick={() =>
+                runCopilotPrompt("/meeting", "Tambahkan agenda usulan rapat")
+              }
+            >
+              <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
+              <span>Tambah agenda AI</span>
+            </Button>
+          </div>
           <div className="flex-1 space-y-3">
             {meetingMessages.map((msg) => {
               const isMine = msg.peran === activeRole;

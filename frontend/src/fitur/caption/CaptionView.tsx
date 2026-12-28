@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { AssetItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 function CaptionEditorForm({
@@ -118,6 +119,7 @@ export function CaptionView() {
     captionAsset,
     updateCaption,
     advanceCaptionStatus,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -174,6 +176,20 @@ export function CaptionView() {
       <PageHeader
         title="Caption konten (TOFU)"
         description="Aset yang melanggar diskon, harga, kode promo, tanggal, atau kata terlarang ditahan sampai diperbaiki."
+        actions={
+          <Button
+            variant="ai"
+            onClick={() =>
+              runCopilotPrompt(
+                "/caption",
+                "Perbaiki draf caption agar sesuai diskon campaign 10%",
+              )
+            }
+          >
+            <IconSparkle className="h-4 w-4" />
+            <span>Perbaiki pakai AI</span>
+          </Button>
+        }
       />
 
       <RoleNotice
@@ -208,17 +224,32 @@ export function CaptionView() {
           {captionAsset.pelanggaran.length > 0 ? (
             <div
               role="alert"
-              className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] p-4 text-sm text-[var(--fk-red-700)]"
+              className="mb-5 flex flex-col gap-3 rounded-[12px] bg-[var(--fk-red-50)] p-4 text-sm text-[var(--fk-red-700)] sm:flex-row sm:items-center sm:justify-between"
             >
-              <p className="font-semibold">Alasan caption ditahan</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5">
-                {captionAsset.pelanggaran.map((violation) => (
-                  <li key={violation.aturan}>
-                    <span className="font-numeric font-medium">{violation.aturan}</span>:{" "}
-                    {violation.pesan}
-                  </li>
-                ))}
-              </ul>
+              <div>
+                <p className="font-semibold">Alasan caption ditahan</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                  {captionAsset.pelanggaran.map((violation) => (
+                    <li key={violation.aturan}>
+                      <span className="font-numeric font-medium">{violation.aturan}</span>:{" "}
+                      {violation.pesan}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Button
+                variant="ai"
+                className="min-h-[38px] shrink-0 px-3 text-xs"
+                onClick={() =>
+                  runCopilotPrompt(
+                    "/caption",
+                    "Perbaiki draf caption agar sesuai diskon campaign 10%",
+                  )
+                }
+              >
+                <IconSparkle className="h-3.5 w-3.5" />
+                <span>Perbaiki ke 10% (AI)</span>
+              </Button>
             </div>
           ) : null}
 

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const TARGET_ROLES: { value: Role | "semua"; label: string }[] = [
@@ -71,6 +72,55 @@ export function SubAgentView() {
     setNama("");
     setRingkasan("");
     setAturan("");
+  }
+
+  function handleFillTemplateWithAi() {
+    const templates: Record<
+      Role | "semua",
+      { nama: string; ringkasan: string; aturan: string }
+    > = {
+      semua: {
+        nama: "Agent Strategi Umum",
+        ringkasan: "Membantu koordinasi target TOFU, MOFU, dan BOFU lintas tim.",
+        aturan:
+          "Selalu rujuk memori terkonfirmasi dan batas diskon 15%, tanpa mengambil keputusan otomatis.",
+      },
+      owner: {
+        nama: "Agent Peninjau Owner",
+        ringkasan: "Merangkum risiko anggaran, promo, dan kelayakan brief.",
+        aturan:
+          "Laporkan angka target vs batas diskon perusahaan secara ringkas; keputusan akhir tetap di tangan Owner.",
+      },
+      kreatif: {
+        nama: "Agent Konsep Kreatif",
+        ringkasan: "Menyusun konsep brief, hook konten, dan arahan visual brand.",
+        aturan:
+          "Jaga kontras teks >= 4.5:1, tonjolkan 1 pesan utama per konten, dan pakai kode promo GLOW10.",
+      },
+      marketing: {
+        nama: "Agent Pemeriksa Caption",
+        ringkasan: "Memeriksa kesesuaian caption dengan aturan promo P-01.",
+        aturan:
+          "Pastikan diskon caption sama dengan brief aktif (10%) dan hindari klaim di luar profil produk.",
+      },
+      sales: {
+        nama: "Agent Follow-Up WhatsApp",
+        ringkasan: "Menyusun draf pesan personal untuk pelanggan waktunya beli lagi.",
+        aturan:
+          "Hanya hubungi pelanggan berizin aktif, patuhi batas diskon Sales, dan jangan kirim otomatis.",
+      },
+      finance: {
+        nama: "Agent Audit Margin",
+        ringkasan: "Meninjau kesesuaian anggaran campaign dengan omzet dan diskon.",
+        aturan:
+          "Jangan mengarang biaya produksi yang belum diisi; tampilkan hanya angka riil brief dan evaluasi.",
+      },
+    };
+    const preset = templates[peranSasaran];
+    setNama(preset.nama);
+    setRingkasan(preset.ringkasan);
+    setAturan(preset.aturan);
+    setErrorText(null);
   }
 
   function handleDelete(id: string) {
@@ -145,12 +195,24 @@ export function SubAgentView() {
         </Card>
 
         <Card flat>
-          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
-            Buat sub-agent baru
-          </h2>
-          <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Aturan kerja di bawah dibaca oleh panel Asisten AI kanan saat agent ini aktif.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+                Buat sub-agent baru
+              </h2>
+              <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
+                Aturan kerja di bawah dibaca oleh panel Asisten AI kanan saat agent ini aktif.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              className="min-h-[36px] shrink-0 px-3 text-xs"
+              onClick={handleFillTemplateWithAi}
+            >
+              <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
+              <span>Isi templat AI</span>
+            </Button>
+          </div>
 
           <form onSubmit={handleCreate} className="mt-4 space-y-4">
             <div>

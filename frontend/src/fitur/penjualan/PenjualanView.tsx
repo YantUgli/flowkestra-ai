@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE, SEGMENT_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function PenjualanView() {
@@ -13,6 +14,7 @@ export function PenjualanView() {
     approveSalesMessage,
     markSalesMessageUsed,
     pushToast,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -78,6 +80,20 @@ export function PenjualanView() {
       <PageHeader
         title="CRM & Penjualan WhatsApp"
         description="Segmen pelanggan dihitung di server, dan pesan WhatsApp selalu dikirim manual oleh tim Sales."
+        actions={
+          <Button
+            variant="ai"
+            onClick={() =>
+              runCopilotPrompt(
+                "/penjualan",
+                "Susun ulang draf pesan penjualan Dewi sesuai aturan brief",
+              )
+            }
+          >
+            <IconSparkle className="h-4 w-4" />
+            <span>Buat draf pesan AI</span>
+          </Button>
+        }
       />
 
       <RoleNotice
@@ -191,7 +207,22 @@ export function PenjualanView() {
                 Diskon {salesMessage.diskon_persen}% · Acuan brief v{salesMessage.brief_versi}
               </p>
             </div>
-            <Badge tone={msgMeta.tone}>{msgMeta.label}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                className="min-h-[36px] px-3 text-xs"
+                onClick={() =>
+                  runCopilotPrompt(
+                    "/penjualan",
+                    "Susun ulang draf pesan penjualan Dewi sesuai aturan brief",
+                  )
+                }
+              >
+                <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
+                <span>Susun ulang AI</span>
+              </Button>
+              <Badge tone={msgMeta.tone}>{msgMeta.label}</Badge>
+            </div>
           </div>
 
           <p className="rounded-[12px] bg-[var(--fk-bg-secondary)] p-4 text-sm leading-relaxed text-[var(--fk-text-primary)]">

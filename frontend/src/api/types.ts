@@ -189,6 +189,8 @@ export interface LogItem {
 
 export type StrategyStageKey = "audit" | "focus" | "execute" | "measure";
 
+export type DashboardRangeKey = "1d" | "7d" | "30d" | "1y";
+
 export interface StrategyBlock {
   id: string;
   tahap: StrategyStageKey;

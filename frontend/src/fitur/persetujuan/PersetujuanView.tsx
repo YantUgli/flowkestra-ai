@@ -8,6 +8,7 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function PersetujuanView() {
@@ -18,6 +19,8 @@ export function PersetujuanView() {
     setActiveBriefIndex,
     decideBrief,
     createNewBriefVersion,
+    briefAiFeasibility,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -77,9 +80,23 @@ export function PersetujuanView() {
         title="Persetujuan brief"
         description="Perubahan setelah disetujui selalu menjadi versi baru dan wajib ditinjau ulang."
         actions={
-          <Button variant="secondary" disabled={!isKreatif} onClick={handleNewVersion}>
-            Buat versi baru
-          </Button>
+          <>
+            <Button
+              variant="ai"
+              onClick={() =>
+                runCopilotPrompt(
+                  "/persetujuan",
+                  "Tinjau kelayakan dan risiko diskon brief aktif untuk Owner",
+                )
+              }
+            >
+              <IconSparkle className="h-4 w-4" />
+              <span>Ringkas kelayakan AI</span>
+            </Button>
+            <Button variant="secondary" disabled={!isKreatif} onClick={handleNewVersion}>
+              Buat versi baru
+            </Button>
+          </>
         }
       />
 
@@ -126,6 +143,17 @@ export function PersetujuanView() {
       </div>
 
       <div className="space-y-6">
+        {briefAiFeasibility ? (
+          <Card className="border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)]">
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--fk-purple-text)]">
+              <IconSparkle className="h-4 w-4" />
+              <span>Ringkasan kelayakan AI</span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-primary)]">
+              {briefAiFeasibility}
+            </p>
+          </Card>
+        ) : null}
         <Card>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>

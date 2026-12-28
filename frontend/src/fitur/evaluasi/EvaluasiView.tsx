@@ -9,6 +9,7 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function EvaluasiView() {
@@ -18,6 +19,7 @@ export function EvaluasiView() {
     addLink,
     evaluation,
     generateEvaluationSummary,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -72,7 +74,8 @@ export function EvaluasiView() {
             disabled={!isOwner}
             onClick={generateEvaluationSummary}
           >
-            Buat ringkasan AI
+            <IconSparkle className="h-4 w-4" />
+            <span>Buat ringkasan AI</span>
           </Button>
         }
       />
@@ -193,9 +196,24 @@ export function EvaluasiView() {
                 Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke WhatsApp.
               </p>
             </div>
-            <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
-              {links.length} tautan
-            </span>
+            <div className="flex items-center gap-2.5">
+              <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
+                {links.length} tautan
+              </span>
+              <Button
+                variant="secondary"
+                className="min-h-[36px] px-3 text-xs"
+                onClick={() =>
+                  runCopilotPrompt(
+                    "/evaluasi",
+                    "Usulkan tautan kanal tambahan di MOFU",
+                  )
+                }
+              >
+                <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
+                <span>Usulkan tautan AI</span>
+              </Button>
+            </div>
           </div>
 
           <div

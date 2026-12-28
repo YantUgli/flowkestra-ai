@@ -9,6 +9,7 @@ import {
   MOCK_ERROR_BRIEF_INCOMPLETE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function BriefView() {
@@ -20,6 +21,7 @@ export function BriefView() {
     streamSteps,
     fillBriefBudget,
     submitBrief,
+    runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -115,9 +117,18 @@ export function BriefView() {
         title="Brief & Kreatif"
         description="Periksa angka dan target sebelum mengajukan brief ke Owner untuk disetujui."
         actions={
-          <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
-            Ajukan ke Owner
-          </Button>
+          <>
+            <Button
+              variant="ai"
+              onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
+            >
+              <IconSparkle className="h-4 w-4" />
+              <span>Isi anggaran pakai AI</span>
+            </Button>
+            <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
+              Ajukan ke Owner
+            </Button>
+          </>
         }
       />
 

@@ -3,6 +3,7 @@
 import { formatRupiah, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { FinanceNote } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
+import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 const REVIEW_STATUS_META: Record<
@@ -69,7 +70,8 @@ export function FinanceView() {
               )
             }
           >
-            Susun catatan dengan AI
+            <IconSparkle className="h-4 w-4" />
+            <span>Susun catatan dengan AI</span>
           </Button>
         }
       />

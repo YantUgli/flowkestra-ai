@@ -58,6 +58,7 @@ import type {
   CopilotImageAttachment,
   CopilotMessage,
   CustomerItem,
+  DashboardRangeKey,
   EvaluationResponse,
   FinanceNote,
   LogItem,
@@ -106,6 +107,10 @@ interface AppState {
   onboardingOpen: boolean;
   setOnboardingOpen: (open: boolean) => void;
   completeOnboarding: (input: OnboardingInput) => void;
+  dashboardRange: DashboardRangeKey;
+  setDashboardRange: (range: DashboardRangeKey) => void;
+  dashboardAiNote: string | null;
+  briefAiFeasibility: string | null;
   activeStrategyStage: StrategyStageKey;
   setActiveStrategyStage: (stage: StrategyStageKey) => void;
   strategyBlocks: StrategyBlock[];
@@ -213,11 +218,12 @@ function extractBudgetFromPrompt(text: string): number | null {
 }
 
 function getRouteContextLabel(route: string, stage: StrategyStageKey): string {
-  if (route === "/") {
+  if (route === "/") return "Dashboard Data";
+  if (route.startsWith("/strategi")) {
     const meta = STRATEGY_STAGE_META[stage];
-    return `Dashboard (${meta.nomor}. ${meta.judul})`;
+    return `Strategi (${meta.nomor}. ${meta.judul})`;
   }
-  if (route.startsWith("/profil")) return "Memori & Setup AI";
+  if (route.startsWith("/profil")) return "Profil Bisnis";
   if (route.startsWith("/brief")) return "Brief & Kreatif";
   if (route.startsWith("/persetujuan")) return "Persetujuan";
   if (route.startsWith("/tugas")) return "Tugas & Chat";
@@ -241,6 +247,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileMock>(() => structuredClone(MOCK_PROFILE));
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [dashboardRange, setDashboardRange] = useState<DashboardRangeKey>("30d");
+  const [dashboardAiNote, setDashboardAiNote] = useState<string | null>(null);
+  const [briefAiFeasibility, setBriefAiFeasibility] = useState<string | null>(null);
   const [activeStrategyStage, setActiveStrategyStage] = useState<StrategyStageKey>("audit");
   const [strategyBlocks, setStrategyBlocks] = useState<StrategyBlock[]>(() =>
     structuredClone(INITIAL_STRATEGY_BLOCKS),
@@ -1012,18 +1021,70 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       if (route === "/" && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        const prevNote = dashboardAiNote;
+        const rangeLabels: Record<DashboardRangeKey, string> = {
+          "1d": "1 Hari (Hari ini)",
+          "7d": "7 Hari (Minggu aktif)",
+          "30d": "30 Hari (Campaign Desember §8.3)",
+          "1y": "1 Tahun (Akumulasi tercatat)",
+        };
+        const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
+        const openTasksCount = tasks.filter((t) => !t.selesai).length;
+        const readyFollowUp = customers.filter((c) => c.segmen === "waktunya_beli").length;
+
+        const insightsByRange: Record<DashboardRangeKey, string> = {
+          "1d": `Ringkasan ${agent.nama} untuk ${rangeLabels["1d"]}: Belum ada telemetri klik/omzet harian tersambung. Fokus operasional hari ini: ${
+            currentBrief.hitungan.bagian_kosong.length > 0
+              ? "lengkapi anggaran brief versi 1, "
+              : ""
+          }${
+            captionAsset.status === "ditahan"
+              ? "perbaiki caption yang ditahan (P-01), "
+              : ""
+          }${readyFollowUp} pelanggan siap follow-up, dan ${openTasksCount} tugas tim masih terbuka.`,
+          "7d": `Ringkasan ${agent.nama} untuk ${rangeLabels["7d"]}: Campaign Serum Januari berjalan 7 hari (2027-01-18 s.d. 2027-01-25) dengan harga promo Rp116.100 (diskon 10%, kode GLOW10). Target 7 hari: 20.000 jangkauan, 300 klik WA, dan 60 pesanan. Pastikan caption & brief selesai sebelum periode dimulai.`,
+          "30d": `Ringkasan ${agent.nama} untuk ${rangeLabels["30d"]}: Omzet tercatat Rp7.430.400. Klik WA (318/300) dan pesanan (64/60) tercapai, tetapi jangkauan konten (14.200/20.000) masih kurang 5.800 orang. Rekomendasi: perbaiki hook konten TOFU di kanvas Strategi sebelum campaign Januari dimulai.`,
+          "1y": `Ringkasan ${agent.nama} untuk ${rangeLabels["1y"]}: Saat ini baru 1 campaign selesai tercatat dalam 1 tahun (Desember: omzet Rp7.430.400, 64 pesanan, 318 klik WA). Setelah campaign Serum Januari selesai, perbandingan antar-bulan akan terhitung otomatis.`,
+        };
+
+        const note = insightsByRange[dashboardRange];
+        setDashboardAiNote(note);
+        steps = [...steps, `Menganalisis data periode ${rangeLabels[dashboardRange]}`];
+        replyText = note;
+        appendLog(
+          "sistem",
+          `Menjalankan analisis AI dashboard periode ${rangeLabels[dashboardRange]}.`,
+          activeRole,
+        );
+        pushToast("Analisis AI dashboard diperbarui.", () => setDashboardAiNote(prevNote));
+      } else if (
+        route.startsWith("/strategi") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
         const snapshot = structuredClone(strategyBlocks);
         const stageMeta = STRATEGY_STAGE_META[activeStrategyStage];
-        const targetBlock = strategyBlocks.find((b) => b.tahap === activeStrategyStage);
+        const blockMatch = effectivePrompt.match(/\[blok:([^\]]+)\]/);
+        const targetedBlock = blockMatch
+          ? strategyBlocks.find((b) => b.id === blockMatch[1])
+          : undefined;
+        const targetBlock =
+          targetedBlock ?? strategyBlocks.find((b) => b.tahap === activeStrategyStage);
+
         const drafts: Record<StrategyStageKey, string> = {
-          audit: `Draf ${agent.nama} (Audit): Produk ${MOCK_BRIEF_V1.isi.produk} (Rp129.000), batas diskon perusahaan 15%. Data pesaing perlu dilengkapi dari riset tim. ${ruleSnippet}.`,
-          focus: `Draf ${agent.nama} (Focus STP): Sasaran perempuan 20-30 tahun dengan kulit kusam dan pelanggan ulang seperti Dewi (interval 32 hari). Promo 10% (GLOW10). ${ruleSnippet}.`,
+          audit: `Draf ${agent.nama} (Audit): Produk ${MOCK_BRIEF_V1.isi.produk} (Rp129.000), batas diskon perusahaan 15%. Data pesaing dan biaya produksi perlu dilengkapi tim agar margin terhitung. ${ruleSnippet}.`,
+          focus: `Draf ${agent.nama} (Focus STP): Sasaran perempuan 20-30 tahun dengan kulit kusam dan pelanggan ulang seperti Dewi (interval 32 hari). Penawaran utama: promo 10% kode GLOW10. ${ruleSnippet}.`,
           execute: `Draf ${agent.nama} (Execute): Harga promo Rp116.100 periode 2027-01-18 s.d. 2027-01-25 di Instagram, TikTok, dan WhatsApp. Wajib lolos cek diskon 10% sebelum diunggah. ${ruleSnippet}.`,
           measure: `Draf ${agent.nama} (Measure): Desember mencatat reach 14.200/20.000 (belum tercapai), klik WA 318/300 (tercapai), order 64/60 (tercapai), omzet Rp7.430.400. Fokus: perbaiki jangkauan awal konten.`,
         };
 
         if (targetBlock) {
-          updateStrategyBlock(targetBlock.id, drafts[activeStrategyStage], "ai");
+          const nextContent = targetedBlock
+            ? `[Diperkuat ${agent.nama}] ${drafts[targetBlock.tahap]}`
+            : drafts[activeStrategyStage];
+          updateStrategyBlock(targetBlock.id, nextContent, "ai");
+          steps = [...steps, `Memperbarui blok "${targetBlock.judul}"`];
+          replyText = `Blok "${targetBlock.judul}" pada tahap ${stageMeta.judul} sudah dibangun AI di kanvas tengah.`;
         } else {
           addStrategyBlock(
             activeStrategyStage,
@@ -1032,17 +1093,61 @@ export function AppProvider({ children }: { children: ReactNode }) {
             drafts[activeStrategyStage],
             "ai",
           );
+          steps = [...steps, `Menambah blok ${stageMeta.judul}`];
+          replyText = `Blok baru tahap ${stageMeta.judul} ditambahkan AI ke kanvas tengah.`;
         }
-        steps = [...steps, `Memperbarui kanvas ${stageMeta.judul}`];
-        replyText = `Draf tahap ${stageMeta.judul} sudah diperbarui di kanvas tengah.`;
         pushToast(`Kanvas ${stageMeta.judul} diubah AI.`, () =>
           setStrategyBlocks(snapshot),
         );
+      } else if (route.startsWith("/profil") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        if (lower.includes("setup")) {
+          setOnboardingOpen(true);
+          steps = [...steps, "Membuka panduan setup bisnis"];
+          replyText = "Panduan setup bisnis dibuka untuk memperbarui memori perusahaan.";
+        } else {
+          const prevProfile = structuredClone(profile);
+          setProfile((prev) => ({
+            ...prev,
+            versi: prev.versi + 1,
+            diperbarui_oleh: `${agent.nama} (draf)`,
+            bagian: prev.bagian.map((item) => {
+              if (!item.nilai.startsWith("Belum diisi")) return item;
+              if (item.kunci === "gaya_bahasa") {
+                return {
+                  ...item,
+                  nilai: "Ramah, ringkas, dan fokus manfaat harian kulit",
+                  sumber: `Draf AI (${agent.nama})`,
+                };
+              }
+              if (item.kunci === "manfaat_boleh_diklaim") {
+                return {
+                  ...item,
+                  nilai: "Membantu menjaga kelembapan kulit kusam dan tampak lebih cerah terawat",
+                  sumber: `Draf AI (${agent.nama})`,
+                };
+              }
+              if (item.kunci === "kata_terlarang") {
+                return {
+                  ...item,
+                  nilai: "pasti sembuh, permanen, pemutih instan, tanpa risiko",
+                  sumber: `Draf AI (${agent.nama})`,
+                };
+              }
+              return item;
+            }),
+          }));
+          appendLog("profil", `Melengkapi draf profil dengan ${agent.nama}.`, activeRole);
+          steps = [...steps, "Mengisi 3 kolom profil deskriptif yang kosong"];
+          replyText =
+            "Gaya bahasa, manfaat boleh diklaim, dan kata terlarang dilengkapi sebagai draf. Nomor WhatsApp bisnis tetap perlu diisi manual jika diperlukan.";
+          pushToast("Draf profil dilengkapi AI.", () => setProfile(prevProfile));
+        }
       } else if (route.startsWith("/brief")) {
         const parsedAmount = extractBudgetFromPrompt(effectivePrompt) ?? 2500000;
         if (
           lower.includes("anggaran") ||
           lower.includes("budget") ||
+          lower.includes("optimalkan") ||
           extractBudgetFromPrompt(effectivePrompt)
         ) {
           if (activeRole === "kreatif") {
@@ -1059,13 +1164,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
               replyText = res.error ?? "Anggaran belum dapat diisi.";
             }
           } else {
-            replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif untuk mengubah draf brief.`;
+            replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif (lewat menu kiri bawah) untuk mengubah anggaran brief.`;
           }
         } else if (hasImages) {
           replyText = `${agent.nama} mencatat lampiran gambar sebagai referensi visual brief. Pastikan materi tetap mengacu harga promo Rp116.100, diskon 10%, dan kode GLOW10.`;
         } else {
           replyText = `${agent.nama} siap membantu brief Serum Januari. Tulis nominal anggaran (mis. "isi anggaran 2500000") untuk mengedit kanvas.`;
         }
+      } else if (route.startsWith("/persetujuan") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        const prevNote = briefAiFeasibility;
+        const current = briefs[activeBriefIndex] ?? briefs[0];
+        const summary = `Ringkasan kelayakan (${agent.nama}): Brief ${
+          current.isi.nama_campaign ?? "aktif"
+        } v${current.versi} memakai diskon ${current.isi.diskon_persen ?? 0}% (maks. Sales ${
+          current.isi.diskon_sales_maks_persen ?? 0
+        }% vs batas perusahaan ${current.hitungan.batas_diskon_persen}%). ${
+          current.hitungan.bagian_kosong.length > 0
+            ? `Masih ada bagian belum lengkap: ${current.hitungan.bagian_kosong.join(", ")}.`
+            : "Seluruh kolom wajib lengkap dan siap diputuskan Owner."
+        } Keputusan tetap di tangan Owner.`;
+        setBriefAiFeasibility(summary);
+        steps = [...steps, "Memeriksa kelengkapan & batas diskon brief"];
+        replyText = summary;
+        pushToast("Ringkasan kelayakan brief disusun AI.", () =>
+          setBriefAiFeasibility(prevNote),
+        );
+      } else if (route.startsWith("/tugas") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        const targetRole: "marketing" | "sales" =
+          activeRole === "sales" ? "sales" : "marketing";
+        const prevChat = structuredClone(roleChat);
+        const advice =
+          targetRole === "marketing"
+            ? "Prioritas Marketing (AI): 1) Pastikan caption memakai diskon 10% + kode GLOW10 agar lolos P-01, 2) Siapkan tautan tracking Instagram & TikTok sebelum jadwal mulai."
+            : "Prioritas Sales (AI): 1) Hubungi Dewi (waktunya beli lagi, izin aktif) dengan promo 10% kode GLOW10, 2) Jangan mengirim otomatis sebelum pesan disetujui di halaman Penjualan.";
+        setRoleChat((prev) => ({
+          ...prev,
+          [targetRole]: [
+            ...prev[targetRole],
+            {
+              id: nextId("ai_tgs"),
+              pengirim: "ai",
+              nama: agent.nama,
+              teks: advice,
+              waktu: "Baru saja",
+            },
+          ],
+        }));
+        steps = [...steps, `Menambahkan prioritas ke ruang ${ROLE_META[targetRole].label}`];
+        replyText = advice;
+        pushToast(`Prioritas tugas ${ROLE_META[targetRole].label} ditambahkan AI.`, () =>
+          setRoleChat(prevChat),
+        );
       } else if (route.startsWith("/caption")) {
         const snapshot = structuredClone(captionAsset);
         updateCaption("Diskon 10% khusus minggu ini! Pakai kode GLOW10", 10);
@@ -1073,20 +1222,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
         replyText =
           "Draf caption diperbaiki ke diskon 10% (GLOW10) dan lolos pemeriksaan. Persetujuan tetap dilakukan Tim Marketing.";
         pushToast("Caption diperbaiki AI.", () => setCaptionAsset(snapshot));
+      } else if (route.startsWith("/penjualan") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        const prevMsg = structuredClone(salesMessage);
+        setSalesMessage((prev) => ({
+          ...prev,
+          isi: `Halo ${prev.pelanggan ?? "Dewi"}, stok Serum Contoh 30 ml biasanya habis sekitar 32 hari. Selama 2027-01-18 s.d. 2027-01-25 Anda bisa memakai kode GLOW10 untuk diskon 10% (Rp116.100 dari Rp129.000). Kabari kalau mau dibantu pesan ulang ya.`,
+          status: prev.status === "dipakai" ? "lolos" : prev.status,
+        }));
+        appendLog("aset", `Memperbarui draf pesan follow-up Dewi dengan ${agent.nama}.`, activeRole);
+        steps = [...steps, "Menyusun ulang draf WhatsApp Dewi (10%, GLOW10)"];
+        replyText =
+          "Draf pesan follow-up untuk Dewi diperbarui sesuai brief aktif. Pengiriman tetap dilakukan manual setelah disetujui Tim Sales.";
+        pushToast("Draf pesan follow-up diperbarui AI.", () => setSalesMessage(prevMsg));
       } else if (route.startsWith("/meeting")) {
-        const snapshot = meetingNotes;
-        const participants = [...new Set(meetingMessages.map((m) => m.pelaku))].join(", ");
-        const points = meetingMessages
-          .slice(-4)
-          .map((m, i) => `${i + 1}. ${m.pelaku}: ${m.teks}`)
-          .join("\n");
-        updateMeetingNotes(
-          `Ringkasan ${agent.nama}\nPeserta: ${participants}\n\n${points}`,
-          "ai",
-        );
-        steps = [...steps, `Merangkum ${meetingMessages.length} pesan ke notulen`];
-        replyText = "Notulen rapat sudah diperbarui di kanvas tengah.";
-        pushToast("Notulen rapat diperbarui AI.", () => setMeetingNotes(snapshot));
+        if (lower.includes("agenda")) {
+          const prevMsgs = structuredClone(meetingMessages);
+          setMeetingMessages((prev) => [
+            ...prev,
+            {
+              id: nextId("mt_ai"),
+              pelaku: agent.nama,
+              peran: "ai",
+              teks: "Agenda usulan AI: (1) Kunci anggaran Serum Januari bersama Tim Kreatif & Finance, (2) Pastikan caption 10% lolos P-01, (3) Rencana naikkan reach TOFU di atas 20.000.",
+              waktu: "Baru saja",
+            },
+          ]);
+          steps = [...steps, "Menambahkan usulan agenda ke chat rapat"];
+          replyText = "Agenda rapat ditambahkan AI ke ruang diskusi tim.";
+          pushToast("Agenda rapat ditambahkan AI.", () => setMeetingMessages(prevMsgs));
+        } else {
+          const snapshot = meetingNotes;
+          const participants = [...new Set(meetingMessages.map((m) => m.pelaku))].join(", ");
+          const points = meetingMessages
+            .slice(-4)
+            .map((m, i) => `${i + 1}. ${m.pelaku}: ${m.teks}`)
+            .join("\n");
+          updateMeetingNotes(
+            `Ringkasan ${agent.nama}\nPeserta: ${participants}\n\n${points}`,
+            "ai",
+          );
+          steps = [...steps, `Merangkum ${meetingMessages.length} pesan ke notulen`];
+          replyText = "Notulen rapat sudah diperbarui di kanvas tengah.";
+          pushToast("Notulen rapat diperbarui AI.", () => setMeetingNotes(snapshot));
+        }
       } else if (route.startsWith("/finance")) {
         const snapshot = structuredClone(financeNote);
         const budgetValue = briefs[activeBriefIndex]?.isi.anggaran_rupiah ?? null;
@@ -1098,14 +1276,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
         steps = [...steps, "Menulis tinjauan anggaran ke kanvas Finance"];
         replyText = "Catatan tinjauan Finance diperbarui tanpa mengarang biaya produksi.";
         pushToast("Catatan Finance diperbarui AI.", () => setFinanceNote(snapshot));
-      } else if (route.startsWith("/profil")) {
-        setOnboardingOpen(true);
-        steps = [...steps, "Membuka panduan setup bisnis"];
-        replyText = "Panduan setup bisnis dibuka untuk memperbarui memori perusahaan.";
       } else if (route.startsWith("/evaluasi")) {
-        generateEvaluationSummary();
-        steps = [...steps, "Menulis penjelasan evaluasi Desember"];
-        replyText = "Penjelasan evaluasi campaign Desember sudah ditulis ke kanvas.";
+        if (lower.includes("kanal") || lower.includes("tautan")) {
+          if (activeRole === "marketing") {
+            const res = addLink("Instagram Story", "whatsapp");
+            steps = [...steps, "Menambahkan usulan tautan Instagram Story"];
+            replyText = res.ok
+              ? "Tautan tracking /t/glow-instagram-story ditambahkan ke daftar MOFU."
+              : (res.error ?? "Tautan sudah ada atau gagal ditambahkan.");
+          } else {
+            steps = [...steps, "Membaca daftar tautan MOFU aktif"];
+            replyText =
+              "Untuk menaikkan jangkauan (14.200/20.000), sarankan Tim Marketing menambah tautan /t/ untuk Instagram Story dan WhatsApp Broadcast.";
+          }
+        } else {
+          generateEvaluationSummary();
+          steps = [...steps, "Menulis penjelasan evaluasi Desember"];
+          replyText = "Penjelasan evaluasi campaign Desember sudah ditulis ke kanvas.";
+        }
+      } else if (route.startsWith("/riwayat") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+        const briefCount = logs.filter((l) => l.kategori === "brief").length;
+        const assetCount = logs.filter((l) => l.kategori === "aset").length;
+        steps = [...steps, `Membaca ${logs.length} entri riwayat aktivitas`];
+        replyText = `Ringkasan audit (${agent.nama}): tercatat ${logs.length} aktivitas (${briefCount} terkait brief, ${assetCount} terkait aset/persetujuan). Semua persetujuan kritis tetap dilakukan manual sesuai NFR-01.`;
       } else if (hasImages && attachments?.gambar) {
         const names = attachments.gambar.map((g) => g.nama).join(", ");
         replyText = `${agent.nama} menerima ${attachments.gambar.length} gambar (${names}) pada konteks ${contextLabel}. Menurut aturan aktif (${ruleSnippet}), pastikan materi memuat diskon 10%, harga promo Rp116.100, serta kode GLOW10. Analisis isi gambar oleh model AI aktif saat tersambung ke backend.`;
@@ -1116,7 +1309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : " Transkripsi suara oleh AI terhubung pada tugas backend."
         }`;
       } else {
-        replyText = `${agent.nama} membaca konteks ${contextLabel}. Buka Dashboard, Brief, Caption, Meeting, Finance, atau Evaluasi untuk mengedit draf langsung di kanvas.`;
+        replyText = `${agent.nama} membaca konteks ${contextLabel}. Gunakan tombol "Bangun pakai AI" di halaman ini atau kirim instruksi langsung.`;
       }
 
       setCopilotMessages((prev) => [
@@ -1139,19 +1332,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBriefIndex,
       activeRole,
       activeStrategyStage,
+      addLink,
       addStrategyBlock,
+      appendLog,
+      briefAiFeasibility,
       briefs,
       captionAsset,
       companyName,
+      customers,
+      dashboardAiNote,
+      dashboardRange,
       fillBriefBudget,
       financeNote,
       generateEvaluationSummary,
+      logs,
       meetingMessages,
       meetingNotes,
       nextId,
+      profile,
       pushToast,
+      roleChat,
+      salesMessage,
       strategyBlocks,
       subAgents,
+      tasks,
       updateCaption,
       updateFinanceNote,
       updateMeetingNotes,
@@ -1174,6 +1378,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProfile(structuredClone(MOCK_PROFILE));
     setOnboardingDone(false);
     setOnboardingOpen(false);
+    setDashboardRange("30d");
+    setDashboardAiNote(null);
+    setBriefAiFeasibility(null);
     setActiveStrategyStage("audit");
     setStrategyBlocks(structuredClone(INITIAL_STRATEGY_BLOCKS));
     setBriefs(cloneInitialBriefs());
@@ -1220,6 +1427,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       onboardingOpen,
       setOnboardingOpen,
       completeOnboarding,
+      dashboardRange,
+      setDashboardRange,
+      dashboardAiNote,
+      briefAiFeasibility,
       activeStrategyStage,
       setActiveStrategyStage,
       strategyBlocks,
@@ -1277,6 +1488,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       approveSalesMessage,
       briefChat,
       briefs,
+      briefAiFeasibility,
       captionAsset,
       clearCopilotChat,
       commandOpen,
@@ -1286,6 +1498,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       createNewBriefVersion,
       createSubAgent,
       customers,
+      dashboardAiNote,
+      dashboardRange,
       decideBrief,
       deleteSubAgent,
       dismissToast,

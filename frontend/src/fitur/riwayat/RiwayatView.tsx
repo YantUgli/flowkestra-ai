@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { Badge, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import { IconSparkle } from "@/komponen/icons";
+import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const CATEGORIES = [
   { value: "semua", label: "Semua" },
@@ -31,7 +32,7 @@ const CATEGORY_TONE = {
 } as const;
 
 export function RiwayatView() {
-  const { logs, viewMode, setViewMode } = useAppState();
+  const { logs, runCopilotPrompt, viewMode, setViewMode } = useAppState();
   const [filter, setFilter] = useState<CategoryFilter>("semua");
 
   if (viewMode !== "normal") {
@@ -65,6 +66,17 @@ export function RiwayatView() {
       <PageHeader
         title="Riwayat Aktivitas"
         description="Semua perubahan penting selama sesi kerja tercatat langsung di daftar ini."
+        actions={
+          <Button
+            variant="ai"
+            onClick={() =>
+              runCopilotPrompt("/riwayat", "Ringkas audit log aktivitas terbaru")
+            }
+          >
+            <IconSparkle className="h-4 w-4" />
+            <span>Ringkas jejak AI</span>
+          </Button>
+        }
       />
 
       <div
