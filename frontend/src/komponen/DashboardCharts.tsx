@@ -144,7 +144,7 @@ export function TrendAreaChart({
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
-          margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
+          margin={{ top: 8, right: 34, left: -14, bottom: 0 }}
         >
           <CartesianGrid
             stroke="var(--fk-chart-grid)"
@@ -155,6 +155,7 @@ export function TrendAreaChart({
             dataKey="label"
             axisLine={false}
             tickLine={false}
+            padding={{ left: 4, right: 10 }}
             tick={{
               fill: "var(--fk-chart-axis)",
               fontSize: 11,
@@ -247,6 +248,7 @@ export function FunnelTargetBarChart({
           />
           <XAxis
             dataKey="label"
+            interval={0}
             axisLine={false}
             tickLine={false}
             tick={{
@@ -283,6 +285,111 @@ export function FunnelTargetBarChart({
                     ? "var(--fk-chart-bad)"
                     : "var(--fk-chart-muted)";
               return <Cell key={entry.tahap} fill={fill} />;
+            })}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface FinanceUnitPoint {
+  label: string;
+  nilai: number;
+  warna: "promo" | "biaya" | "margin" | "rugi";
+}
+
+function FinanceTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: { payload?: FinanceUnitPoint }[];
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  const abs = Math.abs(row.nilai);
+  const formatted = `${row.nilai < 0 ? "-" : ""}Rp${new Intl.NumberFormat("id-ID").format(abs)}`;
+  return (
+    <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-elevated)] px-3 py-2 text-xs shadow-[var(--fk-shadow-float)]">
+      <p className="font-semibold text-[var(--fk-text-primary)]">{row.label}</p>
+      <p className="font-numeric mt-1 text-[var(--fk-text-primary)]">{formatted}</p>
+    </div>
+  );
+}
+
+export function FinanceUnitBarChart({
+  data,
+  heightClass = "h-[220px]",
+}: {
+  data: FinanceUnitPoint[];
+  heightClass?: string;
+}) {
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    getClientTrue,
+    getServerFalse,
+  );
+
+  if (!mounted) {
+    return (
+      <div
+        className={`${heightClass} w-full animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  return (
+    <div className={`${heightClass} w-full min-w-0`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          margin={{ top: 10, right: 16, left: 4, bottom: 0 }}
+          barCategoryGap="30%"
+        >
+          <CartesianGrid
+            stroke="var(--fk-chart-grid)"
+            strokeDasharray="3 3"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="label"
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+            }}
+          />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(val: number) => `${Math.round(val / 1000)}rb`}
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--fk-bg-subtle)", opacity: 0.5 }}
+            content={<FinanceTooltipContent />}
+          />
+          <ReferenceLine y={0} stroke="var(--fk-border-strong)" />
+          <Bar dataKey="nilai" radius={[4, 4, 0, 0]} maxBarSize={64}>
+            {data.map((entry) => {
+              const fill =
+                entry.warna === "promo"
+                  ? "var(--fk-chart-series-1)"
+                  : entry.warna === "margin"
+                    ? "var(--fk-chart-good)"
+                    : entry.warna === "rugi"
+                      ? "var(--fk-chart-bad)"
+                      : "var(--fk-chart-muted)";
+              return <Cell key={entry.label} fill={fill} />;
             })}
           </Bar>
         </BarChart>

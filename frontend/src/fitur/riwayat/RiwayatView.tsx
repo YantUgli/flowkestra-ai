@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useMemo, useState } from "react";
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
+import type { LogItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import { DataTable } from "@/komponen/DataTable";
+import { Badge, Button, DataStateView, PageHeader } from "@/komponen/ui";
 
 const CATEGORIES = [
   { value: "semua", label: "Semua" },
@@ -34,6 +37,55 @@ export function RiwayatView() {
   const { logs, runCopilotPrompt, viewMode, setViewMode } = useAppState();
   const [filter, setFilter] = useState<CategoryFilter>("semua");
 
+  const visibleLogs = useMemo(
+    () =>
+      filter === "semua" ? logs : logs.filter((entry) => entry.kategori === filter),
+    [filter, logs],
+  );
+
+  const columns = useMemo<ColumnDef<LogItem, unknown>[]>(
+    () => [
+      {
+        accessorKey: "pelaku",
+        header: "Pelaku",
+        cell: ({ row }) => (
+          <span className="font-semibold text-[var(--fk-text-primary)]">
+            {row.original.pelaku}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "kategori",
+        header: "Kategori",
+        cell: ({ row }) => {
+          const cat = row.original.kategori;
+          return (
+            <Badge tone={CATEGORY_TONE[cat]}>
+              {cat.charAt(0).toUpperCase() + cat.slice(1)}
+            </Badge>
+          );
+        },
+      },
+      {
+        accessorKey: "aksi",
+        header: "Tindakan",
+        cell: ({ row }) => (
+          <span className="text-[var(--fk-text-primary)]">{row.original.aksi}</span>
+        ),
+      },
+      {
+        accessorKey: "waktu",
+        header: "Waktu",
+        cell: ({ row }) => (
+          <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+            {row.original.waktu}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
+
   if (viewMode !== "normal") {
     return (
       <>
@@ -57,14 +109,11 @@ export function RiwayatView() {
     );
   }
 
-  const visibleLogs =
-    filter === "semua" ? logs : logs.filter((entry) => entry.kategori === filter);
-
   return (
     <>
       <PageHeader
         title="Riwayat Aktivitas"
-        description="Semua perubahan penting selama sesi kerja tercatat langsung di daftar ini."
+        description="Cari, urutkan, saring per kategori, atau ekspor CSV jejak audit sesi kerja ini."
         actions={
           <Button
             variant="ai"
@@ -72,13 +121,13 @@ export function RiwayatView() {
               runCopilotPrompt("/riwayat", "Ringkas audit log aktivitas terbaru")
             }
           >
-            <span>Ringkas jejak AI</span>
+            Ringkas jejak AI
           </Button>
         }
       />
 
       <div
-        className="mb-5 inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+        className="mb-4 inline-flex flex-wrap gap-0.5 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
         role="group"
         aria-label="Saring kategori riwayat"
       >
@@ -90,7 +139,7 @@ export function RiwayatView() {
               type="button"
               onClick={() => setFilter(item.value)}
               aria-pressed={active}
-              className={`fk-interactive min-h-[34px] whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium ${
+              className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
                 active
                   ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
@@ -102,78 +151,16 @@ export function RiwayatView() {
         })}
       </div>
 
-      <Card>
-        {visibleLogs.length === 0 ? (
-          <div className="space-y-3 py-4">
-            <p className="text-sm font-semibold text-[var(--fk-text-primary)]">
-              Tidak ada aktivitas pada kategori ini.
-            </p>
-            <button
-              type="button"
-              onClick={() => setFilter("semua")}
-              className="fk-interactive min-h-[44px] whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
-            >
-              Tampilkan semua kategori
-            </button>
-          </div>
-        ) : (
-          <div
-            className="fk-table-region"
-            tabIndex={0}
-            role="region"
-            aria-labelledby="riwayat-table-caption"
-          >
-            <table className="fk-table text-left text-sm">
-              <caption id="riwayat-table-caption" className="sr-only">
-                Log persetujuan dan perubahan campaign
-              </caption>
-              <thead>
-                <tr className="border-b border-[var(--fk-border-default)] text-xs font-semibold text-[var(--fk-text-secondary)]">
-                  <th scope="col" className="py-3 pr-4">
-                    Pelaku
-                  </th>
-                  <th scope="col" className="py-3 pr-4">
-                    Kategori
-                  </th>
-                  <th scope="col" className="py-3 pr-4">
-                    Tindakan
-                  </th>
-                  <th scope="col" className="py-3">
-                    Waktu
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--fk-border-default)]">
-                {visibleLogs.map((entry) => (
-                  <tr key={entry.id}>
-                    <th
-                      scope="row"
-                      data-label="Pelaku"
-                      className="py-3.5 pr-4 font-semibold text-[var(--fk-text-primary)]"
-                    >
-                      {entry.pelaku}
-                    </th>
-                    <td data-label="Kategori" className="py-3.5 pr-4">
-                      <Badge tone={CATEGORY_TONE[entry.kategori]}>
-                        {entry.kategori.charAt(0).toUpperCase() + entry.kategori.slice(1)}
-                      </Badge>
-                    </td>
-                    <td data-label="Tindakan" className="py-3.5 pr-4 text-[var(--fk-text-primary)]">
-                      {entry.aksi}
-                    </td>
-                    <td
-                      data-label="Waktu"
-                      className="font-numeric py-3.5 text-xs text-[var(--fk-text-secondary)]"
-                    >
-                      {entry.waktu}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      <DataTable
+        data={visibleLogs}
+        columns={columns}
+        caption="Log persetujuan dan perubahan campaign"
+        searchPlaceholder="Cari pelaku, kategori, atau tindakan..."
+        emptyText="Tidak ada aktivitas pada kategori atau kata kunci ini."
+        exportFilename="flowkestra-riwayat.csv"
+        exportHeaders={["Pelaku", "Kategori", "Tindakan", "Waktu"]}
+        exportRow={(row) => [row.pelaku, row.kategori, row.aksi, row.waktu]}
+      />
     </>
   );
 }

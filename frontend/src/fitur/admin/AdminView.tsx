@@ -280,6 +280,16 @@ export function AdminView() {
         columns={columns}
         caption="Daftar status pembayaran dan masa berlaku langganan perusahaan"
         searchPlaceholder="Cari nama perusahaan atau email..."
+        exportFilename="flowkestra-langganan.csv"
+        exportHeaders={["Perusahaan", "Email", "Paket", "Tagihan", "Kedaluwarsa", "Status"]}
+        exportRow={(row) => [
+          row.namaPerusahaan,
+          row.emailPemilik,
+          PLAN_META[row.paket].label,
+          row.hargaBulananRupiah,
+          row.kedaluwarsaPada,
+          SUBSCRIPTION_STATUS_META[row.status].label,
+        ]}
       />
     </>
   );

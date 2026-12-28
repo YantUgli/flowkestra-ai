@@ -145,6 +145,13 @@ export function StrategiView() {
         {STAGE_ORDER.map((stageKey) => {
           const meta = STRATEGY_STAGE_META[stageKey];
           const isActive = activeStrategyStage === stageKey;
+          const blocksForStage = strategyBlocks.filter((b) => b.tahap === stageKey);
+          const allTasks = blocksForStage.flatMap((b) =>
+            b.isi.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? [],
+          );
+          const doneTasks = allTasks.filter((line) =>
+            /\[[xX]\]/.test(line),
+          ).length;
           return (
             <button
               key={stageKey}
@@ -152,14 +159,21 @@ export function StrategiView() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveStrategyStage(stageKey)}
-              className={`fk-interactive min-h-[44px] rounded-[6px] px-3 py-1.5 text-left ${
+              className={`fk-interactive min-h-[48px] rounded-[6px] px-3 py-1.5 text-left ${
                 isActive
                   ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
-              <span className="font-numeric block text-xs font-medium text-[var(--fk-text-secondary)]">
-                0{meta.nomor}
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
+                  0{meta.nomor}
+                </span>
+                <span className="font-numeric text-[11px] text-[var(--fk-text-secondary)]">
+                  {allTasks.length > 0
+                    ? `${doneTasks}/${allTasks.length} cek`
+                    : `${blocksForStage.length} blok`}
+                </span>
               </span>
               <span className="block text-sm font-semibold">{meta.judul}</span>
             </button>

@@ -10,9 +10,11 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useId, useState } from "react";
+import { exportRowsToCsv } from "@/api/workspaceHelpers";
 import {
   IconArrowDown,
   IconArrowUp,
+  IconDownload,
   IconSearch,
   IconSort,
 } from "./icons";
@@ -23,12 +25,18 @@ export function DataTable<TData>({
   caption,
   searchPlaceholder,
   emptyText = "Tidak ada baris yang cocok dengan pencarian.",
+  exportFilename,
+  exportHeaders,
+  exportRow,
 }: {
   data: TData[];
   columns: ColumnDef<TData, unknown>[];
   caption: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  exportFilename?: string;
+  exportHeaders?: string[];
+  exportRow?: (row: TData) => (string | number)[];
 }) {
   const captionId = useId();
   const searchId = useId();
@@ -78,9 +86,28 @@ export function DataTable<TData>({
         ) : (
           <div />
         )}
-        <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-          {rows.length} baris
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+            {rows.length} baris
+          </span>
+          {exportFilename && exportHeaders && exportRow ? (
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() =>
+                exportRowsToCsv(
+                  exportFilename,
+                  exportHeaders,
+                  rows.map((r) => exportRow(r.original)),
+                )
+              }
+              className="fk-interactive inline-flex min-h-[34px] items-center gap-1.5 rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] disabled:opacity-50"
+            >
+              <IconDownload className="h-3.5 w-3.5 shrink-0" />
+              <span>Ekspor CSV</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <span role="status" aria-live="polite" className="sr-only">

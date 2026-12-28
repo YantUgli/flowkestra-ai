@@ -1,5 +1,6 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState, type FormEvent } from "react";
 import { buildFunnelComparisonData } from "@/api/dashboardMetrics";
 import {
@@ -9,8 +10,11 @@ import {
   formatRupiah,
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
+import type { CampaignLinkItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { FunnelTargetBarChart } from "@/komponen/DashboardCharts";
+import { DataTable } from "@/komponen/DataTable";
+import { IconCheck, IconCopy, IconTrash } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function EvaluasiView() {
@@ -19,21 +23,120 @@ export function EvaluasiView() {
     activeRole,
     links,
     addLink,
+    deleteLink,
     evaluation,
     generateEvaluationSummary,
+    pushToast,
     runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
   const [kanalDraft, setKanalDraft] = useState("");
+  const [tujuanDraft, setTujuanDraft] = useState<"whatsapp" | "halaman">("whatsapp");
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const isMarketing = activeRole === "marketing";
+  const canManageLinks = activeRole === "marketing" || activeRole === "owner";
   const isOwner = activeRole === "owner";
 
   const funnelData = useMemo(
     () => buildFunnelComparisonData(activeBusiness),
     [activeBusiness],
+  );
+
+  const tofuHasil = evaluation.tahap.find((t) => t.tahap === "TOFU")?.hasil ?? 0;
+  const mofuHasil = evaluation.tahap.find((t) => t.tahap === "MOFU")?.hasil ?? 0;
+  const bofuHasil = evaluation.tahap.find((t) => t.tahap === "BOFU")?.hasil ?? 0;
+
+  const tofuToMofuPct =
+    tofuHasil > 0 ? ((mofuHasil / tofuHasil) * 100).toFixed(2) : "0.00";
+  const mofuToBofuPct =
+    mofuHasil > 0 ? ((bofuHasil / mofuHasil) * 100).toFixed(1) : "0.0";
+  const aov = bofuHasil > 0 ? Math.round(evaluation.omzet / bofuHasil) : 0;
+
+  const linkColumns = useMemo<ColumnDef<CampaignLinkItem, unknown>[]>(
+    () => [
+      {
+        accessorKey: "kanal",
+        header: "Kanal",
+        cell: ({ row }) => (
+          <span className="font-medium text-[var(--fk-text-primary)]">
+            {row.original.kanal}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "kode",
+        header: "Kode tautan",
+        cell: ({ row }) => (
+          <span className="font-numeric text-[var(--fk-text-primary)]">
+            /t/{row.original.kode}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "tujuan",
+        header: "Tujuan",
+        cell: ({ row }) => (
+          <span className="text-[var(--fk-text-secondary)]">
+            {row.original.tujuan === "whatsapp" ? "WhatsApp" : "Halaman promo"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "kunjungan",
+        header: "Kunjungan",
+        cell: ({ row }) => (
+          <span className="font-numeric text-[var(--fk-text-primary)]">
+            {formatNumberId(row.original.kunjungan)}
+          </span>
+        ),
+      },
+      {
+        id: "aksi",
+        header: "Aksi",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const link = row.original;
+          const isCopied = copiedCode === link.kode;
+          return (
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                variant="secondary"
+                className="min-h-[30px] gap-1 px-2.5 text-xs sm:min-h-[28px]"
+                onClick={() => {
+                  const url = `/t/${link.kode}`;
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    void navigator.clipboard.writeText(url);
+                  }
+                  setCopiedCode(link.kode);
+                  pushToast(`Tautan ${url} disalin.`);
+                  setTimeout(() => setCopiedCode(null), 1600);
+                }}
+              >
+                {isCopied ? (
+                  <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                ) : (
+                  <IconCopy className="h-3.5 w-3.5" />
+                )}
+                {isCopied ? "Disalin" : "Salin URL"}
+              </Button>
+              {canManageLinks ? (
+                <Button
+                  variant="ghost"
+                  className="min-h-[30px] px-2 text-xs text-[var(--fk-red-700)] hover:bg-[var(--fk-red-50)] sm:min-h-[28px]"
+                  aria-label={`Hapus tautan ${link.kanal}`}
+                  onClick={() => deleteLink(link.id)}
+                >
+                  <IconTrash className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [canManageLinks, copiedCode, deleteLink, pushToast],
   );
 
   if (viewMode !== "normal") {
@@ -61,7 +164,7 @@ export function EvaluasiView() {
 
   function handleAddLink(event: FormEvent) {
     event.preventDefault();
-    const res = addLink(kanalDraft, "whatsapp");
+    const res = addLink(kanalDraft, tujuanDraft);
     if (!res.ok) {
       setErrorText(res.error ?? "Gagal membuat tautan.");
       return;
@@ -74,7 +177,7 @@ export function EvaluasiView() {
     <>
       <PageHeader
         title="Tautan & Evaluasi"
-        description="Perbandingan target dengan hasil campaign Desember serta daftar tautan pelacakan per kanal."
+        description="Rasio konversi funnel, nilai rata-rata pesanan (AOV), dan daftar tautan pelacakan per kanal."
         actions={
           <Button
             variant="ai"
@@ -94,6 +197,44 @@ export function EvaluasiView() {
           {errorText}
         </div>
       ) : null}
+
+      <Card flat className="mb-5 p-0 sm:p-0">
+        <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              Konversi TOFU ke MOFU
+            </p>
+            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+              {tofuToMofuPct}%
+            </p>
+            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
+              {formatNumberId(mofuHasil)} klik dari {formatNumberId(tofuHasil)} reach
+            </p>
+          </div>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              Konversi MOFU ke BOFU
+            </p>
+            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+              {mofuToBofuPct}%
+            </p>
+            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
+              {formatNumberId(bofuHasil)} order dari {formatNumberId(mofuHasil)} klik WA
+            </p>
+          </div>
+          <div className="px-5 py-3.5">
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              Rata-rata nilai order (AOV)
+            </p>
+            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+              {formatRupiah(aov)}
+            </p>
+            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
+              Omzet {formatRupiah(evaluation.omzet)} / {formatNumberId(bofuHasil)} order
+            </p>
+          </div>
+        </div>
+      </Card>
 
       <div className="space-y-5">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
@@ -149,7 +290,7 @@ export function EvaluasiView() {
                 {formatRupiah(evaluation.omzet)}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
-                Dari order berkode promo pada laporan evaluasi Desember.
+                Dihitung dari order berkode promo pada laporan evaluasi Desember.
               </p>
             </Card>
 
@@ -179,7 +320,7 @@ export function EvaluasiView() {
                 Tautan campaign (MOFU)
               </h2>
               <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke WhatsApp.
+                Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke tujuan.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -201,65 +342,20 @@ export function EvaluasiView() {
             </div>
           </div>
 
-          <div
-            className="fk-table-region rounded-[8px] border border-[var(--fk-border-default)]"
-            tabIndex={0}
-            role="region"
-            aria-labelledby="tautan-table-caption"
-          >
-            <table className="fk-table text-left text-[13px]">
-              <caption id="tautan-table-caption" className="sr-only">
-                Daftar tautan campaign per kanal
-              </caption>
-              <thead>
-                <tr className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-xs font-medium text-[var(--fk-text-secondary)]">
-                  <th scope="col" className="px-4 py-2.5">
-                    Kanal
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Kode tautan
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Tujuan
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right">
-                    Kunjungan
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--fk-border-default)]">
-                {links.map((link) => (
-                  <tr key={link.id}>
-                    <th
-                      scope="row"
-                      data-label="Kanal"
-                      className="px-4 py-3 font-medium text-[var(--fk-text-primary)]"
-                    >
-                      {link.kanal}
-                    </th>
-                    <td
-                      data-label="Kode tautan"
-                      className="font-numeric px-4 py-3 text-[var(--fk-text-primary)]"
-                    >
-                      /t/{link.kode}
-                    </td>
-                    <td
-                      data-label="Tujuan"
-                      className="px-4 py-3 text-[var(--fk-text-secondary)]"
-                    >
-                      {link.tujuan === "whatsapp" ? "WhatsApp" : "Halaman promo"}
-                    </td>
-                    <td
-                      data-label="Kunjungan"
-                      className="font-numeric px-4 py-3 text-right text-[var(--fk-text-secondary)]"
-                    >
-                      {formatNumberId(link.kunjungan)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={links}
+            columns={linkColumns}
+            caption="Daftar tautan campaign per kanal"
+            searchPlaceholder="Cari kanal atau kode tautan..."
+            exportFilename="flowkestra-tautan.csv"
+            exportHeaders={["Kanal", "Kode", "Tujuan", "Kunjungan"]}
+            exportRow={(row) => [
+              row.kanal,
+              `/t/${row.kode}`,
+              row.tujuan === "whatsapp" ? "WhatsApp" : "Halaman promo",
+              row.kunjungan ?? 0,
+            ]}
+          />
 
           <form
             onSubmit={handleAddLink}
@@ -273,11 +369,26 @@ export function EvaluasiView() {
               type="text"
               value={kanalDraft}
               onChange={(event) => setKanalDraft(event.target.value)}
-              disabled={!isMarketing}
+              disabled={!canManageLinks}
               placeholder="Contoh: YouTube Shorts"
               className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
-            <Button type="submit" variant="secondary" disabled={!isMarketing}>
+            <label htmlFor="new-link-dest" className="sr-only">
+              Tujuan tautan
+            </label>
+            <select
+              id="new-link-dest"
+              value={tujuanDraft}
+              onChange={(event) =>
+                setTujuanDraft(event.target.value as "whatsapp" | "halaman")
+              }
+              disabled={!canManageLinks}
+              className="min-h-[40px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+            >
+              <option value="whatsapp">WhatsApp</option>
+              <option value="halaman">Halaman promo</option>
+            </select>
+            <Button type="submit" variant="secondary" disabled={!canManageLinks}>
               Buat tautan
             </Button>
           </form>

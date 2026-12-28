@@ -594,7 +594,7 @@ function SidebarContent({
         <div>
           {collapsed ? null : (
             <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
-              Operasional
+              Peran: {ROLE_META[activeRole].label}
             </p>
           )}
           <ul className="space-y-0.5">
@@ -616,7 +616,11 @@ function SidebarContent({
                 onClick={() => setShowOther((prev) => !prev)}
                 className="fk-interactive mt-1 flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
               >
-                <span>{showOther ? "Tutup menu lain" : "Menu lain"}</span>
+                <span>
+                  {showOther
+                    ? "Tutup modul lain"
+                    : `Modul tim lain (${extraItems.length})`}
+                </span>
                 <span aria-hidden="true">{showOther ? "−" : "+"}</span>
               </button>
               {showOther ? (

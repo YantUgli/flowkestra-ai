@@ -8,11 +8,19 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconCheck } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+
+const QUICK_OWNER_NOTES = [
+  "Anggaran perlu ditinjau ulang",
+  "Turunkan target order ke 40",
+  "Perjelas jadwal mulai & selesai",
+];
 
 export function PersetujuanView() {
   const {
     activeRole,
+    setActiveRole,
     briefs,
     activeBriefIndex,
     setActiveBriefIndex,
@@ -102,6 +110,7 @@ export function PersetujuanView() {
         activeRole={activeRole}
         allowedRoles={["owner"]}
         actionLabel="menyetujui, meminta revisi, atau menolak brief"
+        onSwitchRole={setActiveRole}
       />
 
       {errorText ? (
@@ -112,6 +121,38 @@ export function PersetujuanView() {
           {errorText}
         </div>
       ) : null}
+
+      {/* Automatic Rule Inspection Strip */}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {[
+          {
+            label: `Diskon ${brief.isi.diskon_persen ?? 0}% ≤ batas ${brief.hitungan.batas_diskon_persen}%`,
+            ok:
+              brief.isi.diskon_persen === null ||
+              brief.isi.diskon_persen <= brief.hitungan.batas_diskon_persen,
+          },
+          {
+            label: brief.isi.anggaran_rupiah ? "Anggaran terisi" : "Anggaran belum diisi",
+            ok: Boolean(brief.isi.anggaran_rupiah && brief.isi.anggaran_rupiah > 0),
+          },
+          {
+            label: brief.hitungan.bisa_diajukan ? "Isian wajib lengkap" : "Masih ada isian kosong",
+            ok: brief.hitungan.bisa_diajukan,
+          },
+        ].map((rule) => (
+          <span
+            key={rule.label}
+            className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-xs font-medium ${
+              rule.ok
+                ? "border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)]"
+                : "border-[var(--fk-red-200)] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
+            }`}
+          >
+            {rule.ok ? <IconCheck className="h-3 w-3" /> : <span aria-hidden="true">!</span>}
+            <span>{rule.label}</span>
+          </span>
+        ))}
+      </div>
 
       <div
         className="mb-5 inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
@@ -233,6 +274,19 @@ export function PersetujuanView() {
           >
             Catatan
           </label>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK_OWNER_NOTES.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={!isOwner}
+                onClick={() => setNote(preset)}
+                className="fk-interactive min-h-[30px] rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-xs text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)] disabled:opacity-50"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
           <textarea
             id="owner-note"
             rows={3}

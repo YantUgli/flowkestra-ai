@@ -131,27 +131,41 @@ export function RoleNotice({
   activeRole,
   allowedRoles,
   actionLabel,
+  onSwitchRole,
 }: {
   activeRole: Role;
   allowedRoles: Role[];
   actionLabel: string;
+  onSwitchRole?: (role: Role) => void;
 }) {
   if (allowedRoles.includes(activeRole)) return null;
   const names = allowedRoles.map((r) => ROLE_META[r].label).join(" atau ");
+  const targetRole = allowedRoles[0];
   return (
     <div
       role="status"
-      className="mb-5 flex items-start gap-2.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--fk-text-secondary)]"
+      className="mb-5 flex flex-col gap-2.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--fk-text-secondary)] sm:flex-row sm:items-center sm:justify-between"
     >
-      <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fk-text-primary)]" />
-      <p>
-        Anda melihat sebagai{" "}
-        <strong className="font-semibold text-[var(--fk-text-primary)]">
-          {ROLE_META[activeRole].label}
-        </strong>
-        . Tindakan {actionLabel} hanya untuk{" "}
-        <strong className="font-semibold text-[var(--fk-text-primary)]">{names}</strong>.
-      </p>
+      <div className="flex items-start gap-2.5">
+        <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fk-text-primary)]" />
+        <p>
+          Anda melihat sebagai{" "}
+          <strong className="font-semibold text-[var(--fk-text-primary)]">
+            {ROLE_META[activeRole].label}
+          </strong>
+          . Tindakan {actionLabel} hanya untuk{" "}
+          <strong className="font-semibold text-[var(--fk-text-primary)]">{names}</strong>.
+        </p>
+      </div>
+      {onSwitchRole && targetRole ? (
+        <Button
+          variant="secondary"
+          className="min-h-[34px] shrink-0 self-start px-3 py-1 text-xs sm:min-h-[32px] sm:self-auto"
+          onClick={() => onSwitchRole(targetRole)}
+        >
+          Beralih ke {ROLE_META[targetRole].label}
+        </Button>
+      ) : null}
     </div>
   );
 }

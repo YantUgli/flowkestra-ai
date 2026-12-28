@@ -1,97 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { AssetItem } from "@/api/types";
+import {
+  evaluateCaptionGuardrails,
+  type CaptionPlatform,
+} from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
+import { IconCheck, IconCopy } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
-function CaptionEditorForm({
-  captionAsset,
-  isMarketing,
-  onCheck,
-  onApprove,
-  onMarkUsed,
-}: {
-  captionAsset: AssetItem;
-  isMarketing: boolean;
-  onCheck: (isi: string, diskon: number) => { ok: boolean; error?: string };
-  onApprove: () => void;
-  onMarkUsed: () => void;
-}) {
-  const [textDraft, setTextDraft] = useState(captionAsset.isi);
-  const [discountDraft, setDiscountDraft] = useState(String(captionAsset.diskon_persen));
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    onCheck(textDraft, Number(discountDraft));
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label
-          htmlFor="caption-text"
-          className="block text-sm font-semibold text-[var(--fk-text-primary)]"
-        >
-          Teks caption
-        </label>
-        <textarea
-          id="caption-text"
-          rows={4}
-          value={textDraft}
-          onChange={(event) => setTextDraft(event.target.value)}
-          disabled={!isMarketing}
-          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)] disabled:opacity-70"
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="caption-discount"
-          className="block text-sm font-semibold text-[var(--fk-text-primary)]"
-        >
-          Diskon yang ditulis di caption (%)
-        </label>
-        <input
-          id="caption-discount"
-          type="number"
-          min={0}
-          max={100}
-          step={1}
-          value={discountDraft}
-          onChange={(event) => setDiscountDraft(event.target.value)}
-          disabled={!isMarketing}
-          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2.5 pt-1">
-        <Button type="submit" variant="secondary" disabled={!isMarketing}>
-          Simpan dan periksa ulang
-        </Button>
-        <Button
-          variant="primary"
-          disabled={
-            !isMarketing ||
-            captionAsset.status === "ditahan" ||
-            captionAsset.status === "dipakai"
-          }
-          onClick={onApprove}
-        >
-          Setujui caption
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!isMarketing || captionAsset.status !== "disetujui"}
-          onClick={onMarkUsed}
-        >
-          Tandai sudah diunggah
-        </Button>
-      </div>
-    </form>
-  );
-}
+const PLATFORMS: { key: CaptionPlatform; label: string }[] = [
+  { key: "instagram", label: "Instagram" },
+  { key: "tiktok", label: "TikTok" },
+  { key: "whatsapp", label: "WhatsApp" },
+];
 
 const CAPTION_STEPS = [
   { code: "ditahan", label: "Ditahan", desc: "Melanggar minimal satu aturan brief." },
@@ -112,20 +36,325 @@ const CAPTION_STEPS = [
   },
 ] as const;
 
+function CaptionWorkspacePanel({
+  captionAsset,
+  isMarketing,
+  briefDiskonPersen,
+  kodePromo,
+  kataTerlarangCsv,
+  onCheck,
+  onApprove,
+  onMarkUsed,
+  onCopy,
+  copied,
+  onAskAiFix,
+}: {
+  captionAsset: AssetItem;
+  isMarketing: boolean;
+  briefDiskonPersen: number | null;
+  kodePromo: string | null;
+  kataTerlarangCsv: string;
+  onCheck: (isi: string, diskon: number) => { ok: boolean; error?: string };
+  onApprove: () => void;
+  onMarkUsed: () => void;
+  onCopy: (text: string) => void;
+  copied: boolean;
+  onAskAiFix: () => void;
+}) {
+  const [textDraft, setTextDraft] = useState(captionAsset.isi);
+  const [discountDraft, setDiscountDraft] = useState(String(captionAsset.diskon_persen));
+  const [platform, setPlatform] = useState<CaptionPlatform>("instagram");
+
+  const parsedDiscount = Number(discountDraft);
+  const liveGuardrail = useMemo(
+    () =>
+      evaluateCaptionGuardrails({
+        isi: textDraft,
+        diskonPersen: Number.isFinite(parsedDiscount) ? parsedDiscount : 0,
+        briefDiskonPersen,
+        kodePromo,
+        kataTerlarangCsv,
+        platform,
+      }),
+    [briefDiskonPersen, kataTerlarangCsv, kodePromo, parsedDiscount, platform, textDraft],
+  );
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    onCheck(textDraft, Number(discountDraft));
+  }
+
+  return (
+    <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+      <Card>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3.5">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
+              Caption Serum Januari
+            </h2>
+            <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+              {captionAsset.id} · Acuan brief v{captionAsset.brief_versi}
+            </p>
+          </div>
+          <Badge tone={ASSET_STATUS_META[captionAsset.status].tone}>
+            {ASSET_STATUS_META[captionAsset.status].label}
+          </Badge>
+        </div>
+
+        {captionAsset.pelanggaran.length > 0 ? (
+          <div
+            role="alert"
+            className="mb-4 flex flex-col gap-3 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] p-3.5 text-[13px] text-[var(--fk-red-700)] sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <p className="font-semibold">Alasan caption ditahan</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+                {captionAsset.pelanggaran.map((violation) => (
+                  <li key={violation.aturan}>
+                    <span className="font-numeric font-medium">{violation.aturan}</span>:{" "}
+                    {violation.pesan}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button
+              variant="ai"
+              className="min-h-[34px] shrink-0 px-3 text-xs sm:min-h-[32px]"
+              onClick={onAskAiFix}
+            >
+              Perbaiki ke 10% (AI)
+            </Button>
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="caption-text"
+                className="block text-[13px] font-semibold text-[var(--fk-text-primary)]"
+              >
+                Teks caption
+              </label>
+              <span
+                className={`font-numeric text-xs ${
+                  liveGuardrail.charCount > liveGuardrail.charLimit
+                    ? "font-semibold text-[var(--fk-red-700)]"
+                    : "text-[var(--fk-text-secondary)]"
+                }`}
+              >
+                {liveGuardrail.charCount} / {liveGuardrail.charLimit} karakter
+              </span>
+            </div>
+            <textarea
+              id="caption-text"
+              rows={5}
+              value={textDraft}
+              onChange={(event) => setTextDraft(event.target.value)}
+              disabled={!isMarketing}
+              className="mt-1.5 w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3 text-[13px] leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)] disabled:opacity-70"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <label
+                htmlFor="caption-discount"
+                className="block text-[13px] font-semibold text-[var(--fk-text-primary)]"
+              >
+                Diskon yang ditulis di caption (%)
+              </label>
+              <input
+                id="caption-discount"
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={discountDraft}
+                onChange={(event) => setDiscountDraft(event.target.value)}
+                disabled={!isMarketing}
+                className="font-numeric mt-1.5 min-h-[40px] w-full max-w-[160px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-[40px] gap-1.5 px-3 text-xs sm:min-h-[36px]"
+              onClick={() => onCopy(textDraft)}
+            >
+              {copied ? (
+                <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+              ) : (
+                <IconCopy className="h-3.5 w-3.5" />
+              )}
+              {copied ? "Disalin" : "Salin teks"}
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button type="submit" variant="secondary" disabled={!isMarketing}>
+              Simpan dan periksa ulang
+            </Button>
+            <Button
+              variant="primary"
+              disabled={
+                !isMarketing ||
+                captionAsset.status === "ditahan" ||
+                captionAsset.status === "dipakai"
+              }
+              onClick={onApprove}
+            >
+              Setujui caption
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!isMarketing || captionAsset.status !== "disetujui"}
+              onClick={onMarkUsed}
+            >
+              Tandai sudah diunggah
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      <div className="space-y-4">
+        <Card>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                Inspektor Guardrail (Live)
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                Diperiksa langsung saat Anda mengetik draf.
+              </p>
+            </div>
+            <Badge tone={liveGuardrail.allPass ? "growth" : "alert"}>
+              {liveGuardrail.allPass ? "Siap disimpan" : "Perlu revisi"}
+            </Badge>
+          </div>
+
+          <ul className="divide-y divide-[var(--fk-border-default)] text-[13px]">
+            {liveGuardrail.checks.map((item) => (
+              <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="font-medium text-[var(--fk-text-primary)]">{item.label}</p>
+                  <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                    {item.detail}
+                  </p>
+                </div>
+                <Badge tone={item.pass ? "growth" : "alert"}>
+                  {item.pass ? "Lolos" : "Cek"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card flat>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Pratinjau platform
+            </h2>
+            <div
+              role="group"
+              aria-label="Pilih pratinjau platform caption"
+              className="inline-flex rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0.5"
+            >
+              {PLATFORMS.map((item) => {
+                const active = platform === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setPlatform(item.key)}
+                    className={`fk-interactive min-h-[28px] whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium ${
+                      active
+                        ? "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-primary)]"
+                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5 text-[13px]">
+            <p className="mb-1.5 text-xs font-semibold text-[var(--fk-text-secondary)]">
+              {platform === "instagram"
+                ? "@brandcontoh · Postingan feed"
+                : platform === "tiktok"
+                  ? "@brandcontoh · Deskripsi video"
+                  : "Pesan broadcast WhatsApp"}
+            </p>
+            <p className="whitespace-pre-wrap break-words leading-relaxed text-[var(--fk-text-primary)]">
+              {textDraft.trim() || "Teks caption masih kosong."}
+            </p>
+          </div>
+        </Card>
+
+        <Card flat>
+          <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+            Alur status aset
+          </h2>
+          <ol className="mt-3 divide-y divide-[var(--fk-border-default)] text-xs">
+            {CAPTION_STEPS.map((step, index) => {
+              const current = captionAsset.status === step.code;
+              return (
+                <li key={step.code} className="flex gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                  <span
+                    className={`font-numeric flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                      current
+                        ? "bg-[var(--fk-blue-600)] text-white"
+                        : "bg-[var(--fk-bg-card)] text-[var(--fk-text-secondary)]"
+                    }`}
+                  >
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className={`font-semibold ${
+                        current ? "text-[var(--fk-blue-700)]" : "text-[var(--fk-text-primary)]"
+                      }`}
+                    >
+                      {step.label}
+                    </p>
+                    <p className="text-[var(--fk-text-secondary)]">{step.desc}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 export function CaptionView() {
   const {
     activeRole,
+    setActiveRole,
+    briefs,
+    activeBriefIndex,
+    profile,
     captionAsset,
     updateCaption,
     advanceCaptionStatus,
+    pushToast,
     runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const isMarketing = activeRole === "marketing";
-  const statusMeta = ASSET_STATUS_META[captionAsset.status];
+  const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
+  const kataTerlarangCsv =
+    profile.bagian.find((b) => b.kunci === "kata_terlarang")?.nilai ?? "";
 
   if (viewMode !== "normal") {
     return (
@@ -170,11 +399,20 @@ export function CaptionView() {
     setErrorText(res.ok ? null : (res.error ?? "Caption belum dapat ditandai dipakai."));
   }
 
+  function handleCopy(text: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(text);
+    }
+    setCopied(true);
+    pushToast("Teks caption disalin ke papan klip.");
+    setTimeout(() => setCopied(false), 1800);
+  }
+
   return (
     <>
       <PageHeader
         title="Caption konten (TOFU)"
-        description="Aset yang melanggar diskon, harga, kode promo, tanggal, atau kata terlarang ditahan sampai diperbaiki."
+        description="Aset diperiksa terhadap diskon, kode promo, batas karakter platform, dan kata terlarang sebelum diunggah."
         actions={
           <Button
             variant="ai"
@@ -185,7 +423,7 @@ export function CaptionView() {
               )
             }
           >
-            <span>Perbaiki pakai AI</span>
+            Perbaiki pakai AI
           </Button>
         }
       />
@@ -194,114 +432,37 @@ export function CaptionView() {
         activeRole={activeRole}
         allowedRoles={["marketing"]}
         actionLabel="mengubah atau menyetujui caption"
+        onSwitchRole={setActiveRole}
       />
 
       {errorText ? (
         <div
           role="alert"
-          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
+          className="mb-5 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-2.5 text-[13px] text-[var(--fk-red-700)]"
         >
           {errorText}
         </div>
       ) : null}
 
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)]">
-        <Card>
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-4">
-            <div>
-              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
-                Caption Serum Januari
-              </h2>
-              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                {captionAsset.id} · Acuan brief v{captionAsset.brief_versi}
-              </p>
-            </div>
-            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-          </div>
-
-          {captionAsset.pelanggaran.length > 0 ? (
-            <div
-              role="alert"
-              className="mb-5 flex flex-col gap-3 rounded-[12px] bg-[var(--fk-red-50)] p-4 text-sm text-[var(--fk-red-700)] sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="font-semibold">Alasan caption ditahan</p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-5">
-                  {captionAsset.pelanggaran.map((violation) => (
-                    <li key={violation.aturan}>
-                      <span className="font-numeric font-medium">{violation.aturan}</span>:{" "}
-                      {violation.pesan}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <Button
-                variant="ai"
-                className="min-h-[36px] shrink-0 px-3 text-xs sm:min-h-[32px]"
-                onClick={() =>
-                  runCopilotPrompt(
-                    "/caption",
-                    "Perbaiki draf caption agar sesuai diskon campaign 10%",
-                  )
-                }
-              >
-                <span>Perbaiki ke 10% (AI)</span>
-              </Button>
-            </div>
-          ) : null}
-
-          <CaptionEditorForm
-            key={`${captionAsset.isi}|${captionAsset.diskon_persen}`}
-            captionAsset={captionAsset}
-            isMarketing={isMarketing}
-            onCheck={handleCheck}
-            onApprove={handleApprove}
-            onMarkUsed={handleMarkUsed}
-          />
-        </Card>
-
-        <Card flat>
-          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
-            Alur status aset
-          </h2>
-          <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Sesuaikan diskon ke 10% atau minta Asisten AI memperbaikinya di panel kanan.
-          </p>
-          <ol className="mt-4 divide-y divide-[var(--fk-border-default)] text-sm">
-            {CAPTION_STEPS.map((step, index) => {
-              const current = captionAsset.status === step.code;
-              return (
-                <li
-                  key={step.code}
-                  className={`flex gap-3 py-3 first:pt-1 last:pb-1 ${
-                    current ? "text-[var(--fk-text-primary)]" : "text-[var(--fk-text-secondary)]"
-                  }`}
-                >
-                  <span
-                    className={`font-numeric mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                      current
-                        ? "bg-[var(--fk-blue-600)] text-white"
-                        : "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]"
-                    }`}
-                  >
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={`font-semibold ${
-                        current ? "text-[var(--fk-blue-700)]" : "text-[var(--fk-text-primary)]"
-                      }`}
-                    >
-                      {step.label}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">{step.desc}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </Card>
-      </div>
+      <CaptionWorkspacePanel
+        key={`${captionAsset.isi}|${captionAsset.diskon_persen}`}
+        captionAsset={captionAsset}
+        isMarketing={isMarketing}
+        briefDiskonPersen={currentBrief?.isi.diskon_persen ?? null}
+        kodePromo={currentBrief?.isi.kode_promo ?? null}
+        kataTerlarangCsv={kataTerlarangCsv}
+        onCheck={handleCheck}
+        onApprove={handleApprove}
+        onMarkUsed={handleMarkUsed}
+        onCopy={handleCopy}
+        copied={copied}
+        onAskAiFix={() =>
+          runCopilotPrompt(
+            "/caption",
+            "Perbaiki draf caption agar sesuai diskon campaign 10%",
+          )
+        }
+      />
     </>
   );
 }

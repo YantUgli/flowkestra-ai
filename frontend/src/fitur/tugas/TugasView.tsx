@@ -3,13 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
+import { IconPlus, IconTrash } from "@/komponen/icons";
 import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function TugasView() {
   const {
     activeRole,
+    setActiveRole,
     tasks,
     toggleTask,
+    addTask,
+    deleteTask,
     roleChat,
     sendRoleChat,
     runCopilotPrompt,
@@ -19,6 +23,8 @@ export function TugasView() {
   const [tabRole, setTabRole] = useState<"marketing" | "sales">(
     activeRole === "sales" ? "sales" : "marketing",
   );
+  const [statusFilter, setStatusFilter] = useState<"semua" | "belum" | "selesai">("semua");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
   const [draft, setDraft] = useState("");
 
   if (viewMode !== "normal") {
@@ -44,9 +50,22 @@ export function TugasView() {
     );
   }
 
-  const filteredTasks = tasks.filter((item) => item.peran === tabRole);
+  const roleTasks = tasks.filter((item) => item.peran === tabRole);
+  const doneCount = roleTasks.filter((t) => t.selesai).length;
+  const pct = roleTasks.length > 0 ? Math.round((doneCount / roleTasks.length) * 100) : 0;
+  const filteredTasks = roleTasks.filter((item) => {
+    if (statusFilter === "belum") return !item.selesai;
+    if (statusFilter === "selesai") return item.selesai;
+    return true;
+  });
   const messages = roleChat[tabRole];
   const canEditTab = activeRole === tabRole;
+
+  function handleAddTask(event: FormEvent) {
+    event.preventDefault();
+    const res = addTask(tabRole, newTaskTitle);
+    if (res.ok) setNewTaskTitle("");
+  }
 
   function handleSend(event: FormEvent) {
     event.preventDefault();
@@ -75,90 +94,161 @@ export function TugasView() {
         }
       />
 
-      <div
-        className="mb-5 inline-flex gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-        role="tablist"
-        aria-label="Ruang peran"
-      >
-        {(["marketing", "sales"] as const).map((role) => {
-          const active = tabRole === role;
-          return (
-            <button
-              key={role}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTabRole(role)}
-              className={`fk-interactive min-h-[34px] rounded-[6px] px-3.5 text-[13px] font-medium ${
-                active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              {ROLE_META[role].label}
-            </button>
-          );
-        })}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div
+          className="inline-flex gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+          role="tablist"
+          aria-label="Ruang peran"
+        >
+          {(["marketing", "sales"] as const).map((role) => {
+            const active = tabRole === role;
+            return (
+              <button
+                key={role}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTabRole(role)}
+                className={`fk-interactive min-h-[34px] rounded-[6px] px-3.5 text-[13px] font-medium ${
+                  active
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                }`}
+              >
+                {ROLE_META[role].label}
+              </button>
+            );
+          })}
+        </div>
+
+        {!canEditTab ? (
+          <Button
+            variant="secondary"
+            className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
+            onClick={() => setActiveRole(tabRole)}
+          >
+            Beralih ke {ROLE_META[tabRole].label}
+          </Button>
+        ) : null}
       </div>
 
-      <div className="space-y-6">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <Card>
-          <div className="mb-4 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
-              Tugas {ROLE_META[tabRole].label}
-            </h2>
-            <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
-              {filteredTasks.filter((t) => t.selesai).length}/{filteredTasks.length} selesai
-            </span>
-          </div>
-          <ul className="divide-y divide-[var(--fk-border-default)]">
-            {filteredTasks.map((task) => (
-              <li key={task.id} className="py-3.5 first:pt-1 last:pb-1">
-                <label
-                  htmlFor={`task-${task.id}`}
-                  className="flex items-start gap-3 text-sm leading-relaxed"
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                Tugas {ROLE_META[tabRole].label}
+              </h2>
+              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                {doneCount}/{roleTasks.length} selesai ({pct}%)
+              </p>
+            </div>
+            <div className="inline-flex rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5">
+              {(["semua", "belum", "selesai"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  aria-pressed={statusFilter === st}
+                  onClick={() => setStatusFilter(st)}
+                  className={`fk-interactive min-h-[28px] rounded-[5px] px-2.5 text-xs font-medium ${
+                    statusFilter === st
+                      ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                  }`}
                 >
-                  <input
-                    id={`task-${task.id}`}
-                    type="checkbox"
-                    checked={task.selesai}
-                    disabled={!canEditTab}
-                    onChange={() => toggleTask(task.id)}
-                    className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--fk-green-700)]"
-                  />
-                  <span
-                    className={
-                      task.selesai
-                        ? "line-through text-[var(--fk-text-secondary)]"
-                        : "text-[var(--fk-text-primary)]"
-                    }
-                  >
-                    {task.judul}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {!canEditTab ? (
-            <p className="mt-3 text-xs text-[var(--fk-text-secondary)]">
-              Ganti peran ke {ROLE_META[tabRole].label} di pojok kiri bawah untuk mencentang
-              tugas ini.
+                  {st === "semua" ? "Semua" : st === "belum" ? "Belum" : "Selesai"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--fk-bg-subtle)]"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--fk-green-700)] transition-[width] duration-200"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+
+          <form onSubmit={handleAddTask} className="mb-4 flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="new-task-input" className="sr-only">
+              Judul tugas baru
+            </label>
+            <input
+              id="new-task-input"
+              type="text"
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder={`Tambah tugas untuk ${ROLE_META[tabRole].label}...`}
+              className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+            />
+            <Button type="submit" variant="primary">
+              <IconPlus className="h-3.5 w-3.5" />
+              <span>Tambah</span>
+            </Button>
+          </form>
+
+          {filteredTasks.length === 0 ? (
+            <p className="py-4 text-[13px] text-[var(--fk-text-secondary)]">
+              Tidak ada tugas pada saringan ini.
             </p>
-          ) : null}
+          ) : (
+            <ul className="divide-y divide-[var(--fk-border-default)]">
+              {filteredTasks.map((task) => (
+                <li
+                  key={task.id}
+                  className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                >
+                  <label
+                    htmlFor={`task-${task.id}`}
+                    className="flex min-w-0 flex-1 items-start gap-2.5 text-[13px] leading-relaxed"
+                  >
+                    <input
+                      id={`task-${task.id}`}
+                      type="checkbox"
+                      checked={task.selesai}
+                      disabled={!canEditTab}
+                      onChange={() => toggleTask(task.id)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--fk-green-700)]"
+                    />
+                    <span
+                      className={
+                        task.selesai
+                          ? "line-through text-[var(--fk-text-secondary)]"
+                          : "text-[var(--fk-text-primary)]"
+                      }
+                    >
+                      {task.judul}
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => deleteTask(task.id)}
+                    aria-label={`Hapus tugas ${task.judul}`}
+                    className="fk-interactive inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
+                  >
+                    <IconTrash className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
-        <Card flat>
-          <h2 className="mb-4 text-base font-bold text-[var(--fk-text-primary)]">
+        <Card flat className="flex flex-col">
+          <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
             Tanya jawab {ROLE_META[tabRole].label}
           </h2>
-          <div className="space-y-3">
+          <div className="flex-1 space-y-2.5">
             {messages.map((message) => (
-              <div key={message.id} className="space-y-1">
-                <p className="text-xs font-semibold text-[var(--fk-text-primary)]">
+              <div key={message.id} className="space-y-0.5">
+                <p className="text-[11px] font-semibold text-[var(--fk-text-secondary)]">
                   {message.nama}
                 </p>
                 <p
-                  className={`rounded-[12px] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--fk-text-primary)] ${
+                  className={`rounded-[8px] px-3 py-2 text-[13px] leading-relaxed text-[var(--fk-text-primary)] ${
                     message.pengirim === "ai"
                       ? "bg-[var(--fk-bg-secondary)]"
                       : "bg-[var(--fk-blue-50)]"
@@ -180,7 +270,7 @@ export function TugasView() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Tanya batas diskon atau kode promo"
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)]"
+              className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
             />
             <Button type="submit" variant="ai">
               Kirim

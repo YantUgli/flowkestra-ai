@@ -31,6 +31,7 @@ import {
   FEATURE_TOUR_STEPS,
   searchRagSnippets,
 } from "@/api/settingsRag";
+import { parseOrderCsvText } from "@/api/workspaceHelpers";
 import type {
   AccountInfo,
   AssetItem,
@@ -44,6 +45,7 @@ import type {
   CopilotImageAttachment,
   CopilotMessage,
   CustomerItem,
+  CustomerSegment,
   DashboardRangeKey,
   EvaluationResponse,
   FinanceNote,
@@ -142,6 +144,7 @@ interface AppState {
   pushToast: (message: string, onUndo?: () => void, undoLabel?: string) => void;
   profile: ProfileMock;
   toggleProfileConfirm: () => void;
+  updateProfileField: (kunci: string, nilai: string) => { ok: boolean; error?: string };
   onboardingDone: boolean;
   onboardingOpen: boolean;
   setOnboardingOpen: (open: boolean) => void;
@@ -216,6 +219,10 @@ interface AppState {
   briefChat: ChatMessage[];
   streamSteps: StreamStep[];
   fillBriefBudget: (amount: number) => { ok: boolean; error?: string };
+  updateBriefFields: (
+    patch: Partial<BriefResponse["isi"]>,
+  ) => { ok: boolean; error?: string };
+  sendBriefChat: (teks: string) => void;
   submitBrief: () => { ok: boolean; error?: string };
   decideBrief: (
     decision: "setujui" | "revisi" | "tolak",
@@ -224,6 +231,11 @@ interface AppState {
   createNewBriefVersion: () => { ok: boolean; error?: string };
   tasks: TaskItem[];
   toggleTask: (id: string) => void;
+  addTask: (
+    peran: "marketing" | "sales",
+    judul: string,
+  ) => { ok: boolean; error?: string };
+  deleteTask: (id: string) => void;
   roleChat: Record<"marketing" | "sales", ChatMessage[]>;
   sendRoleChat: (role: "marketing" | "sales", text: string) => void;
   captionAsset: AssetItem;
@@ -232,6 +244,16 @@ interface AppState {
     status: "disetujui" | "dipakai",
   ) => { ok: boolean; error?: string };
   customers: CustomerItem[];
+  addCustomer: (input: {
+    nama: string;
+    segmen: CustomerSegment;
+    alasan: string;
+    boleh_dihubungi: boolean;
+  }) => { ok: boolean; error?: string };
+  importCustomersCsv: (
+    csvText: string,
+  ) => { ok: boolean; count?: number; error?: string };
+  selectSalesCustomer: (customerId: string) => { ok: boolean; error?: string };
   salesMessage: AssetItem;
   approveSalesMessage: () => { ok: boolean; error?: string };
   markSalesMessageUsed: () => { ok: boolean; error?: string };
@@ -240,6 +262,7 @@ interface AppState {
     kanal: string,
     tujuan: "whatsapp" | "halaman",
   ) => { ok: boolean; error?: string };
+  deleteLink: (id: string) => void;
   evaluation: EvaluationResponse;
   generateEvaluationSummary: () => void;
   subAgents: SubAgentItem[];
@@ -252,6 +275,15 @@ interface AppState {
     aturan: string;
     langsungPakai?: boolean;
   }) => { ok: boolean; error?: string };
+  updateSubAgent: (
+    id: string,
+    patch: {
+      nama: string;
+      peranSasaran: Role | "semua";
+      ringkasan: string;
+      aturan: string;
+    },
+  ) => { ok: boolean; error?: string };
   deleteSubAgent: (id: string) => { ok: boolean; error?: string };
   meetingMessages: MeetingMessage[];
   meetingNotes: string;
@@ -750,6 +782,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
         })),
     );
   }, [activeBusiness.id, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
+
+  const updateProfileField = useCallback(
+    (kunci: string, nilai: string) => {
+      if (activeRole !== "owner") {
+        return {
+          ok: false,
+          error: "Hanya Owner yang dapat memperbarui profil perusahaan.",
+        };
+      }
+      const cleanVal = nilai.trim();
+      if (!cleanVal) {
+        return { ok: false, error: "Isian profil tidak boleh kosong." };
+      }
+      const prevSnapshot = structuredClone(activeBusiness.profile);
+      const target = activeBusiness.profile.bagian.find((b) => b.kunci === kunci);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        nama: kunci === "nama" ? cleanVal : ws.nama,
+        inisial: kunci === "nama" ? makeInitials(cleanVal) : ws.inisial,
+        profile: {
+          ...ws.profile,
+          versi: ws.profile.versi + 1,
+          diperbarui_oleh: "Owner",
+          bagian: ws.profile.bagian.map((item) =>
+            item.kunci === kunci
+              ? { ...item, nilai: cleanVal, sumber: "Sunting manual" }
+              : item,
+          ),
+        },
+      }));
+      appendLog(
+        "profil",
+        `Memperbarui "${target?.label ?? kunci}" pada profil perusahaan.`,
+        activeRole,
+      );
+      pushToast(`"${target?.label ?? kunci}" disimpan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, profile: prevSnapshot })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
 
   const completeOnboarding = useCallback(
     (input: OnboardingInput, options?: { startTourAfter?: boolean }) => {
@@ -1297,6 +1371,110 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
 
+  const updateBriefFields = useCallback(
+    (patch: Partial<BriefResponse["isi"]>) => {
+      if (activeRole !== "kreatif") {
+        return {
+          ok: false,
+          error: "Hanya Tim Kreatif yang dapat menyunting draf brief.",
+        };
+      }
+      const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
+      if (!current) return { ok: false, error: "Brief tidak ditemukan." };
+      const cap = current.hitungan.batas_diskon_persen;
+      const nextIsi = { ...current.isi, ...patch };
+      if (nextIsi.diskon_persen !== null && nextIsi.diskon_persen > cap) {
+        return {
+          ok: false,
+          error: `Diskon campaign (${nextIsi.diskon_persen}%) melewati batas perusahaan (${cap}%).`,
+        };
+      }
+      if (
+        nextIsi.diskon_sales_maks_persen !== null &&
+        nextIsi.diskon_sales_maks_persen > cap
+      ) {
+        return {
+          ok: false,
+          error: `Batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%) melewati batas perusahaan (${cap}%).`,
+        };
+      }
+      const prevBriefs = structuredClone(activeBusiness.briefs);
+      const nextPrice =
+        nextIsi.harga_normal !== null && nextIsi.diskon_persen !== null
+          ? Math.round(nextIsi.harga_normal * (1 - nextIsi.diskon_persen / 100))
+          : null;
+      const missing: string[] = [];
+      if (!nextIsi.nama_campaign?.trim()) missing.push("nama_campaign");
+      if (!nextIsi.produk?.trim()) missing.push("produk");
+      if (!nextIsi.tujuan?.trim()) missing.push("tujuan");
+      if (!nextIsi.audiens?.trim()) missing.push("audiens");
+      if (!nextIsi.kode_promo?.trim()) missing.push("kode_promo");
+      if (!nextIsi.anggaran_rupiah || nextIsi.anggaran_rupiah <= 0) {
+        missing.push("anggaran_rupiah");
+      }
+
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        briefs: ws.briefs.map((brief, idx) =>
+          idx === ws.activeBriefIndex
+            ? {
+                ...brief,
+                isi: nextIsi,
+                hitungan: {
+                  ...brief.hitungan,
+                  harga_promo: nextPrice,
+                  bagian_kosong: missing,
+                  bisa_diajukan: missing.length === 0,
+                },
+              }
+            : brief,
+        ),
+      }));
+      appendLog("brief", `Menyunting detail brief versi ${current.versi}.`, activeRole);
+      pushToast(`Perubahan brief v${current.versi} disimpan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const sendBriefChat = useCallback(
+    (teks: string) => {
+      const trimmed = teks.trim();
+      if (!trimmed) return;
+      const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
+      const userId = nextId("bc_u");
+      const aiId = nextId("bc_a");
+      const statusText = current
+        ? current.hitungan.bagian_kosong.length > 0
+          ? `Brief v${current.versi} masih menunggu: ${current.hitungan.bagian_kosong.join(", ")}.`
+          : `Brief v${current.versi} lengkap dan siap diajukan ke Owner.`
+        : "Belum ada brief aktif.";
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        briefChat: [
+          ...ws.briefChat,
+          {
+            id: userId,
+            pengirim: "pengguna",
+            nama: ROLE_META[activeRole].label,
+            teks: trimmed,
+            waktu: "Baru saja",
+          },
+          {
+            id: aiId,
+            pengirim: "ai",
+            nama: "Flowkestra",
+            teks: `Catatan tersimpan. ${statusText}`,
+            waktu: "Baru saja",
+          },
+        ],
+      }));
+    },
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, nextId, updateActiveBusiness],
+  );
+
   const submitBrief = useCallback(() => {
     const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
     if (!current) return { ok: false, error: "Brief tidak ditemukan." };
@@ -1456,6 +1634,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
     },
     [activeBusiness.tasks, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const addTask = useCallback(
+    (peran: "marketing" | "sales", judul: string) => {
+      const clean = judul.trim();
+      if (!clean) return { ok: false, error: "Judul tugas wajib diisi." };
+      const prevTasks = structuredClone(activeBusiness.tasks);
+      const id = nextId("tsk");
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        tasks: [{ id, peran, judul: clean, selesai: false }, ...ws.tasks],
+      }));
+      appendLog("brief", `Menambah tugas ${ROLE_META[peran].label}: ${clean}.`, activeRole);
+      pushToast(`Tugas ditambahkan untuk ${ROLE_META[peran].label}.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, tasks: prevTasks })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.tasks, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const deleteTask = useCallback(
+    (id: string) => {
+      const target = activeBusiness.tasks.find((t) => t.id === id);
+      if (!target) return;
+      const prevTasks = structuredClone(activeBusiness.tasks);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        tasks: ws.tasks.filter((item) => item.id !== id),
+      }));
+      pushToast(`Tugas "${target.judul}" dihapus.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, tasks: prevTasks })),
+      );
+    },
+    [activeBusiness.tasks, pushToast, updateActiveBusiness],
   );
 
   const sendRoleChat = useCallback(
@@ -1653,6 +1866,109 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   }, [activeBusiness.salesMessage, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
+  const addCustomer = useCallback(
+    (input: {
+      nama: string;
+      segmen: CustomerSegment;
+      alasan: string;
+      boleh_dihubungi: boolean;
+    }) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return {
+          ok: false,
+          error: "Hanya Tim Sales atau Owner yang dapat menambah pelanggan.",
+        };
+      }
+      const cleanName = input.nama.trim();
+      if (!cleanName) return { ok: false, error: "Nama pelanggan wajib diisi." };
+      const prevCustomers = structuredClone(activeBusiness.customers);
+      const newCustomer: CustomerItem = {
+        id: nextId("cust"),
+        nama: cleanName,
+        segmen: input.segmen,
+        alasan: input.alasan.trim() || "Ditambahkan manual di CRM",
+        boleh_dihubungi: input.boleh_dihubungi,
+      };
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        customers: [newCustomer, ...ws.customers],
+      }));
+      appendLog("aset", `Menambahkan pelanggan CRM ${cleanName}.`, activeRole);
+      pushToast(`Pelanggan ${cleanName} ditambahkan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, customers: prevCustomers })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.customers, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const importCustomersCsv = useCallback(
+    (csvText: string) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return {
+          ok: false,
+          error: "Hanya Tim Sales atau Owner yang dapat mengimpor CSV order.",
+        };
+      }
+      const parsed = parseOrderCsvText(csvText);
+      if (!parsed.ok) return { ok: false, error: parsed.error };
+      const prevCustomers = structuredClone(activeBusiness.customers);
+      const appended: CustomerItem[] = parsed.customers.map((item) => ({
+        ...item,
+        id: nextId("cust"),
+      }));
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        customers: [...appended, ...ws.customers],
+      }));
+      appendLog(
+        "aset",
+        `Mengimpor ${appended.length} pelanggan dari berkas CSV order.`,
+        activeRole,
+      );
+      pushToast(`${appended.length} pelanggan berhasil diimpor dari CSV.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, customers: prevCustomers })),
+      );
+      return { ok: true, count: appended.length };
+    },
+    [activeBusiness.customers, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const selectSalesCustomer = useCallback(
+    (customerId: string) => {
+      const customer = activeBusiness.customers.find((c) => c.id === customerId);
+      if (!customer) return { ok: false, error: "Pelanggan tidak ditemukan." };
+      if (!customer.boleh_dihubungi) {
+        return {
+          ok: false,
+          error: `${customer.nama} tidak mengizinkan dihubungi via WhatsApp.`,
+        };
+      }
+      const brief = activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0];
+      const disc = brief?.isi.diskon_persen ?? 10;
+      const code = brief?.isi.kode_promo ?? "PROMO";
+      const product = brief?.isi.produk ?? "produk kami";
+      const prevMsg = structuredClone(activeBusiness.salesMessage);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        salesMessage: {
+          ...ws.salesMessage,
+          pelanggan: customer.nama,
+          diskon_persen: disc,
+          brief_versi: brief?.versi ?? 1,
+          status: "lolos",
+          pelanggaran: [],
+          isi: `Halo ${customer.nama}, ada penawaran khusus ${product} hemat ${disc}% dengan kode ${code}. Balas pesan ini jika ingin kami siapkan.`,
+        },
+      }));
+      pushToast(`Draf pesan disiapkan untuk ${customer.nama}.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevMsg })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.customers, activeBusiness.salesMessage, pushToast, updateActiveBusiness],
+  );
+
   const addLink = useCallback(
     (kanal: string, tujuan: "whatsapp" | "halaman") => {
       if (activeRole !== "marketing") {
@@ -1687,6 +2003,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true };
     },
     [activeBusiness.id, activeBusiness.links, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const deleteLink = useCallback(
+    (id: string) => {
+      if (activeRole !== "marketing" && activeRole !== "owner") return;
+      const target = activeBusiness.links.find((l) => l.id === id);
+      if (!target) return;
+      const prevLinks = structuredClone(activeBusiness.links);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        links: ws.links.filter((l) => l.id !== id),
+      }));
+      pushToast(`Tautan /t/${target.kode} dihapus.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, links: prevLinks })),
+      );
+    },
+    [activeBusiness.links, activeRole, pushToast, updateActiveBusiness],
   );
 
   const generateEvaluationSummary = useCallback(() => {
@@ -1767,6 +2100,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true };
     },
     [activeBusiness.activeAgentId, activeBusiness.id, activeBusiness.subAgents, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const updateSubAgent = useCallback(
+    (
+      id: string,
+      patch: {
+        nama: string;
+        peranSasaran: Role | "semua";
+        ringkasan: string;
+        aturan: string;
+      },
+    ) => {
+      const cleanName = patch.nama.trim();
+      const cleanRules = patch.aturan.trim();
+      if (!cleanName) return { ok: false, error: "Nama sub-agent wajib diisi." };
+      if (!cleanRules) {
+        return { ok: false, error: "Aturan kerja sub-agent wajib diisi." };
+      }
+      const prevAgents = structuredClone(activeBusiness.subAgents);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        subAgents: ws.subAgents.map((agent) =>
+          agent.id === id
+            ? {
+                ...agent,
+                nama: cleanName,
+                peranSasaran: patch.peranSasaran,
+                ringkasan: patch.ringkasan.trim() || agent.ringkasan,
+                aturan: cleanRules,
+              }
+            : agent,
+        ),
+      }));
+      appendLog("subagent", `Memperbarui sub-agent ${cleanName}.`, activeRole);
+      pushToast(`Sub-agent ${cleanName} diperbarui.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, subAgents: prevAgents })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.subAgents, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const deleteSubAgent = useCallback(
@@ -2432,6 +2805,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast,
       profile: activeBusiness.profile,
       toggleProfileConfirm,
+      updateProfileField,
       onboardingDone: activeBusiness.onboardingDone,
       onboardingOpen,
       setOnboardingOpen,
@@ -2475,28 +2849,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       briefChat: activeBusiness.briefChat,
       streamSteps,
       fillBriefBudget,
+      updateBriefFields,
+      sendBriefChat,
       submitBrief,
       decideBrief,
       createNewBriefVersion,
       tasks: activeBusiness.tasks,
       toggleTask,
+      addTask,
+      deleteTask,
       roleChat: activeBusiness.roleChat,
       sendRoleChat,
       captionAsset: activeBusiness.captionAsset,
       updateCaption,
       advanceCaptionStatus,
       customers: activeBusiness.customers,
+      addCustomer,
+      importCustomersCsv,
+      selectSalesCustomer,
       salesMessage: activeBusiness.salesMessage,
       approveSalesMessage,
       markSalesMessageUsed,
       links: activeBusiness.links,
       addLink,
+      deleteLink,
       evaluation: activeBusiness.evaluation,
       generateEvaluationSummary,
       subAgents: activeBusiness.subAgents,
       activeAgentId: activeBusiness.activeAgentId,
       setActiveAgentId,
       createSubAgent,
+      updateSubAgent,
       deleteSubAgent,
       meetingMessages: activeBusiness.meetingMessages,
       meetingNotes: activeBusiness.meetingNotes,
@@ -2580,13 +2963,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateStrategyBlockMeta,
       viewMode,
       addCustomIntegration,
+      addCustomer,
       addRagDocument,
+      addTask,
       closeFeatureTour,
       connectIntegration,
+      deleteLink,
       deleteRagDocument,
+      deleteTask,
       disconnectIntegration,
+      importCustomersCsv,
       jumpFeatureTourStep,
       nextFeatureTourStep,
+      selectSalesCustomer,
+      sendBriefChat,
+      updateBriefFields,
+      updateProfileField,
+      updateSubAgent,
     ],
   );
 

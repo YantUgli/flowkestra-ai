@@ -453,6 +453,14 @@ export function BerandaView() {
           columns={columns}
           caption="Tabel prioritas tindakan dan status modul ruang kerja"
           searchPlaceholder="Cari item, tahap, atau status..."
+          exportFilename="flowkestra-dashboard.csv"
+          exportHeaders={["Item", "Keterangan", "Tahap", "Status"]}
+          exportRow={(row) => [
+            row.item,
+            row.keterangan,
+            row.tahap,
+            row.statusLabel,
+          ]}
         />
       </section>
     </>

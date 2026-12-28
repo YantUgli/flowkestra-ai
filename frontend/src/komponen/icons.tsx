@@ -8,10 +8,13 @@ import {
   CaretDown,
   ChartBar,
   ChatCircleText,
+  Check,
   CheckSquare,
   ClockCounterClockwise,
   Compass,
+  Copy,
   CreditCard,
+  DownloadSimple,
   FileText,
   GearSix,
   House,
@@ -21,6 +24,7 @@ import {
   MagnifyingGlass,
   Microphone,
   PaperPlaneRight,
+  PencilSimple,
   Plus,
   ShieldCheck,
   Sidebar,
@@ -166,4 +170,20 @@ export function IconArrowDown({ className = "h-3.5 w-3.5", weight = "bold" }: Ic
 
 export function IconSliders({ className = "h-4 w-4", weight = "regular" }: IconProps) {
   return <SlidersHorizontal className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconDownload({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <DownloadSimple className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconCopy({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Copy className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconPencil({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <PencilSimple className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconCheck({ className = "h-4 w-4", weight = "bold" }: IconProps) {
+  return <Check className={className} weight={weight} aria-hidden="true" />;
 }
