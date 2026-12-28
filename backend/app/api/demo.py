@@ -1,18 +1,22 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from app.api.errors import ErrorResponse
+from app.api.errors import ApiError, ErrorResponse
 from app.api.session import CurrentUser, create_token, get_current_user
+from app.api.visitor import visitor_hash
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
 router = APIRouter()
 
 Role = Literal["owner", "kreatif", "marketing", "sales"]
+
+# Kunci transaksi agar permintaan serentak tidak lolos penghitungan secara bersamaan.
+_DEMO_LOCK = 7_355_608
 
 
 class CompanyInfo(BaseModel):
@@ -46,13 +50,50 @@ _ACCOUNTS = [
 ]
 
 
-@router.post("/demo", response_model=DemoResponse, status_code=201)
-def create_demo_room() -> DemoResponse:
+@router.post(
+    "/demo",
+    response_model=DemoResponse,
+    status_code=201,
+    responses={429: {"model": ErrorResponse}},
+)
+def create_demo_room(request: Request) -> DemoResponse:
     """Membuat satu perusahaan dan empat akun, lalu membalas empat token."""
+    v_hash = visitor_hash(request)
+    cfg = pengaturan()
+
     with mesin().begin() as conn:
+        conn.execute(text("select pg_advisory_xact_lock(:lock)"), {"lock": _DEMO_LOCK})
+
+        counts = conn.execute(
+            text(
+                "select count(*) as harian,"
+                " count(*) filter (where pembuat_hash = :hash"
+                " and dibuat_pada > now() - interval '1 hour') as pengunjung"
+                " from perusahaan"
+                " where not contoh and dibuat_pada > now() - interval '24 hours'"
+            ),
+            {"hash": v_hash},
+        ).fetchone()
+
+        if counts.pengunjung >= cfg.demo_limit_per_visitor:
+            raise ApiError(
+                status=429,
+                code="BATAS_RUANG_DEMO",
+                message="Terlalu banyak ruang demo dibuat dari jaringan ini. Coba lagi dalam satu jam.",
+            )
+        if counts.harian >= cfg.demo_limit_daily:
+            raise ApiError(
+                status=429,
+                code="BATAS_RUANG_DEMO",
+                message="Batas ruang demo hari ini sudah tercapai. Coba lagi besok.",
+            )
+
         company_row = conn.execute(
-            text("insert into perusahaan (nama) values (:nama) returning id, nama"),
-            {"nama": "Brand Contoh"},
+            text(
+                "insert into perusahaan (nama, pembuat_hash)"
+                " values (:nama, :hash) returning id, nama"
+            ),
+            {"nama": "Brand Contoh", "hash": v_hash},
         ).fetchone()
 
         company_id = company_row.id
@@ -73,7 +114,7 @@ def create_demo_room() -> DemoResponse:
     return DemoResponse(
         perusahaan=CompanyInfo(id=company_id, nama=company_row.nama),
         akun=accounts,
-        sisa_proses_ai=pengaturan().room_process_limit,
+        sisa_proses_ai=cfg.room_process_limit,
     )
 
 
