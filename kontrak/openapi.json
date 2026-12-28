@@ -483,6 +483,138 @@
         ],
         "title": "MeResponse",
         "type": "object"
+      },
+      "ProcessFailure": {
+        "properties": {
+          "kode": {
+            "title": "Kode",
+            "type": "string"
+          },
+          "pesan": {
+            "title": "Pesan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kode",
+          "pesan"
+        ],
+        "title": "ProcessFailure",
+        "type": "object"
+      },
+      "ProcessResponse": {
+        "properties": {
+          "galat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProcessFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jenis": {
+            "enum": [
+              "ekstrak_profil",
+              "susun_brief",
+              "susun_tugas",
+              "jawab_chat",
+              "buat_caption",
+              "buat_pesan",
+              "jelaskan_evaluasi"
+            ],
+            "title": "Jenis",
+            "type": "string"
+          },
+          "langkah": {
+            "items": {
+              "$ref": "#/components/schemas/StepResponse"
+            },
+            "title": "Langkah",
+            "type": "array"
+          },
+          "mulai": {
+            "format": "date-time",
+            "title": "Mulai",
+            "type": "string"
+          },
+          "selesai": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selesai"
+          },
+          "status": {
+            "enum": [
+              "berjalan",
+              "selesai",
+              "gagal"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jenis",
+          "status",
+          "galat",
+          "mulai",
+          "selesai",
+          "langkah"
+        ],
+        "title": "ProcessResponse",
+        "type": "object"
+      },
+      "StepResponse": {
+        "properties": {
+          "durasi_ms": {
+            "title": "Durasi Ms",
+            "type": "integer"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          },
+          "ringkasan": {
+            "title": "Ringkasan",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "selesai",
+              "diulang",
+              "gagal"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "urutan": {
+            "title": "Urutan",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "urutan",
+          "nama",
+          "ringkasan",
+          "status",
+          "durasi_ms"
+        ],
+        "title": "StepResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -793,6 +925,72 @@
           }
         },
         "summary": "Create Demo Room"
+      }
+    },
+    "/api/v1/proses/{process_id}": {
+      "get": {
+        "description": "Membaca detail proses AI milik perusahaan pengguna.",
+        "operationId": "get_process_api_v1_proses__process_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "process_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Process Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Process"
       }
     },
     "/api/v1/saya": {

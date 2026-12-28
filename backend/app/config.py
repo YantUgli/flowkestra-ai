@@ -19,6 +19,11 @@ class Pengaturan(BaseSettings):
     room_process_limit: int = 40
     demo_limit_per_visitor: int = 20
     demo_limit_daily: int = 300
+    daily_process_limit: int = 500
+    fireworks_api_key: SecretStr = SecretStr("")
+    fireworks_model: str = "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.5-flash-lite"
 
 
 @lru_cache
