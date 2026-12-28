@@ -1,13 +1,14 @@
+import json
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy import text
 
 from app.api.errors import ApiError, ErrorResponse
-from app.api.session import CurrentUser, require_role
+from app.api.session import CurrentUser, get_current_user, require_role
 from app.aturan.brief import BriefContent, empty_fields, find_problem
 from app.aturan.harga import promo_price
 from app.db.koneksi import mesin
@@ -55,14 +56,18 @@ class DecisionRequest(BaseModel):
         return v or None
 
 
-def _get_company_limit(conn, profil_id: uuid.UUID) -> int | None:
+class BriefChanges(BriefContent):
+    model_config = ConfigDict(extra="forbid")
+
+
+def get_company_limit(conn, profil_id: uuid.UUID) -> int | None:
     return conn.scalar(
         text("select isi -> 'batas_diskon_persen' from profil where id = :id"),
         {"id": profil_id},
     )
 
 
-def _build_response(brief_row, company_limit: int | None) -> BriefResponse:
+def build_brief_response(brief_row, company_limit: int | None) -> BriefResponse:
     content = BriefContent.model_validate(brief_row.isi)
     promo = promo_price(content.harga_normal, content.diskon_persen) if (
         content.harga_normal is not None and content.diskon_persen is not None
@@ -107,6 +112,70 @@ def _lock_and_read_brief(conn, brief_id: uuid.UUID, company_id: uuid.UUID):
     ).fetchone()
 
 
+@router.get(
+    "/brief/{brief_id}",
+    response_model=BriefResponse,
+    responses={401: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def get_brief(
+    brief_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+) -> BriefResponse:
+    """Membaca brief milik perusahaan pengguna."""
+    with mesin().connect() as conn:
+        row = conn.execute(
+            text(
+                "select b.* from brief b"
+                " join campaign c on c.id = b.campaign_id"
+                " where b.id = :brief_id and c.perusahaan_id = :company_id"
+            ),
+            {"brief_id": brief_id, "company_id": user.company_id},
+        ).fetchone()
+        if row is None:
+            raise ApiError(404, "BRIEF_TIDAK_DITEMUKAN", "Brief tidak ditemukan.")
+        company_limit = get_company_limit(conn, row.profil_id)
+    return build_brief_response(row, company_limit)
+
+
+@router.patch(
+    "/brief/{brief_id}",
+    response_model=BriefResponse,
+    responses=_ERROR_RESPONSES,
+)
+def update_brief(
+    brief_id: uuid.UUID,
+    body: BriefChanges,
+    user: CurrentUser = Depends(require_role("kreatif")),
+) -> BriefResponse:
+    """Memperbarui isian brief (hanya saat statusnya draf atau perlu_revisi)."""
+    with mesin().begin() as conn:
+        brief_row = _lock_and_read_brief(conn, brief_id, user.company_id)
+
+        if brief_row.status not in ("draf", "perlu_revisi"):
+            raise ApiError(409, "STATUS_TIDAK_SESUAI", "Brief ini tidak bisa diubah karena statusnya sudah berubah.")
+
+        old = BriefContent.model_validate(brief_row.isi).model_dump(mode="json")
+        new = {**old, **body.model_dump(mode="json", exclude_unset=True)}
+        changed = [f for f in new if new[f] != old[f]]
+
+        company_limit = get_company_limit(conn, brief_row.profil_id)
+        result_row = brief_row
+
+        if changed:
+            result_row = conn.execute(
+                text("update brief set isi = cast(:isi as jsonb) where id = :brief_id returning *"),
+                {"isi": json.dumps(new, ensure_ascii=False), "brief_id": brief_id},
+            ).fetchone()
+            record_action(
+                conn, user.id, user.company_id,
+                "ubah_brief", "brief", brief_id,
+                before={f: old[f] for f in changed},
+                after={f: new[f] for f in changed},
+            )
+
+    return build_brief_response(result_row, company_limit)
+
+
 @router.post(
     "/brief/{brief_id}/ajukan",
     response_model=BriefResponse,
@@ -124,7 +193,7 @@ def submit_brief(
         if brief_row.status not in ("draf", "perlu_revisi"):
             raise ApiError(409, "STATUS_TIDAK_SESUAI", "Brief ini tidak bisa diajukan karena statusnya sudah berubah.")
 
-        company_limit = _get_company_limit(conn, brief_row.profil_id)
+        company_limit = get_company_limit(conn, brief_row.profil_id)
         content = BriefContent.model_validate(brief_row.isi)
         problem = find_problem(content, company_limit)
         if problem is not None:
@@ -146,7 +215,7 @@ def submit_brief(
             after={"status": "menunggu"},
         )
 
-    return _build_response(updated, company_limit)
+    return build_brief_response(updated, company_limit)
 
 
 @router.post(
@@ -217,9 +286,9 @@ def decide_brief(
             after={"status": new_status, "catatan": note},
         )
 
-        company_limit = _get_company_limit(conn, updated.profil_id)
+        company_limit = get_company_limit(conn, updated.profil_id)
 
-    return _build_response(updated, company_limit)
+    return build_brief_response(updated, company_limit)
 
 
 @router.post(
@@ -286,6 +355,6 @@ def create_brief_version(
             after={"versi": new_version, "status": "draf"},
         )
 
-        company_limit = _get_company_limit(conn, new_profile_id)
+        company_limit = get_company_limit(conn, new_profile_id)
 
-    return _build_response(new_brief, company_limit)
+    return build_brief_response(new_brief, company_limit)

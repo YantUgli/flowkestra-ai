@@ -1,8 +1,15 @@
 import json
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from app.db.koneksi import mesin
+from app.main import app
 
 
 class ModelServer:
@@ -55,3 +62,50 @@ def model_server():
     server = ModelServer()
     yield server
     server.close()
+
+
+def sql(query: str, **params):
+    with mesin().begin() as conn:
+        result = conn.execute(text(query), params)
+        return result.fetchall() if result.returns_rows else None
+
+
+@pytest.fixture
+def make_room():
+    """Pembuat ruang demo dengan profil terkonfirmasi (batas diskon 25%), satu campaign, dan brief draf kosong."""
+    rooms = []
+
+    def make():
+        data = TestClient(app).post("/api/v1/demo").json()
+        room = SimpleNamespace(
+            company=data["perusahaan"]["id"],
+            headers={a["peran"]: {"Authorization": f"Bearer {a['token']}"} for a in data["akun"]},
+            users={a["peran"]: uuid.UUID(a["token"].split(".")[0]) for a in data["akun"]},
+        )
+        rooms.append(room)
+        room.profile = add_profile(room, 1, 25)
+        room.campaign = sql(
+            "insert into campaign (perusahaan_id, nama, dibuat_oleh) values (:c, 'Tes', :u) returning id",
+            c=room.company, u=room.users["kreatif"])[0].id
+        room.brief = sql(
+            "insert into brief (campaign_id, versi, profil_id) values (:c, 1, :p) returning id",
+            c=room.campaign, p=room.profile)[0].id
+        return room
+
+    yield make
+    for room in rooms:
+        sql("delete from perusahaan where id = :id", id=room.company)
+
+
+@pytest.fixture
+def room(make_room):
+    return make_room()
+
+
+def add_profile(room, version: int, limit: int, confirmed: bool = True):
+    return sql(
+        "insert into profil (perusahaan_id, versi, status, isi, dikonfirmasi_oleh, dikonfirmasi_pada)"
+        " values (:c, :v, :s, cast(:i as jsonb), :u, case when :ok then now() end) returning id",
+        c=room.company, v=version, s="dikonfirmasi" if confirmed else "draf", ok=confirmed,
+        i=json.dumps({"batas_diskon_persen": limit}), u=room.users["owner"] if confirmed else None,
+    )[0].id

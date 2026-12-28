@@ -92,16 +92,17 @@ _ROLE_LABEL: dict[str, str] = {
 }
 
 
-def require_role(role: str):
-    """Pembuat dependency yang memastikan pengguna memiliki peran tertentu."""
+def require_role(*roles: str):
+    """Pembuat dependency yang memastikan pengguna memiliki salah satu peran tertentu."""
 
     def _dependency(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
-        if user.role != role:
-            raise ApiError(
-                status=403,
-                code="PERAN_TIDAK_BERHAK",
-                message=f"Tindakan ini hanya untuk peran {_ROLE_LABEL[role]}.",
-            )
+        if user.role not in roles:
+            if len(roles) == 1:
+                msg = f"Tindakan ini hanya untuk peran {_ROLE_LABEL[roles[0]]}."
+            else:
+                labels = [_ROLE_LABEL[r] for r in roles]
+                msg = "Tindakan ini hanya untuk peran " + ", ".join(labels[:-1]) + f", atau {labels[-1]}."
+            raise ApiError(status=403, code="PERAN_TIDAK_BERHAK", message=msg)
         return user
 
     return _dependency
