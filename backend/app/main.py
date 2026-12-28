@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.aset import router as aset_router
 from app.api.brief import router as brief_router
 from app.api.campaign import router as campaign_router
 from app.api.demo import router as demo_router
@@ -28,6 +29,7 @@ app.add_middleware(
 )
 
 app.include_router(demo_router, prefix="/api/v1")
+app.include_router(aset_router, prefix="/api/v1")
 app.include_router(brief_router, prefix="/api/v1")
 app.include_router(campaign_router, prefix="/api/v1")
 app.include_router(pesan_router, prefix="/api/v1")
