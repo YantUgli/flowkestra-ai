@@ -292,12 +292,65 @@ export interface AuthSession {
   modePortal: "workspace" | "admin";
 }
 
+export type RagRetrievalMode = "hibrida" | "semantik" | "kata_kunci";
+
+export interface RagSettings {
+  aktif: boolean;
+  modeRetrieval: RagRetrievalMode;
+  ukuranChunkToken: 300 | 500 | 800;
+  overlapToken: number;
+  topK: number;
+  ambangKemiripan: number;
+  sertakanSitasi: boolean;
+  prioritaskanStrategiTerbaru: boolean;
+}
+
+export type RagDocumentCategory = "produk" | "sop" | "brand" | "campaign" | "url";
+
+export interface RagDocumentItem {
+  id: string;
+  judul: string;
+  kategori: RagDocumentCategory;
+  ringkasan: string;
+  konten: string;
+  jumlahChunk: number;
+  aktif: boolean;
+  terakhirDiindeks: string;
+}
+
+export type IntegrationCode =
+  | "google_ads"
+  | "meta_ads"
+  | "tiktok_ads"
+  | "ga4"
+  | "whatsapp"
+  | "custom";
+
+export type IntegrationStatus = "terhubung" | "belum_terhubung" | "perlu_ulang";
+
+export interface ChannelIntegrationItem {
+  id: string;
+  kode: IntegrationCode;
+  nama: string;
+  kategori: "Iklan Berbayar" | "Analitik" | "Pesan & CRM" | "API Kustom";
+  deskripsi: string;
+  status: IntegrationStatus;
+  accountIdLabel: string;
+  accountIdValue: string;
+  endpointUrl?: string;
+  sinkronJadwal: "15m" | "1j" | "harian";
+  izinData: string[];
+  terakhirSinkron: string | null;
+  dilarangKirimOtomatis?: boolean;
+}
+
 export interface BusinessWorkspace {
   id: string;
   nama: string;
   inisial: string;
   industri: string;
   onboardingDone: boolean;
+  tourDone: boolean;
   profile: ProfileMock;
   strategyBlocks: StrategyBlock[];
   briefs: BriefResponse[];
@@ -315,6 +368,9 @@ export interface BusinessWorkspace {
   meetingMessages: MeetingMessage[];
   meetingNotes: string;
   financeNote: FinanceNote;
+  ragSettings: RagSettings;
+  ragDocuments: RagDocumentItem[];
+  integrations: ChannelIntegrationItem[];
   logs: LogItem[];
   copilotMessages: CopilotMessage[];
 }

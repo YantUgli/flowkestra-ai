@@ -1,14 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { inferOnboardingSuggestion } from "@/api/settingsRag";
 import { useAppState } from "./AppContext";
-import { IconClose } from "./icons";
+import { IconClose, IconSparkle } from "./icons";
 import { Badge, Button } from "./ui";
+
+function readField(
+  bagian: { kunci: string; nilai: string }[],
+  key: string,
+  fallback = "",
+): string {
+  const found = bagian.find((item) => item.kunci === key)?.nilai ?? "";
+  if (!found || found.startsWith("Belum diisi")) return fallback;
+  return found;
+}
 
 export function OnboardingWizard() {
   const {
     onboardingOpen,
     setOnboardingOpen,
+    activeBusiness,
     companyName,
     activeRole,
     completeOnboarding,
@@ -18,28 +30,44 @@ export function OnboardingWizard() {
   const [namaPerusahaan, setNamaPerusahaan] = useState(companyName);
   const [punyaLandingPage, setPunyaLandingPage] = useState(true);
   const [urlHalaman, setUrlHalaman] = useState("");
-  const [produkUtama, setProdukUtama] = useState("Serum Contoh 30 ml (Rp129.000)");
-  const [pembeliUtama, setPembeliUtama] = useState(
-    "Perempuan 20-30 tahun dengan kulit kusam",
-  );
+  const [produkUtama, setProdukUtama] = useState("");
+  const [pembeliUtama, setPembeliUtama] = useState("");
   const [batasDiskonPersen, setBatasDiskonPersen] = useState("15");
   const [gayaBahasa, setGayaBahasa] = useState("");
   const [manfaatBolehDiklaim, setManfaatBolehDiklaim] = useState("");
   const [kataTerlarang, setKataTerlarang] = useState("");
+  const [aiAssistNote, setAiAssistNote] = useState<string | null>(null);
+  const [startTourAfter, setStartTourAfter] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (onboardingOpen && !dialog.open) {
-      setNamaPerusahaan(companyName);
+      const parts = activeBusiness.profile.bagian;
+      const existingUrl = activeBusiness.profile.url_halaman || "";
+      const discountDigits = readField(parts, "batas_diskon_persen", "15").replace(
+        /[^\d]/g,
+        "",
+      );
+      setNamaPerusahaan(activeBusiness.nama);
+      setPunyaLandingPage(true);
+      setUrlHalaman(existingUrl);
+      setProdukUtama(readField(parts, "produk", ""));
+      setPembeliUtama(readField(parts, "pembeli_utama", ""));
+      setBatasDiskonPersen(discountDigits || "15");
+      setGayaBahasa(readField(parts, "gaya_bahasa", ""));
+      setManfaatBolehDiklaim(readField(parts, "manfaat_boleh_diklaim", ""));
+      setKataTerlarang(readField(parts, "kata_terlarang", ""));
+      setAiAssistNote(null);
+      setStartTourAfter(!activeBusiness.onboardingDone);
       setStep(1);
       setErrorText(null);
       dialog.showModal();
     } else if (!onboardingOpen && dialog.open) {
       dialog.close();
     }
-  }, [companyName, onboardingOpen]);
+  }, [activeBusiness, onboardingOpen]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -60,6 +88,23 @@ export function OnboardingWizard() {
       dialog.removeEventListener("click", handleBackdrop);
     };
   }, [setOnboardingOpen]);
+
+  function handleAiPrefill() {
+    setErrorText(null);
+    const suggestion = inferOnboardingSuggestion(
+      namaPerusahaan || activeBusiness.nama,
+      activeBusiness.industri,
+      punyaLandingPage ? urlHalaman : "",
+    );
+    setProdukUtama((prev) => prev.trim() || suggestion.produkUtama);
+    setPembeliUtama(suggestion.pembeliUtama);
+    setBatasDiskonPersen((prev) => prev.trim() || suggestion.batasDiskonPersen);
+    setGayaBahasa(suggestion.gayaBahasa);
+    setManfaatBolehDiklaim(suggestion.manfaatBolehDiklaim);
+    setKataTerlarang(suggestion.kataTerlarang);
+    setAiAssistNote(suggestion.alasanAi);
+    setStep(2);
+  }
 
   function handleNextStep() {
     setErrorText(null);
@@ -90,17 +135,20 @@ export function OnboardingWizard() {
   }
 
   function handleSave() {
-    completeOnboarding({
-      namaPerusahaan,
-      punyaLandingPage,
-      urlHalaman,
-      produkUtama,
-      pembeliUtama,
-      batasDiskonPersen,
-      gayaBahasa,
-      manfaatBolehDiklaim,
-      kataTerlarang,
-    });
+    completeOnboarding(
+      {
+        namaPerusahaan,
+        punyaLandingPage,
+        urlHalaman,
+        produkUtama,
+        pembeliUtama,
+        batasDiskonPersen,
+        gayaBahasa,
+        manfaatBolehDiklaim,
+        kataTerlarang,
+      },
+      { startTourAfter },
+    );
   }
 
   return (
@@ -116,7 +164,7 @@ export function OnboardingWizard() {
           </h2>
           <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
             Langkah {step} dari 3: membangun memori perusahaan agar AI memahami konteks di
-            semua menu (FR-01 s.d. FR-04).
+            semua menu.
           </p>
         </div>
         <button
@@ -136,6 +184,15 @@ export function OnboardingWizard() {
             className="mb-4 rounded-[12px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-3.5 py-2.5 text-sm text-[var(--fk-red-700)]"
           >
             {errorText}
+          </div>
+        ) : null}
+
+        {aiAssistNote ? (
+          <div
+            role="status"
+            className="mb-4 rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-3.5 py-2.5 text-xs text-[var(--fk-text-primary)]"
+          >
+            {aiAssistNote}
           </div>
         ) : null}
 
@@ -163,7 +220,7 @@ export function OnboardingWizard() {
                 type="text"
                 value={namaPerusahaan}
                 onChange={(event) => setNamaPerusahaan(event.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
               />
             </div>
 
@@ -209,10 +266,21 @@ export function OnboardingWizard() {
                   value={urlHalaman}
                   onChange={(event) => setUrlHalaman(event.target.value)}
                   placeholder="https://brand-contoh.example"
-                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
             ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3">
+              <p className="text-xs text-[var(--fk-text-secondary)]">
+                Ingin lebih cepat? AI dapat menyarankan profil awal berdasarkan nama
+                perusahaan dan industri Anda.
+              </p>
+              <Button variant="ai" onClick={handleAiPrefill}>
+                <IconSparkle className="h-4 w-4" />
+                <span>Isi saran otomatis AI</span>
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -238,7 +306,8 @@ export function OnboardingWizard() {
                   type="text"
                   value={produkUtama}
                   onChange={(event) => setProdukUtama(event.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  placeholder="Contoh: Paket Unggulan 1 Liter (Rp85.000)"
+                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
 
@@ -251,7 +320,8 @@ export function OnboardingWizard() {
                   type="text"
                   value={pembeliUtama}
                   onChange={(event) => setPembeliUtama(event.target.value)}
-                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  placeholder="Contoh: Pekerja kantoran 22-35 tahun"
+                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
 
@@ -266,7 +336,7 @@ export function OnboardingWizard() {
                   max={100}
                   value={batasDiskonPersen}
                   onChange={(event) => setBatasDiskonPersen(event.target.value)}
-                  className="font-numeric mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  className="font-numeric mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
 
@@ -280,7 +350,7 @@ export function OnboardingWizard() {
                   value={gayaBahasa}
                   onChange={(event) => setGayaBahasa(event.target.value)}
                   placeholder="Contoh: ramah, ringkas, informatif"
-                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
 
@@ -294,7 +364,7 @@ export function OnboardingWizard() {
                   value={kataTerlarang}
                   onChange={(event) => setKataTerlarang(event.target.value)}
                   placeholder="Contoh: pasti sembuh, permanen"
-                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] px-3 text-sm"
+                  className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
 
@@ -308,7 +378,7 @@ export function OnboardingWizard() {
                   value={manfaatBolehDiklaim}
                   onChange={(event) => setManfaatBolehDiklaim(event.target.value)}
                   placeholder="Contoh: membantu menjaga kelembapan kulit kusam"
-                  className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] p-3 text-sm"
+                  className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3 text-sm text-[var(--fk-text-primary)]"
                 />
               </div>
             </div>
@@ -352,6 +422,19 @@ export function OnboardingWizard() {
                 </div>
               ))}
             </dl>
+
+            <label className="flex min-h-[44px] items-center gap-3 rounded-[12px] border border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] px-3.5 py-2.5 text-sm text-[var(--fk-text-primary)]">
+              <input
+                type="checkbox"
+                checked={startTourAfter}
+                onChange={(event) => setStartTourAfter(event.target.checked)}
+                className="h-4 w-4 shrink-0 accent-[var(--fk-blue-600)]"
+              />
+              <span>
+                Setelah memori tersimpan, langsung buka tutorial fitur interaktif (Next /
+                Back per menu)
+              </span>
+            </label>
           </div>
         ) : null}
       </div>
@@ -370,7 +453,9 @@ export function OnboardingWizard() {
           </Button>
         ) : (
           <Button variant="primary" onClick={handleSave}>
-            Simpan ke Memori Bisnis
+            {startTourAfter
+              ? "Simpan & Mulai Tutorial Fitur"
+              : "Simpan ke Memori Bisnis"}
           </Button>
         )}
       </div>

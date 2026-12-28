@@ -26,6 +26,11 @@ import {
   PLAN_META,
   summarizeSubscriptions,
 } from "@/api/subscriptions";
+import {
+  estimateChunkCount,
+  FEATURE_TOUR_STEPS,
+  searchRagSnippets,
+} from "@/api/settingsRag";
 import type {
   AccountInfo,
   AssetItem,
@@ -33,6 +38,7 @@ import type {
   BriefResponse,
   BusinessWorkspace,
   CampaignLinkItem,
+  ChannelIntegrationItem,
   ChatMessage,
   CopilotAudioAttachment,
   CopilotImageAttachment,
@@ -46,6 +52,9 @@ import type {
   OnboardingInput,
   PlanTier,
   ProfileMock,
+  RagDocumentCategory,
+  RagDocumentItem,
+  RagSettings,
   Role,
   StrategyBlock,
   StrategyStageKey,
@@ -136,7 +145,45 @@ interface AppState {
   onboardingDone: boolean;
   onboardingOpen: boolean;
   setOnboardingOpen: (open: boolean) => void;
-  completeOnboarding: (input: OnboardingInput) => void;
+  completeOnboarding: (
+    input: OnboardingInput,
+    options?: { startTourAfter?: boolean },
+  ) => void;
+  tourDone: boolean;
+  tourOpen: boolean;
+  tourStepIndex: number;
+  startFeatureTour: () => void;
+  closeFeatureTour: (markDone?: boolean) => void;
+  nextFeatureTourStep: () => void;
+  prevFeatureTourStep: () => void;
+  jumpFeatureTourStep: (index: number) => void;
+  ragSettings: RagSettings;
+  ragDocuments: RagDocumentItem[];
+  updateRagSettings: (patch: Partial<RagSettings>) => void;
+  addRagDocument: (input: {
+    judul: string;
+    kategori: RagDocumentCategory;
+    konten: string;
+  }) => { ok: boolean; error?: string };
+  toggleRagDocument: (id: string) => void;
+  reindexRagDocuments: () => void;
+  deleteRagDocument: (id: string) => void;
+  integrations: ChannelIntegrationItem[];
+  connectIntegration: (
+    id: string,
+    input: {
+      accountIdValue: string;
+      endpointUrl?: string;
+      sinkronJadwal: "15m" | "1j" | "harian";
+    },
+  ) => { ok: boolean; error?: string };
+  disconnectIntegration: (id: string) => void;
+  syncIntegrationNow: (id: string) => void;
+  addCustomIntegration: (input: {
+    nama: string;
+    accountIdValue: string;
+    endpointUrl?: string;
+  }) => { ok: boolean; error?: string };
   dashboardRange: DashboardRangeKey;
   setDashboardRange: (range: DashboardRangeKey) => void;
   dashboardAiNote: string | null;
@@ -270,6 +317,7 @@ function getRouteContextLabel(route: string, stage: StrategyStageKey): string {
   if (route.startsWith("/finance")) return "Finance";
   if (route.startsWith("/meeting")) return "Meeting Tim";
   if (route.startsWith("/subagent")) return "Sub-Agent";
+  if (route.startsWith("/pengaturan")) return "Pengaturan & RAG";
   if (route.startsWith("/admin")) return "Admin & Langganan";
   if (route.startsWith("/riwayat")) return "Riwayat";
   return "Ruang kerja";
@@ -295,6 +343,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     MOCK_DEMO.sisa_proses_ai,
   );
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
   const [dashboardRange, setDashboardRange] = useState<DashboardRangeKey>("30d");
   const [dashboardAiNote, setDashboardAiNote] = useState<string | null>(null);
   const [briefAiFeasibility, setBriefAiFeasibility] = useState<string | null>(null);
@@ -444,7 +494,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActiveBusinessId(newId);
       setDashboardAiNote(null);
       setBriefAiFeasibility(null);
-      pushToast(`Perusahaan ${cleanName} ditambahkan.`, () => {
+      setOnboardingOpen(true);
+      pushToast(`Perusahaan ${cleanName} dibuat. Lengkapi pengenalan AI bertahap.`, () => {
+        setOnboardingOpen(false);
         setBusinesses(prevBusinesses);
         setActiveBusinessId(prevActiveId);
       });
@@ -553,6 +605,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActiveRoleState("owner");
       setDashboardAiNote(null);
       setBriefAiFeasibility(null);
+      setOnboardingOpen(true);
 
       pushToast(
         `Akun & ruang kerja ${cleanName} siap (${plan.label}). Menunggu verifikasi bayar Admin.`,
@@ -699,7 +752,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [activeBusiness.id, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const completeOnboarding = useCallback(
-    (input: OnboardingInput) => {
+    (input: OnboardingInput, options?: { startTourAfter?: boolean }) => {
       if (
         !guardRef.current.tryAcquire(
           `onboarding:${activeBusiness.id}:${input.namaPerusahaan}`,
@@ -708,6 +761,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
       const prevWs = structuredClone(activeBusiness);
+      const wasFirstOnboarding = !activeBusiness.onboardingDone;
       const cleanName = input.namaPerusahaan.trim() || activeBusiness.nama;
       const cleanUrl = input.punyaLandingPage ? input.urlHalaman.trim() : "";
       const sourceLabel = cleanUrl
@@ -715,48 +769,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : "Setup AI (manual)";
       const nextStatus = activeRole === "owner" ? "dikonfirmasi" : "draf";
 
-      updateActiveBusiness((ws) => ({
-        ...ws,
-        nama: cleanName,
-        inisial: makeInitials(cleanName),
-        onboardingDone: true,
-        profile: {
-          status: nextStatus,
-          versi: ws.profile.versi + 1,
-          diperbarui_oleh: ROLE_META[activeRole].label,
-          url_halaman: cleanUrl,
-          bagian: ws.profile.bagian.map((item) => {
-            if (item.kunci === "nama") return { ...item, nilai: cleanName, sumber: sourceLabel };
-            if (item.kunci === "produk" && input.produkUtama.trim()) {
-              return { ...item, nilai: input.produkUtama.trim(), sumber: sourceLabel };
-            }
-            if (item.kunci === "pembeli_utama" && input.pembeliUtama.trim()) {
-              return { ...item, nilai: input.pembeliUtama.trim(), sumber: sourceLabel };
-            }
-            if (item.kunci === "batas_diskon_persen" && input.batasDiskonPersen.trim()) {
-              const cleaned = input.batasDiskonPersen.replace(/[^\d]/g, "");
-              if (cleaned) return { ...item, nilai: `${cleaned}%`, sumber: sourceLabel };
-            }
-            if (item.kunci === "gaya_bahasa" && input.gayaBahasa.trim()) {
-              return { ...item, nilai: input.gayaBahasa.trim(), sumber: sourceLabel };
-            }
-            if (
-              item.kunci === "manfaat_boleh_diklaim" &&
-              input.manfaatBolehDiklaim.trim()
-            ) {
-              return {
-                ...item,
-                nilai: input.manfaatBolehDiklaim.trim(),
-                sumber: sourceLabel,
-              };
-            }
-            if (item.kunci === "kata_terlarang" && input.kataTerlarang.trim()) {
-              return { ...item, nilai: input.kataTerlarang.trim(), sumber: sourceLabel };
-            }
-            return item;
-          }),
-        },
-      }));
+      updateActiveBusiness((ws) => {
+        const nextDocs = [...ws.ragDocuments];
+        if (cleanUrl) {
+          const urlSummary = `Landing page ${cleanUrl} untuk ${cleanName}: ${input.produkUtama.trim() || "Produk utama"}. Target pembeli: ${input.pembeliUtama.trim() || "-"}.`;
+          const existingIdx = nextDocs.findIndex((d) => d.kategori === "url");
+          const crawlDoc: RagDocumentItem = {
+            id: existingIdx >= 0 ? nextDocs[existingIdx].id : `rag_url_${ws.id}`,
+            judul: `Crawl Web (${cleanUrl})`,
+            kategori: "url",
+            ringkasan: "Penawaran & konteks produk dari landing page Setup AI.",
+            konten: urlSummary,
+            jumlahChunk: estimateChunkCount(
+              urlSummary,
+              ws.ragSettings.ukuranChunkToken,
+              ws.ragSettings.overlapToken,
+            ),
+            aktif: true,
+            terakhirDiindeks: "Baru diindeks dari Setup AI",
+          };
+          if (existingIdx >= 0) nextDocs[existingIdx] = crawlDoc;
+          else nextDocs.unshift(crawlDoc);
+        }
+
+        return {
+          ...ws,
+          nama: cleanName,
+          inisial: makeInitials(cleanName),
+          onboardingDone: true,
+          ragDocuments: nextDocs,
+          profile: {
+            status: nextStatus,
+            versi: ws.profile.versi + 1,
+            diperbarui_oleh: ROLE_META[activeRole].label,
+            url_halaman: cleanUrl,
+            bagian: ws.profile.bagian.map((item) => {
+              if (item.kunci === "nama") return { ...item, nilai: cleanName, sumber: sourceLabel };
+              if (item.kunci === "produk" && input.produkUtama.trim()) {
+                return { ...item, nilai: input.produkUtama.trim(), sumber: sourceLabel };
+              }
+              if (item.kunci === "pembeli_utama" && input.pembeliUtama.trim()) {
+                return { ...item, nilai: input.pembeliUtama.trim(), sumber: sourceLabel };
+              }
+              if (item.kunci === "batas_diskon_persen" && input.batasDiskonPersen.trim()) {
+                const cleaned = input.batasDiskonPersen.replace(/[^\d]/g, "");
+                if (cleaned) return { ...item, nilai: `${cleaned}%`, sumber: sourceLabel };
+              }
+              if (item.kunci === "gaya_bahasa" && input.gayaBahasa.trim()) {
+                return { ...item, nilai: input.gayaBahasa.trim(), sumber: sourceLabel };
+              }
+              if (
+                item.kunci === "manfaat_boleh_diklaim" &&
+                input.manfaatBolehDiklaim.trim()
+              ) {
+                return {
+                  ...item,
+                  nilai: input.manfaatBolehDiklaim.trim(),
+                  sumber: sourceLabel,
+                };
+              }
+              if (item.kunci === "kata_terlarang" && input.kataTerlarang.trim()) {
+                return { ...item, nilai: input.kataTerlarang.trim(), sumber: sourceLabel };
+              }
+              return item;
+            }),
+          },
+        };
+      });
 
       setOnboardingOpen(false);
       appendLog(
@@ -764,13 +843,308 @@ export function AppProvider({ children }: { children: ReactNode }) {
         `Memperbarui memori bisnis ${cleanName} (${nextStatus}).`,
         activeRole,
       );
-      pushToast(`Memori ${cleanName} disimpan.`, () => {
-        setBusinesses((prev) =>
-          prev.map((item) => (item.id === prevWs.id ? prevWs : item)),
-        );
-      });
+
+      const shouldLaunchTour = options?.startTourAfter ?? wasFirstOnboarding;
+      if (shouldLaunchTour) {
+        setTourStepIndex(0);
+        setTourOpen(true);
+      }
+
+      pushToast(
+        shouldLaunchTour
+          ? `Memori ${cleanName} tersimpan. Tutorial fitur siap dimulai.`
+          : `Memori ${cleanName} disimpan.`,
+        () => {
+          setTourOpen(false);
+          setBusinesses((prev) =>
+            prev.map((item) => (item.id === prevWs.id ? prevWs : item)),
+          );
+        },
+      );
     },
     [activeBusiness, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const startFeatureTour = useCallback(() => {
+    setTourStepIndex(0);
+    setTourOpen(true);
+  }, []);
+
+  const closeFeatureTour = useCallback(
+    (markDone = true) => {
+      setTourOpen(false);
+      if (markDone) {
+        updateActiveBusiness((ws) => ({ ...ws, tourDone: true }));
+      }
+    },
+    [updateActiveBusiness],
+  );
+
+  const nextFeatureTourStep = useCallback(() => {
+    if (tourStepIndex < FEATURE_TOUR_STEPS.length - 1) {
+      setTourStepIndex((prev) => prev + 1);
+      return;
+    }
+    setTourOpen(false);
+    updateActiveBusiness((ws) => ({ ...ws, tourDone: true }));
+    pushToast("Tutorial fitur selesai. Anda bisa memulainya lagi dari menu Pengaturan.");
+  }, [pushToast, tourStepIndex, updateActiveBusiness]);
+
+  const prevFeatureTourStep = useCallback(() => {
+    setTourStepIndex((prev) => Math.max(0, prev - 1));
+  }, []);
+
+  const jumpFeatureTourStep = useCallback((index: number) => {
+    setTourStepIndex(
+      Math.max(0, Math.min(FEATURE_TOUR_STEPS.length - 1, index)),
+    );
+  }, []);
+
+  const updateRagSettings = useCallback(
+    (patch: Partial<RagSettings>) => {
+      updateActiveBusiness((ws) => {
+        const nextSettings = { ...ws.ragSettings, ...patch };
+        const needsRechunk =
+          patch.ukuranChunkToken !== undefined || patch.overlapToken !== undefined;
+        return {
+          ...ws,
+          ragSettings: nextSettings,
+          ragDocuments: needsRechunk
+            ? ws.ragDocuments.map((doc) => ({
+                ...doc,
+                jumlahChunk: estimateChunkCount(
+                  doc.konten,
+                  nextSettings.ukuranChunkToken,
+                  nextSettings.overlapToken,
+                ),
+              }))
+            : ws.ragDocuments,
+        };
+      });
+      pushToast("Pengaturan RAG AI diperbarui.");
+    },
+    [pushToast, updateActiveBusiness],
+  );
+
+  const addRagDocument = useCallback(
+    (input: {
+      judul: string;
+      kategori: RagDocumentCategory;
+      konten: string;
+    }) => {
+      const cleanTitle = input.judul.trim();
+      const cleanContent = input.konten.trim();
+      if (!cleanTitle || !cleanContent) {
+        return { ok: false, error: "Judul dan isi dokumen RAG wajib diisi." };
+      }
+      const prevDocs = structuredClone(activeBusiness.ragDocuments);
+      const doc: RagDocumentItem = {
+        id: nextId("rag_doc"),
+        judul: cleanTitle,
+        kategori: input.kategori,
+        ringkasan:
+          cleanContent.length > 110
+            ? `${cleanContent.slice(0, 107)}...`
+            : cleanContent,
+        konten: cleanContent,
+        jumlahChunk: estimateChunkCount(
+          cleanContent,
+          activeBusiness.ragSettings.ukuranChunkToken,
+          activeBusiness.ragSettings.overlapToken,
+        ),
+        aktif: true,
+        terakhirDiindeks: "Baru ditambahkan",
+      };
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        ragDocuments: [doc, ...ws.ragDocuments],
+      }));
+      appendLog("sistem", `Menambahkan sumber RAG "${cleanTitle}".`, activeRole);
+      pushToast(`Dokumen RAG "${cleanTitle}" ditambahkan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, ragDocuments: prevDocs })),
+      );
+      return { ok: true };
+    },
+    [
+      activeBusiness.ragDocuments,
+      activeBusiness.ragSettings.overlapToken,
+      activeBusiness.ragSettings.ukuranChunkToken,
+      activeRole,
+      appendLog,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const toggleRagDocument = useCallback(
+    (id: string) => {
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        ragDocuments: ws.ragDocuments.map((doc) =>
+          doc.id === id ? { ...doc, aktif: !doc.aktif } : doc,
+        ),
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const reindexRagDocuments = useCallback(() => {
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      ragDocuments: ws.ragDocuments.map((doc) =>
+        doc.aktif
+          ? {
+              ...doc,
+              jumlahChunk: estimateChunkCount(
+                doc.konten,
+                ws.ragSettings.ukuranChunkToken,
+                ws.ragSettings.overlapToken,
+              ),
+              terakhirDiindeks: "Baru diindeks ulang",
+            }
+          : doc,
+      ),
+    }));
+    appendLog("sistem", "Mengindeks ulang seluruh dokumen RAG aktif.", activeRole);
+    pushToast("Indeks pengetahuan RAG diperbarui.");
+  }, [activeRole, appendLog, pushToast, updateActiveBusiness]);
+
+  const deleteRagDocument = useCallback(
+    (id: string) => {
+      const target = activeBusiness.ragDocuments.find((d) => d.id === id);
+      if (!target) return;
+      const prevDocs = structuredClone(activeBusiness.ragDocuments);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        ragDocuments: ws.ragDocuments.filter((d) => d.id !== id),
+      }));
+      pushToast(`Sumber RAG "${target.judul}" dihapus.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, ragDocuments: prevDocs })),
+      );
+    },
+    [activeBusiness.ragDocuments, pushToast, updateActiveBusiness],
+  );
+
+  const connectIntegration = useCallback(
+    (
+      id: string,
+      input: {
+        accountIdValue: string;
+        endpointUrl?: string;
+        sinkronJadwal: "15m" | "1j" | "harian";
+      },
+    ) => {
+      const cleanId = input.accountIdValue.trim();
+      if (!cleanId) {
+        return { ok: false, error: "ID akun / kredensial koneksi wajib diisi." };
+      }
+      const target = activeBusiness.integrations.find((item) => item.id === id);
+      if (!target) return { ok: false, error: "Integrasi tidak ditemukan." };
+
+      const prevIntegrations = structuredClone(activeBusiness.integrations);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        integrations: ws.integrations.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: "terhubung",
+                accountIdValue: cleanId,
+                endpointUrl: input.endpointUrl?.trim() || item.endpointUrl,
+                sinkronJadwal: input.sinkronJadwal,
+                terakhirSinkron: "Baru terhubung (simulasi)",
+              }
+            : item,
+        ),
+      }));
+      appendLog("sistem", `Menghubungkan integrasi ${target.nama}.`, activeRole);
+      pushToast(`${target.nama} berhasil dihubungkan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, integrations: prevIntegrations })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.integrations, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const disconnectIntegration = useCallback(
+    (id: string) => {
+      const target = activeBusiness.integrations.find((item) => item.id === id);
+      if (!target) return;
+      const prevIntegrations = structuredClone(activeBusiness.integrations);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        integrations: ws.integrations.map((item) =>
+          item.id === id
+            ? { ...item, status: "belum_terhubung", terakhirSinkron: null }
+            : item,
+        ),
+      }));
+      appendLog("sistem", `Memutus koneksi ${target.nama}.`, activeRole);
+      pushToast(`Koneksi ${target.nama} diputuskan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, integrations: prevIntegrations })),
+      );
+    },
+    [activeBusiness.integrations, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const syncIntegrationNow = useCallback(
+    (id: string) => {
+      const target = activeBusiness.integrations.find((item) => item.id === id);
+      if (!target || target.status !== "terhubung") return;
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        integrations: ws.integrations.map((item) =>
+          item.id === id
+            ? { ...item, terakhirSinkron: "Baru saja disinkronkan" }
+            : item,
+        ),
+      }));
+      pushToast(`Data ${target.nama} disinkronkan.`);
+    },
+    [activeBusiness.integrations, pushToast, updateActiveBusiness],
+  );
+
+  const addCustomIntegration = useCallback(
+    (input: { nama: string; accountIdValue: string; endpointUrl?: string }) => {
+      const cleanName = input.nama.trim();
+      const cleanId = input.accountIdValue.trim();
+      const cleanUrl = input.endpointUrl?.trim() ?? "";
+      if (!cleanName) {
+        return { ok: false, error: "Nama platform atau kanal wajib diisi." };
+      }
+      if (!cleanId && !cleanUrl) {
+        return { ok: false, error: "Masukkan ID akun atau URL endpoint webhook." };
+      }
+      const prevIntegrations = structuredClone(activeBusiness.integrations);
+      const customItem: ChannelIntegrationItem = {
+        id: nextId("int_custom"),
+        kode: "custom",
+        nama: cleanName,
+        kategori: "API Kustom",
+        deskripsi:
+          cleanUrl
+            ? `Webhook / REST API kustom menuju ${cleanUrl}`
+            : "Koneksi sumber data pihak ketiga khusus perusahaan.",
+        status: "terhubung",
+        accountIdLabel: "ID Akun / Token Kunci",
+        accountIdValue: cleanId || cleanUrl,
+        endpointUrl: cleanUrl || undefined,
+        sinkronJadwal: "1j",
+        izinData: ["Tarik metrik & event JSON", "Baca status kampanye"],
+        terakhirSinkron: "Baru terhubung (simulasi)",
+      };
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        integrations: [...ws.integrations, customItem],
+      }));
+      appendLog("sistem", `Menambahkan koneksi kustom ${cleanName}.`, activeRole);
+      pushToast(`Koneksi ${cleanName} ditambahkan.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, integrations: prevIntegrations })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.integrations, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
 
   const updateStrategyBlock = useCallback(
@@ -1554,9 +1928,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
         activeBusiness.briefs[0];
       let replyText = "";
+      const ragHits = searchRagSnippets(
+        effectivePrompt,
+        activeBusiness.ragDocuments,
+        activeBusiness.ragSettings,
+      );
       let steps: string[] = [
         `Membaca memori ${activeBusiness.nama}`,
         `Aturan: ${agent.nama}`,
+        ...(activeBusiness.ragSettings.aktif && ragHits.length > 0
+          ? [
+              `RAG (${activeBusiness.ragSettings.modeRetrieval}, top-${activeBusiness.ragSettings.topK}): menarik ${ragHits.length} sumber (${ragHits.map((h) => h.judul).join(", ")})`,
+            ]
+          : []),
       ];
       if (hasImages && attachments?.gambar) {
         steps = [
@@ -1887,6 +2271,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
           steps = [...steps, "Menulis penjelasan evaluasi"];
           replyText = `Penjelasan evaluasi ${activeBusiness.nama} sudah ditulis ke kanvas.`;
         }
+      } else if (route.startsWith("/pengaturan")) {
+        const activeDocs = activeBusiness.ragDocuments.filter((d) => d.aktif);
+        const connectedChannels = activeBusiness.integrations
+          .filter((i) => i.status === "terhubung")
+          .map((i) => i.nama);
+        steps = [
+          ...steps,
+          `Memeriksa ${activeDocs.length} dokumen RAG aktif & ${connectedChannels.length} koneksi kanal`,
+        ];
+        replyText = `Ringkasan Pengaturan (${activeBusiness.nama}): RAG ${activeBusiness.ragSettings.aktif ? `aktif (${activeBusiness.ragSettings.modeRetrieval}, ${activeDocs.length} sumber)` : "nonaktif"}; Koneksi aktif: ${connectedChannels.length > 0 ? connectedChannels.join(", ") : "belum ada"}. Sambungkan ID akun iklan atau kredensial secara manual di tab Koneksi Kanal.`;
       } else if (route.startsWith("/admin")) {
         const summary = summarizeSubscriptions(subscriptions);
         const expiringNames = subscriptions
@@ -1995,6 +2389,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setViewMode("normal");
     setSisaProsesAi(MOCK_DEMO.sisa_proses_ai);
     setOnboardingOpen(false);
+    setTourOpen(false);
+    setTourStepIndex(0);
     setDashboardRange("30d");
     setDashboardAiNote(null);
     setBriefAiFeasibility(null);
@@ -2040,6 +2436,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       onboardingOpen,
       setOnboardingOpen,
       completeOnboarding,
+      tourDone: activeBusiness.tourDone,
+      tourOpen,
+      tourStepIndex,
+      startFeatureTour,
+      closeFeatureTour,
+      nextFeatureTourStep,
+      prevFeatureTourStep,
+      jumpFeatureTourStep,
+      ragSettings: activeBusiness.ragSettings,
+      ragDocuments: activeBusiness.ragDocuments,
+      updateRagSettings,
+      addRagDocument,
+      toggleRagDocument,
+      reindexRagDocuments,
+      deleteRagDocument,
+      integrations: activeBusiness.integrations,
+      connectIntegration,
+      disconnectIntegration,
+      syncIntegrationNow,
+      addCustomIntegration,
       dashboardRange,
       setDashboardRange,
       dashboardAiNote,
@@ -2126,7 +2542,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markSalesMessageUsed,
       markSubscriptionExpired,
       onboardingOpen,
+      prevFeatureTourStep,
       pushToast,
+      reindexRagDocuments,
       resetDemo,
       resolvedTheme,
       runCopilotPrompt,
@@ -2140,21 +2558,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signOutSession,
       signUpPurchaseBusiness,
       sisaProsesAi,
+      startFeatureTour,
       streamSteps,
       submitBrief,
       subscriptions,
       switchBusiness,
+      syncIntegrationNow,
       themePreference,
       toast,
       toggleProfileConfirm,
+      toggleRagDocument,
       toggleTask,
       toggleTheme,
+      tourOpen,
+      tourStepIndex,
       updateCaption,
       updateFinanceNote,
       updateMeetingNotes,
+      updateRagSettings,
       updateStrategyBlock,
       updateStrategyBlockMeta,
       viewMode,
+      addCustomIntegration,
+      addRagDocument,
+      closeFeatureTour,
+      connectIntegration,
+      deleteRagDocument,
+      disconnectIntegration,
+      jumpFeatureTourStep,
+      nextFeatureTourStep,
     ],
   );
 

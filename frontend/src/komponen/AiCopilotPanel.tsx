@@ -192,6 +192,17 @@ function getContextInfo(
       ],
     };
   }
+  if (pathname.startsWith("/pengaturan")) {
+    return {
+      label: "Pengaturan & RAG",
+      quickActions: [
+        {
+          label: "Cek RAG & koneksi AI",
+          prompt: "Periksa kesiapan dokumen RAG dan status koneksi kanal iklan perusahaan ini",
+        },
+      ],
+    };
+  }
   if (pathname.startsWith("/admin")) {
     return {
       label: "Admin & Langganan",

@@ -4,6 +4,11 @@ import type {
   SubscriptionStatus,
   TenantSubscription,
 } from "./types.ts";
+import {
+  buildDefaultIntegrations,
+  buildDefaultRagDocuments,
+  createDefaultRagSettings,
+} from "./settingsRag.ts";
 
 export const PLAN_META: Record<
   PlanTier,
@@ -109,7 +114,8 @@ export function buildBlankBusinessWorkspace(input: {
     nama: cleanName,
     inisial: makeInitials(cleanName),
     industri: input.industri.trim() || "Bisnis ritel & jasa",
-    onboardingDone: true,
+    onboardingDone: false,
+    tourDone: false,
     profile: {
       status: "dikonfirmasi",
       versi: 1,
@@ -349,6 +355,13 @@ export function buildBlankBusinessWorkspace(input: {
       targetBatasDiskon: `${cap}%`,
       statusTinjauan: "menunggu",
     },
+    ragSettings: createDefaultRagSettings(),
+    ragDocuments: buildDefaultRagDocuments(
+      cleanName,
+      `${input.produkUtama.trim() || "Produk Utama"} (Rp${new Intl.NumberFormat("id-ID").format(price)})`,
+      cap,
+    ),
+    integrations: buildDefaultIntegrations(cleanName, false),
     logs: [
       {
         id: `${input.id}_log_1`,

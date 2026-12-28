@@ -32,10 +32,12 @@ import {
   IconMessage,
   IconPanelRight,
   IconPlus,
+  IconSettings,
   IconTasks,
   IconUsers,
   IconWallet,
 } from "./icons";
+import { FeatureTourOverlay } from "./FeatureTourOverlay";
 import { OnboardingWizard } from "./OnboardingWizard";
 import { isPointInSafeTriangle } from "./safeTriangle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -98,6 +100,7 @@ const ALL_ROUTE_ITEMS: NavItem[] = [
 const COLLAB_ITEMS: NavItem[] = [
   { href: "/meeting", label: "Meeting Tim", icon: IconUsers },
   { href: "/subagent", label: "Sub-Agent", icon: IconLayers },
+  { href: "/pengaturan", label: "Pengaturan", icon: IconSettings },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -113,6 +116,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/finance": "Finance",
   "/meeting": "Meeting Tim",
   "/subagent": "Sub-Agent",
+  "/pengaturan": "Pengaturan",
   "/admin": "Beranda Admin",
   "/masuk": "Masuk & Daftar",
   "/riwayat": "Riwayat",
@@ -133,6 +137,7 @@ function NavRow({
     <li>
       <TransitionLink
         href={item.href}
+        data-tour-target={`nav-${item.href}`}
         onClick={onNavigate}
         aria-current={isActive ? "page" : undefined}
         className={`fk-interactive relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 text-sm ${
@@ -713,6 +718,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           f: "/finance",
           m: "/meeting",
           s: "/subagent",
+          k: "/pengaturan",
           a: "/admin",
         };
         if (map[key]) {
@@ -1050,6 +1056,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <button
               type="button"
+              data-tour-target="topbar-ai-toggle"
               onClick={() => setDesktopAiOpen((prev) => !prev)}
               aria-expanded={desktopAiOpen}
               aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
@@ -1085,6 +1092,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <CommandMenu onToggleAi={toggleAiAny} />
       <OnboardingWizard />
+      <FeatureTourOverlay />
       <BusinessSwitcherModal
         open={addBusinessOpen}
         onClose={() => setAddBusinessOpen(false)}

@@ -24,6 +24,11 @@ import type {
   TaskItem,
   TenantSubscription,
 } from "./types.ts";
+import {
+  buildDefaultIntegrations,
+  buildDefaultRagDocuments,
+  createDefaultRagSettings,
+} from "./settingsRag.ts";
 
 /**
  * Data tiruan inti berasal dari contoh JSON Rancangan Teknis Bagian 8.3 dan 8.4.
@@ -643,6 +648,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     inisial: "BC",
     industri: "Skincare & Perawatan Diri",
     onboardingDone: false,
+    tourDone: false,
     profile: MOCK_PROFILE,
     strategyBlocks: INITIAL_STRATEGY_BLOCKS,
     briefs: [MOCK_BRIEF_V1],
@@ -660,6 +666,14 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     meetingMessages: INITIAL_MEETING_MESSAGES,
     meetingNotes: INITIAL_MEETING_NOTES,
     financeNote: INITIAL_FINANCE_NOTE,
+    ragSettings: createDefaultRagSettings(),
+    ragDocuments: buildDefaultRagDocuments(
+      "Brand Contoh",
+      "Serum Contoh 30 ml (Rp129.000)",
+      15,
+      "https://brand-contoh.example",
+    ),
+    integrations: buildDefaultIntegrations("Brand Contoh", true),
     logs: MOCK_LOGS,
     copilotMessages: [
       {
@@ -678,6 +692,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     inisial: "KN",
     industri: "Kopi & Minuman",
     onboardingDone: true,
+    tourDone: true,
     profile: {
       status: "dikonfirmasi",
       versi: 1,
@@ -925,6 +940,14 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       targetBatasDiskon: "20% (dari profil Kopi Nusantara)",
       statusTinjauan: "sesuai_batas",
     },
+    ragSettings: createDefaultRagSettings(),
+    ragDocuments: buildDefaultRagDocuments(
+      "Kopi Nusantara",
+      "Kopi Susu Gula Aren 1 Liter (Rp85.000)",
+      20,
+      "https://kopi-nusantara.example",
+    ),
+    integrations: buildDefaultIntegrations("Kopi Nusantara", false),
     logs: [
       {
         id: "kn_log_1",
