@@ -30,6 +30,36 @@
         "title": "AccountInfo",
         "type": "object"
       },
+      "Actor": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "owner",
+              "kreatif",
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nama",
+          "peran"
+        ],
+        "title": "Actor",
+        "type": "object"
+      },
       "AssetChanges": {
         "additionalProperties": false,
         "description": "Isian yang tidak dikirim atau bernilai null tidak diubah.",
@@ -938,6 +968,83 @@
           "url"
         ],
         "title": "FindingResponse",
+        "type": "object"
+      },
+      "LogEntry": {
+        "properties": {
+          "aksi": {
+            "title": "Aksi",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "isi_diubah": {
+            "title": "Isi Diubah",
+            "type": "boolean"
+          },
+          "objek": {
+            "title": "Objek",
+            "type": "string"
+          },
+          "objek_id": {
+            "format": "uuid",
+            "title": "Objek Id",
+            "type": "string"
+          },
+          "pada": {
+            "format": "date-time",
+            "title": "Pada",
+            "type": "string"
+          },
+          "pelaku": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Actor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sebelum": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sebelum"
+          },
+          "sesudah": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sesudah"
+          }
+        },
+        "required": [
+          "id",
+          "aksi",
+          "objek",
+          "objek_id",
+          "pelaku",
+          "sebelum",
+          "sesudah",
+          "isi_diubah",
+          "pada"
+        ],
+        "title": "LogEntry",
         "type": "object"
       },
       "MeResponse": {
@@ -2342,6 +2449,76 @@
           }
         ],
         "summary": "Create Brief Version"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/log": {
+      "get": {
+        "description": "Membaca riwayat persetujuan dan perubahan satu campaign, terbaru lebih dulu.",
+        "operationId": "list_campaign_log_api_v1_campaign__campaign_id__log_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  },
+                  "title": "Response List Campaign Log Api V1 Campaign  Campaign Id  Log Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Campaign Log"
       }
     },
     "/api/v1/campaign/{campaign_id}/pesan": {
