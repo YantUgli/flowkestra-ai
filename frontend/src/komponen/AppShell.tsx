@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { ROLE_META } from "@/api/mock";
+import { BUSINESS_MODEL_META } from "@/api/roleModules";
 import type { Role, ViewMode } from "@/api/types";
 import { AiCopilotPanel } from "./AiCopilotPanel";
 import { useAppState } from "./AppContext";
@@ -61,40 +62,40 @@ const WORKSPACE_ITEMS: NavItem[] = [
 
 const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   owner: [
-    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
-    { href: "/finance", label: "Finance", icon: IconWallet },
+    { href: "/finance", label: "Finance & Kas", icon: IconWallet },
     { href: "/riwayat", label: "Riwayat", icon: IconHistory },
   ],
   kreatif: [
-    { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
-    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
+    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   marketing: [
-    { href: "/caption", label: "Caption", icon: IconCaption },
+    { href: "/caption", label: "Konten & Kalender", icon: IconCaption },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   sales: [
-    { href: "/penjualan", label: "Penjualan", icon: IconMessage },
+    { href: "/penjualan", label: "CRM & Pipeline", icon: IconMessage },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
-    { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
+    { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
   ],
   finance: [
-    { href: "/finance", label: "Finance", icon: IconWallet },
+    { href: "/finance", label: "Finance & Kas", icon: IconWallet },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
-    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
   ],
 };
 
 const ALL_ROUTE_ITEMS: NavItem[] = [
-  { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
-  { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+  { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
+  { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
   { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
-  { href: "/caption", label: "Caption", icon: IconCaption },
-  { href: "/penjualan", label: "Penjualan", icon: IconMessage },
-  { href: "/finance", label: "Finance", icon: IconWallet },
+  { href: "/caption", label: "Konten & Kalender", icon: IconCaption },
+  { href: "/penjualan", label: "CRM & Pipeline", icon: IconMessage },
+  { href: "/finance", label: "Finance & Kas", icon: IconWallet },
   { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
   { href: "/riwayat", label: "Riwayat", icon: IconHistory },
 ];
@@ -109,13 +110,13 @@ const PAGE_TITLES: Record<string, string> = {
   "/": "Dashboard",
   "/strategi": "Strategi",
   "/profil": "Profil Bisnis",
-  "/brief": "Brief & Kreatif",
-  "/persetujuan": "Persetujuan",
+  "/brief": "Brief & Brand Kit",
+  "/persetujuan": "Pusat Persetujuan",
   "/tugas": "Tugas & Chat",
-  "/caption": "Caption",
-  "/penjualan": "Penjualan",
+  "/caption": "Konten & Kalender",
+  "/penjualan": "CRM & Pipeline",
   "/evaluasi": "Evaluasi",
-  "/finance": "Finance",
+  "/finance": "Finance & Kas",
   "/meeting": "Meeting Tim",
   "/subagent": "Sub-Agent",
   "/pengaturan": "Pengaturan",
@@ -218,7 +219,7 @@ function BusinessSwitcher({
                 {activeBusiness.nama}
               </span>
               <span className="block truncate text-[11px] text-[var(--fk-text-secondary)]">
-                {businesses.length} perusahaan
+                {BUSINESS_MODEL_META[activeBusiness.modelBisnis].singkat} · {businesses.length} bisnis
               </span>
             </span>
           )}
@@ -266,7 +267,12 @@ function BusinessSwitcher({
                   <span className="font-numeric inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--fk-bg-subtle)] text-[10px] font-bold text-[var(--fk-text-secondary)]">
                     {biz.inisial}
                   </span>
-                  <span className="truncate">{biz.nama}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">{biz.nama}</span>
+                    <span className="block text-[10px] font-normal text-[var(--fk-text-secondary)]">
+                      {BUSINESS_MODEL_META[biz.modelBisnis].singkat}
+                    </span>
+                  </span>
                 </span>
                 {selected ? (
                   <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">

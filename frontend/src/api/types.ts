@@ -344,11 +344,137 @@ export interface ChannelIntegrationItem {
   dilarangKirimOtomatis?: boolean;
 }
 
+export type BusinessModel = "b2c" | "umkm" | "b2b";
+
+export type DealStage =
+  | "prospek"
+  | "kualifikasi"
+  | "penawaran"
+  | "negosiasi"
+  | "menang";
+
+export interface SalesDealItem {
+  id: string;
+  judul: string;
+  kontak: string;
+  modelBisnis: BusinessModel;
+  nilaiRupiah: number;
+  tahap: DealStage;
+  probabilitasPersen: number;
+  targetTutup: string;
+  catatan: string;
+}
+
+export interface SalesQuotationItem {
+  id: string;
+  nomor: string;
+  pelanggan: string;
+  modelBisnis: BusinessModel;
+  deskripsiItem: string;
+  jumlahUnit: number;
+  hargaSatuan: number;
+  diskonPersen: number;
+  ppnPersen: number;
+  terminPembayaran: string;
+  noPo: string;
+  status: "draf" | "terkirim" | "disetujui" | "jadi_tagihan";
+  dibuatPada: string;
+  invoiceId?: string;
+}
+
+export interface QuickReplyTemplate {
+  id: string;
+  kategori: string;
+  judul: string;
+  isi: string;
+  cocokUntuk: BusinessModel[];
+}
+
+export type ContentCalendarStatus =
+  | "ide"
+  | "dijadwalkan"
+  | "siap_unggah"
+  | "tayang";
+
+export interface ContentCalendarItem {
+  id: string;
+  tanggal: string;
+  judul: string;
+  kanal: "Instagram" | "TikTok" | "WhatsApp" | "LinkedIn" | "Email";
+  tahapFunnel: "TOFU" | "MOFU" | "BOFU";
+  format: string;
+  status: ContentCalendarStatus;
+  catatan: string;
+}
+
+export interface PromoCodeItem {
+  id: string;
+  kode: string;
+  nama: string;
+  diskonPersen: number;
+  minBelanjaRupiah: number;
+  targetModel: BusinessModel;
+  masaBerlaku: string;
+  aktif: boolean;
+}
+
+export interface BrandSwatch {
+  nama: string;
+  hex: string;
+  pakaiUntuk: string;
+}
+
+export type CreativeAssetStatus = "draf" | "menunggu_tinjau" | "siap_pakai";
+
+export interface CreativeAssetItem {
+  id: string;
+  judul: string;
+  format: string;
+  versi: string;
+  kanal: string;
+  modelBisnis: BusinessModel;
+  status: CreativeAssetStatus;
+  catatanRevisi: string;
+}
+
+export type InvoiceStatus = "belum_bayar" | "jatuh_tempo" | "lunas";
+
+export interface FinanceInvoiceItem {
+  id: string;
+  nomor: string;
+  pelanggan: string;
+  sumber: string;
+  totalRupiah: number;
+  termin: string;
+  jatuhTempo: string;
+  status: InvoiceStatus;
+  dibayarPada: string | null;
+}
+
+export type CashflowType = "masuk" | "keluar";
+
+export type CashflowCategory =
+  | "Penjualan"
+  | "Iklan & Marketing"
+  | "Produksi / HPP"
+  | "Operasional & Logistik"
+  | "Software & SaaS";
+
+export interface CashflowEntryItem {
+  id: string;
+  tanggal: string;
+  jenis: CashflowType;
+  kategori: CashflowCategory;
+  keterangan: string;
+  nominalRupiah: number;
+}
+
 export interface BusinessWorkspace {
   id: string;
   nama: string;
   inisial: string;
   industri: string;
+  modelBisnis: BusinessModel;
   onboardingDone: boolean;
   tourDone: boolean;
   profile: ProfileMock;
@@ -368,6 +494,15 @@ export interface BusinessWorkspace {
   meetingMessages: MeetingMessage[];
   meetingNotes: string;
   financeNote: FinanceNote;
+  brandSwatches: BrandSwatch[];
+  creativeAssets: CreativeAssetItem[];
+  contentCalendar: ContentCalendarItem[];
+  promoCodes: PromoCodeItem[];
+  salesDeals: SalesDealItem[];
+  salesQuotations: SalesQuotationItem[];
+  quickReplies: QuickReplyTemplate[];
+  invoices: FinanceInvoiceItem[];
+  cashflowEntries: CashflowEntryItem[];
   ragSettings: RagSettings;
   ragDocuments: RagDocumentItem[];
   integrations: ChannelIntegrationItem[];

@@ -397,3 +397,127 @@ export function FinanceUnitBarChart({
     </div>
   );
 }
+
+export interface CashflowCategoryPoint {
+  kategori: string;
+  masuk: number;
+  keluar: number;
+}
+
+function CashflowTooltipContent({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { name?: string; value?: number; color?: string }[];
+  label?: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  return (
+    <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-elevated)] px-3 py-2 text-xs shadow-[var(--fk-shadow-float)]">
+      <p className="font-semibold text-[var(--fk-text-primary)]">{label}</p>
+      <div className="mt-1.5 space-y-1">
+        {payload.map((entry) => (
+          <div key={entry.name} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[var(--fk-text-secondary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: entry.color }}
+              />
+              {entry.name}
+            </span>
+            <span className="font-numeric font-medium text-[var(--fk-text-primary)]">
+              Rp{new Intl.NumberFormat("id-ID").format(entry.value ?? 0)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function CashflowCategoryChart({
+  data,
+  heightClass = "h-[230px]",
+}: {
+  data: CashflowCategoryPoint[];
+  heightClass?: string;
+}) {
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    getClientTrue,
+    getServerFalse,
+  );
+
+  if (!mounted) {
+    return (
+      <div
+        className={`${heightClass} w-full animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  return (
+    <div className={`${heightClass} w-full min-w-0`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+          barCategoryGap="24%"
+        >
+          <CartesianGrid
+            stroke="var(--fk-chart-grid)"
+            strokeDasharray="3 3"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="kategori"
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(val: string) =>
+              val.length > 13 ? `${val.slice(0, 12)}.` : val
+            }
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+            }}
+          />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(val: number) =>
+              val >= 1000000 ? `${(val / 1000000).toFixed(1)}jt` : `${Math.round(val / 1000)}rb`
+            }
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--fk-bg-subtle)", opacity: 0.5 }}
+            content={<CashflowTooltipContent />}
+          />
+          <Bar
+            dataKey="masuk"
+            name="Kas masuk"
+            fill="var(--fk-chart-good)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={36}
+          />
+          <Bar
+            dataKey="keluar"
+            name="Kas keluar"
+            fill="var(--fk-chart-bad)"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={36}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

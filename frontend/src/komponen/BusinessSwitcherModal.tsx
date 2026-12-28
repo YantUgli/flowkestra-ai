@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { BUSINESS_MODEL_META } from "@/api/roleModules";
+import type { BusinessModel } from "@/api/types";
 import { useAppState } from "./AppContext";
 import { IconClose } from "./icons";
 import { Button } from "./ui";
@@ -18,6 +20,7 @@ export function BusinessSwitcherModal({
   const [nama, setNama] = useState("");
   const [industri, setIndustri] = useState("");
   const [produkUtama, setProdukUtama] = useState("");
+  const [modelBisnis, setModelBisnis] = useState<BusinessModel>("umkm");
   const [hargaNormal, setHargaNormal] = useState("100000");
   const [batasDiskon, setBatasDiskon] = useState("15");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -40,6 +43,7 @@ export function BusinessSwitcherModal({
       nama,
       industri,
       produkUtama,
+      modelBisnis,
       hargaNormalRupiah: parsedPrice,
       batasDiskonPersen: parsedCap,
     });
@@ -138,6 +142,34 @@ export function BusinessSwitcherModal({
               className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
             />
           </div>
+        </div>
+
+        <div>
+          <span className="block text-sm font-semibold">Model bisnis</span>
+          <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih model bisnis">
+            {(["b2c", "umkm", "b2b"] as const).map((model) => {
+              const active = modelBisnis === model;
+              return (
+                <button
+                  key={model}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setModelBisnis(model)}
+                  className={`fk-interactive min-h-[40px] rounded-[8px] border px-2 text-xs font-semibold ${
+                    active
+                      ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
+                      : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                  }`}
+                >
+                  {BUSINESS_MODEL_META[model].singkat}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
+            {BUSINESS_MODEL_META[modelBisnis].fokusUtama}
+          </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

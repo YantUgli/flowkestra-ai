@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
+import { BUSINESS_MODEL_META } from "@/api/roleModules";
+import type { BusinessModel } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
@@ -10,6 +12,8 @@ export function ProfilView() {
   const {
     activeRole,
     setActiveRole,
+    modelBisnis,
+    setBusinessModel,
     profile,
     toggleProfileConfirm,
     updateProfileField,
@@ -144,6 +148,31 @@ export function ProfilView() {
                 {profile.url_halaman}
               </span>
             ) : null}
+            <div
+              role="group"
+              aria-label="Model bisnis perusahaan"
+              className="inline-flex rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0.5"
+            >
+              {(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => {
+                const active = modelBisnis === model;
+                return (
+                  <button
+                    key={model}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!isOwner}
+                    onClick={() => setBusinessModel(model)}
+                    className={`fk-interactive min-h-[26px] rounded-[5px] px-2 text-[11px] font-semibold disabled:opacity-60 ${
+                      active
+                        ? "bg-[var(--fk-blue-600)] text-white"
+                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                    }`}
+                  >
+                    {BUSINESS_MODEL_META[model].singkat}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <span className="font-numeric text-xs font-medium text-[var(--fk-text-primary)]">
             {filledCount}/{profile.bagian.length} terisi ({completenessPct}%)

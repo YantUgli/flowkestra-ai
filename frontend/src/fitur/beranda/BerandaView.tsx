@@ -1,6 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import {
   buildDashboardActionRows,
@@ -14,8 +15,12 @@ import {
   formatRupiah,
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
+import {
+  BUSINESS_MODEL_META,
+  ROLE_FEATURE_DIRECTORY,
+} from "@/api/roleModules";
 import { sharedSwrStore } from "@/api/swr";
-import type { DashboardRangeKey } from "@/api/types";
+import type { BusinessModel, DashboardRangeKey } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import {
   FunnelTargetBarChart,
@@ -33,9 +38,14 @@ const RANGES: { key: DashboardRangeKey; label: string; caption: string }[] = [
 ];
 
 export function BerandaView() {
+  const router = useRouter();
   const {
     activeBusiness,
     companyName,
+    modelBisnis,
+    setBusinessModel,
+    activeRole,
+    setActiveRole,
     dashboardRange,
     setDashboardRange,
     dashboardAiNote,
@@ -274,8 +284,8 @@ export function BerandaView() {
         </div>
       ) : null}
 
-      {/* Compact segmented period control */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      {/* Compact segmented period control + B2C/UMKM/B2B model switcher */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"
           aria-label="Rentang waktu data dashboard"
@@ -301,10 +311,44 @@ export function BerandaView() {
             );
           })}
         </div>
-        <p className="text-xs text-[var(--fk-text-secondary)]">
-          {activeRangeMeta.caption}
-        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Pilih model bisnis aktif"
+            className="inline-flex rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+          >
+            {(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => {
+              const active = modelBisnis === model;
+              return (
+                <button
+                  key={model}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setBusinessModel(model)}
+                  className={`fk-interactive min-h-[30px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-semibold ${
+                    active
+                      ? "bg-[var(--fk-blue-600)] text-white"
+                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                  }`}
+                >
+                  {BUSINESS_MODEL_META[model].singkat}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-[var(--fk-text-secondary)]">
+            {activeRangeMeta.caption}
+          </p>
+        </div>
       </div>
+
+      <p className="mb-4 text-xs text-[var(--fk-text-secondary)]">
+        <strong className="font-semibold text-[var(--fk-text-primary)]">
+          {BUSINESS_MODEL_META[modelBisnis].label}:
+        </strong>{" "}
+        {BUSINESS_MODEL_META[modelBisnis].fokusUtama}
+      </p>
 
       {/* Asymmetric metric strip: 1 hero focus metric + 3 hairline-separated secondary values */}
       <Card flat className="mb-5 p-0 sm:p-0">
@@ -434,6 +478,65 @@ export function BerandaView() {
           </p>
         </div>
       ) : null}
+
+      {/* Role Feature Directory so every user discovers all B2C/UMKM/B2B tools at a glance */}
+      <section aria-labelledby="peta-peran-heading" className="mb-6">
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2
+              id="peta-peran-heading"
+              className="text-sm font-semibold text-[var(--fk-text-primary)]"
+            >
+              Peta Fitur per Peran ({BUSINESS_MODEL_META[modelBisnis].singkat})
+            </h2>
+            <p className="text-xs text-[var(--fk-text-secondary)]">
+              Klik Buka modul untuk langsung berpindah ke ruang kerja peran yang dipilih.
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+          {ROLE_FEATURE_DIRECTORY.map((entry) => {
+            const isCurrent = activeRole === entry.role;
+            return (
+              <Card
+                key={entry.role}
+                className={`flex flex-col justify-between p-4 sm:p-4 ${
+                  isCurrent ? "border-[var(--fk-blue-600)] bg-[var(--fk-bg-highlight)]" : ""
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                      {entry.label}
+                    </h3>
+                    {isCurrent ? <Badge tone="plan">Aktif</Badge> : null}
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
+                    {entry.ringkasan}
+                  </p>
+                  <ul className="mt-2.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--fk-text-primary)]">
+                    {entry.fitur.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="mt-3.5 pt-2">
+                  <Button
+                    variant={isCurrent ? "primary" : "secondary"}
+                    className="min-h-[32px] w-full text-xs sm:min-h-[30px]"
+                    onClick={() => {
+                      setActiveRole(entry.role);
+                      router.push(entry.href);
+                    }}
+                  >
+                    Buka modul {entry.label}
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Sortable & Filterable Operational Table (@tanstack/react-table) */}
       <section aria-labelledby="operasional-heading">

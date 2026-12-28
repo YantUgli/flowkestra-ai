@@ -10,7 +10,16 @@ import {
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck, IconPencil } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  WorkspaceTabs,
+} from "@/komponen/ui";
+import { BrandKitPanel } from "./BrandKitPanel";
 
 export function BriefView() {
   const {
@@ -32,6 +41,7 @@ export function BriefView() {
   const [budgetInput, setBudgetInput] = useState("");
   const [chatDraft, setChatDraft] = useState("");
   const [editMode, setEditMode] = useState(false);
+  const [activeTab, setActiveTab] = useState<"brief" | "brandkit">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
@@ -219,30 +229,50 @@ export function BriefView() {
   return (
     <>
       <PageHeader
-        title="Brief & Kreatif"
-        description="Periksa atau sunting detail campaign sebelum diajukan ke Owner untuk disetujui."
+        title="Brief & Brand Kit"
+        description="Sunting brief campaign, kelola palet warna merek, panduan klaim, dan versi aset kreatif."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              disabled={!isKreatif}
-              onClick={() => (editMode ? setEditMode(false) : openEditor())}
-            >
-              <IconPencil className="h-3.5 w-3.5" />
-              <span>{editMode ? "Lihat ringkasan" : "Sunting brief"}</span>
-            </Button>
-            <Button
-              variant="ai"
-              onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
-            >
-              <span>Isi anggaran AI</span>
-            </Button>
-            <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
-              Ajukan ke Owner
-            </Button>
-          </>
+          activeTab === "brief" ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={!isKreatif}
+                onClick={() => (editMode ? setEditMode(false) : openEditor())}
+              >
+                <IconPencil className="h-3.5 w-3.5" />
+                <span>{editMode ? "Lihat ringkasan" : "Sunting brief"}</span>
+              </Button>
+              <Button
+                variant="ai"
+                onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
+              >
+                <span>Isi anggaran AI</span>
+              </Button>
+              <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
+                Ajukan ke Owner
+              </Button>
+            </>
+          ) : undefined
         }
       />
+
+      <WorkspaceTabs
+        idPrefix="brief"
+        label="Modul Tim Kreatif"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: "brief", label: "Brief Campaign" },
+          { key: "brandkit", label: "Brand Kit & Aset" },
+        ]}
+      />
+
+      {activeTab === "brandkit" ? (
+        <div role="tabpanel" aria-labelledby="brief-tab-brandkit">
+          <BrandKitPanel />
+        </div>
+      ) : (
+        <>
 
       <RoleNotice
         activeRole={activeRole}
@@ -637,6 +667,8 @@ export function BriefView() {
           </form>
         </Card>
       </div>
+        </>
+      )}
     </>
   );
 }

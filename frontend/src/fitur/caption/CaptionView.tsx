@@ -9,7 +9,16 @@ import {
 } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck, IconCopy } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  WorkspaceTabs,
+} from "@/komponen/ui";
+import { ContentCalendarPanel, PromoCatalogPanel } from "./MarketingModulesPanel";
 
 const PLATFORMS: { key: CaptionPlatform; label: string }[] = [
   { key: "instagram", label: "Instagram" },
@@ -350,6 +359,7 @@ export function CaptionView() {
   } = useAppState();
   const [errorText, setErrorText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<"caption" | "kalender" | "promo">("caption");
 
   const isMarketing = activeRole === "marketing";
   const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
@@ -411,8 +421,8 @@ export function CaptionView() {
   return (
     <>
       <PageHeader
-        title="Caption konten (TOFU)"
-        description="Aset diperiksa terhadap diskon, kode promo, batas karakter platform, dan kata terlarang sebelum diunggah."
+        title="Konten & Kalender Marketing"
+        description="Periksa caption terhadap aturan brief, atur jadwal konten lintas kanal, dan kelola kode promo dalam batas diskon."
         actions={
           <Button
             variant="ai"
@@ -430,10 +440,33 @@ export function CaptionView() {
 
       <RoleNotice
         activeRole={activeRole}
-        allowedRoles={["marketing"]}
-        actionLabel="mengubah atau menyetujui caption"
+        allowedRoles={["marketing", "owner"]}
+        actionLabel="mengubah caption, jadwal konten, atau kode promo"
         onSwitchRole={setActiveRole}
       />
+
+      <WorkspaceTabs
+        idPrefix="marketing"
+        label="Modul Tim Marketing"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: "caption", label: "Caption & Guardrail" },
+          { key: "kalender", label: "Kalender Konten" },
+          { key: "promo", label: "Promo & Voucher" },
+        ]}
+      />
+
+      {activeTab === "kalender" ? (
+        <div role="tabpanel" aria-labelledby="marketing-tab-kalender">
+          <ContentCalendarPanel />
+        </div>
+      ) : activeTab === "promo" ? (
+        <div role="tabpanel" aria-labelledby="marketing-tab-promo">
+          <PromoCatalogPanel />
+        </div>
+      ) : (
+        <>
 
       {errorText ? (
         <div
@@ -463,6 +496,8 @@ export function CaptionView() {
           )
         }
       />
+        </>
+      )}
     </>
   );
 }

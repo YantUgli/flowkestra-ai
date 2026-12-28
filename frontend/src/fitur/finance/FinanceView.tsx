@@ -12,7 +12,17 @@ import {
   FinanceUnitBarChart,
   type FinanceUnitPoint,
 } from "@/komponen/DashboardCharts";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  WorkspaceTabs,
+} from "@/komponen/ui";
+import { FinanceCashflowPanel } from "./FinanceCashflowPanel";
+import { FinanceInvoicesPanel } from "./FinanceInvoicesPanel";
 
 const REVIEW_STATUS_META: Record<
   FinanceNote["statusTinjauan"],
@@ -32,11 +42,14 @@ export function FinanceView() {
     evaluation,
     financeNote,
     updateFinanceNote,
+    invoices,
     runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
   const [adminFeeDraft, setAdminFeeDraft] = useState("5000");
+  const [activeTab, setActiveTab] = useState<"economics" | "invoices" | "cashflow">("economics");
+  const overdueCount = invoices.filter((i) => i.status === "jatuh_tempo").length;
 
   const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
   const canEdit = activeRole === "finance" || activeRole === "owner";
@@ -105,8 +118,8 @@ export function FinanceView() {
   return (
     <>
       <PageHeader
-        title="Anggaran & Finance"
-        description="Kalkulator margin kotor, titik impas (break-even), dan batas diskon aman dihitung langsung dari angka brief."
+        title="Finance & Arus Kas"
+        description="Kalkulator margin & titik impas, manajemen tagihan/piutang (AR), serta pencatatan arus kas masuk dan keluar."
         actions={
           <Button
             variant="ai"
@@ -125,9 +138,32 @@ export function FinanceView() {
       <RoleNotice
         activeRole={activeRole}
         allowedRoles={["finance", "owner"]}
-        actionLabel="mengubah tinjauan Finance"
+        actionLabel="mengubah tinjauan Finance, tagihan, atau arus kas"
         onSwitchRole={setActiveRole}
       />
+
+      <WorkspaceTabs
+        idPrefix="finance"
+        label="Modul Tim Finance"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: "economics", label: "Unit Economics" },
+          { key: "invoices", label: "Tagihan & Piutang", count: overdueCount || undefined },
+          { key: "cashflow", label: "Arus Kas & Pengeluaran" },
+        ]}
+      />
+
+      {activeTab === "invoices" ? (
+        <div role="tabpanel" aria-labelledby="finance-tab-invoices">
+          <FinanceInvoicesPanel />
+        </div>
+      ) : activeTab === "cashflow" ? (
+        <div role="tabpanel" aria-labelledby="finance-tab-cashflow">
+          <FinanceCashflowPanel />
+        </div>
+      ) : (
+        <>
 
       <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
         <Card flat className="flex items-center p-0 sm:p-0">
@@ -376,6 +412,8 @@ export function FinanceView() {
           </div>
         </Card>
       </div>
+        </>
+      )}
     </>
   );
 }

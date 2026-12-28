@@ -6,8 +6,18 @@ import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE, SEGMENT_META } from "@/api/mock";
 import type { CustomerItem, CustomerSegment } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { DataTable } from "@/komponen/DataTable";
-import { IconClose, IconPlus } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import { IconCheck, IconClose, IconCopy, IconPlus } from "@/komponen/icons";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  WorkspaceTabs,
+} from "@/komponen/ui";
+import { SalesPipelinePanel } from "./SalesPipelinePanel";
+import { SalesQuotationPanel } from "./SalesQuotationPanel";
 
 const SEGMENT_FILTERS: { key: CustomerSegment | "semua"; label: string }[] = [
   { key: "semua", label: "Semua" },
@@ -22,12 +32,14 @@ export function PenjualanView() {
     activeRole,
     setActiveRole,
     customers,
+    quickReplies,
     addCustomer,
     importCustomersCsv,
     selectSalesCustomer,
     salesMessage,
     approveSalesMessage,
     markSalesMessageUsed,
+    pushToast,
     runCopilotPrompt,
     viewMode,
     setViewMode,
@@ -35,6 +47,8 @@ export function PenjualanView() {
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [segmentFilter, setSegmentFilter] = useState<CustomerSegment | "semua">("semua");
+  const [activeTab, setActiveTab] = useState<"crm" | "pipeline" | "quotation">("crm");
+  const [copiedReplyId, setCopiedReplyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -206,39 +220,64 @@ export function PenjualanView() {
   return (
     <>
       <PageHeader
-        title="CRM & Penjualan WhatsApp"
-        description="Saring segmen pelanggan, tambah atau impor order CSV, lalu setujui pesan WhatsApp sebelum dikirim manual."
+        title="CRM & Pipeline Penjualan"
+        description="Kelola pelanggan WhatsApp, pipeline deal visual 5 tahap, dan penawaran harga (quotation) untuk B2C, UMKM, dan B2B."
         actions={
-          <>
-            <Button
-              variant="secondary"
-              disabled={!canManage}
-              onClick={handleOpenModal}
-            >
-              <IconPlus className="h-3.5 w-3.5" />
-              Tambah pelanggan
-            </Button>
-            <Button
-              variant="ai"
-              onClick={() =>
-                runCopilotPrompt(
-                  "/penjualan",
-                  `Susun ulang draf pesan penjualan ${salesMessage.pelanggan} sesuai aturan brief`,
-                )
-              }
-            >
-              Buat draf pesan AI
-            </Button>
-          </>
+          activeTab === "crm" ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={!canManage}
+                onClick={handleOpenModal}
+              >
+                <IconPlus className="h-3.5 w-3.5" />
+                Tambah pelanggan
+              </Button>
+              <Button
+                variant="ai"
+                onClick={() =>
+                  runCopilotPrompt(
+                    "/penjualan",
+                    `Susun ulang draf pesan penjualan ${salesMessage.pelanggan} sesuai aturan brief`,
+                  )
+                }
+              >
+                Buat draf pesan AI
+              </Button>
+            </>
+          ) : undefined
         }
       />
 
       <RoleNotice
         activeRole={activeRole}
         allowedRoles={["sales", "owner"]}
-        actionLabel="mengimpor CSV order, menambah pelanggan, atau menyetujui pesan penjualan"
+        actionLabel="mengelola pelanggan, pipeline deal, atau penawaran harga"
         onSwitchRole={setActiveRole}
       />
+
+      <WorkspaceTabs
+        idPrefix="sales"
+        label="Modul Tim Sales"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: "crm", label: "CRM & Pesan WA" },
+          { key: "pipeline", label: "Pipeline Deal" },
+          { key: "quotation", label: "Penawaran (Quotation)" },
+        ]}
+      />
+
+      {activeTab === "pipeline" ? (
+        <div role="tabpanel" aria-labelledby="sales-tab-pipeline">
+          <SalesPipelinePanel />
+        </div>
+      ) : activeTab === "quotation" ? (
+        <div role="tabpanel" aria-labelledby="sales-tab-quotation">
+          <SalesQuotationPanel />
+        </div>
+      ) : (
+        <>
 
       {errorText ? (
         <div
@@ -419,6 +458,64 @@ export function PenjualanView() {
         </Card>
 
         <Card flat>
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Template Balasan Cepat WhatsApp
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+              Salin pesan siap pakai untuk follow-up B2C, UMKM, maupun penawaran B2B.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {quickReplies.map((tpl) => {
+              const isCopied = copiedReplyId === tpl.id;
+              return (
+                <div
+                  key={tpl.id}
+                  className="flex flex-col justify-between gap-3 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fk-text-secondary)]">
+                        {tpl.kategori}
+                      </span>
+                      <span className="text-[10px] font-medium text-[var(--fk-blue-700)]">
+                        {tpl.cocokUntuk.map((m) => m.toUpperCase()).join(" · ")}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[13px] font-semibold text-[var(--fk-text-primary)]">
+                      {tpl.judul}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
+                      {tpl.isi}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="min-h-[30px] w-full gap-1.5 text-xs sm:min-h-[28px]"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        void navigator.clipboard.writeText(tpl.isi);
+                      }
+                      setCopiedReplyId(tpl.id);
+                      pushToast(`Template "${tpl.judul}" disalin.`);
+                      setTimeout(() => setCopiedReplyId(null), 1600);
+                    }}
+                  >
+                    {isCopied ? (
+                      <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                    ) : (
+                      <IconCopy className="h-3.5 w-3.5" />
+                    )}
+                    {isCopied ? "Disalin" : "Salin balasan"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
+        <Card flat>
           <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
             Impor CSV riwayat order
           </h2>
@@ -449,6 +546,8 @@ export function PenjualanView() {
           </div>
         </Card>
       </div>
+        </>
+      )}
 
       <dialog
         ref={dialogRef}

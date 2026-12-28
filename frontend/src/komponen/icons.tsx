@@ -5,6 +5,7 @@ import {
   ArrowsDownUp,
   ArrowUp,
   Buildings,
+  CalendarBlank,
   CaretDown,
   ChartBar,
   ChatCircleText,
@@ -19,18 +20,22 @@ import {
   GearSix,
   House,
   ImageSquare,
+  Kanban,
   List,
   LockSimple,
   MagnifyingGlass,
   Microphone,
+  Palette,
   PaperPlaneRight,
   PencilSimple,
   Plus,
+  Receipt,
   ShieldCheck,
   Sidebar,
   SidebarSimple,
   SlidersHorizontal,
   Stack,
+  Tag,
   TextAlignLeft,
   Trash,
   UsersThree,
@@ -186,4 +191,24 @@ export function IconPencil({ className = "h-4 w-4", weight = "regular" }: IconPr
 
 export function IconCheck({ className = "h-4 w-4", weight = "bold" }: IconProps) {
   return <Check className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconKanban({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Kanban className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconCalendar({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <CalendarBlank className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconReceipt({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Receipt className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconTag({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Tag className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconPalette({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Palette className={className} weight={weight} aria-hidden="true" />;
 }

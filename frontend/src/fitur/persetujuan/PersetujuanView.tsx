@@ -2,14 +2,25 @@
 
 import { useState } from "react";
 import {
+  ASSET_STATUS_META,
   BRIEF_STATUS_META,
   formatNumberId,
   formatRupiah,
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
+import { calculateQuotationTotals } from "@/api/roleModules";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import { TransitionLink } from "@/komponen/TransitionLink";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  WorkspaceTabs,
+} from "@/komponen/ui";
 
 const QUICK_OWNER_NOTES = [
   "Anggaran perlu ditinjau ulang",
@@ -27,12 +38,30 @@ export function PersetujuanView() {
     decideBrief,
     createNewBriefVersion,
     briefAiFeasibility,
+    creativeAssets,
+    updateCreativeAssetStatus,
+    captionAsset,
+    salesQuotations,
+    convertQuotationToInvoice,
+    invoices,
+    markInvoicePaid,
     runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
   const [note, setNote] = useState("");
+  const [activeTab, setActiveTab] = useState<"brief" | "antrean">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const pendingAssets = creativeAssets.filter((a) => a.status === "menunggu_tinjau");
+  const pendingQuotes = salesQuotations.filter((q) => q.status === "terkirim");
+  const overdueInvoices = invoices.filter((i) => i.status === "jatuh_tempo");
+  const captionNeedsAction = captionAsset.status === "ditahan" || captionAsset.status === "lolos";
+  const crossQueueCount =
+    pendingAssets.length +
+    pendingQuotes.length +
+    overdueInvoices.length +
+    (captionNeedsAction ? 1 : 0);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
   const isOwner = activeRole === "owner";
@@ -122,6 +151,160 @@ export function PersetujuanView() {
         </div>
       ) : null}
 
+      <WorkspaceTabs
+        idPrefix="persetujuan"
+        label="Bagian pusat persetujuan"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { key: "brief", label: "Persetujuan Brief" },
+          { key: "antrean", label: "Antrean Lintas Divisi", count: crossQueueCount },
+        ]}
+      />
+
+      {activeTab === "antrean" ? (
+        <div
+          role="tabpanel"
+          aria-labelledby="persetujuan-tab-antrean"
+          className="space-y-4"
+        >
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
+              Aset Kreatif Menunggu Tinjauan ({pendingAssets.length})
+            </h2>
+            {pendingAssets.length === 0 ? (
+              <p className="text-xs text-[var(--fk-text-secondary)]">
+                Semua aset kreatif sudah ditinjau.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--fk-border-default)] rounded-[8px] border border-[var(--fk-border-default)]">
+                {pendingAssets.map((asset) => (
+                  <div
+                    key={asset.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-[13px]"
+                  >
+                    <div>
+                      <p className="font-semibold text-[var(--fk-text-primary)]">
+                        {asset.judul} ({asset.versi})
+                      </p>
+                      <p className="text-xs text-[var(--fk-text-secondary)]">
+                        {asset.format} · {asset.kanal}
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      disabled={!isOwner}
+                      className="min-h-[32px] px-3 text-xs sm:min-h-[30px]"
+                      onClick={() => updateCreativeAssetStatus(asset.id, "siap_pakai")}
+                    >
+                      Setujui aset
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  Status Caption Marketing
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                  {captionAsset.id} · Diskon {captionAsset.diskon_persen}%
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={ASSET_STATUS_META[captionAsset.status].tone}>
+                  {ASSET_STATUS_META[captionAsset.status].label}
+                </Badge>
+                <TransitionLink
+                  href="/caption"
+                  className="fk-interactive inline-flex min-h-[32px] items-center rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] sm:min-h-[30px]"
+                >
+                  Buka Konten
+                </TransitionLink>
+              </div>
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
+              Penawaran Sales Menunggu Tagihan ({pendingQuotes.length})
+            </h2>
+            {pendingQuotes.length === 0 ? (
+              <p className="text-xs text-[var(--fk-text-secondary)]">
+                Tidak ada penawaran terkirim yang menunggu konversi tagihan.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--fk-border-default)] rounded-[8px] border border-[var(--fk-border-default)]">
+                {pendingQuotes.map((qt) => (
+                  <div
+                    key={qt.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-[13px]"
+                  >
+                    <div>
+                      <p className="font-semibold text-[var(--fk-text-primary)]">
+                        {qt.nomor} · {qt.pelanggan}
+                      </p>
+                      <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+                        {formatRupiah(calculateQuotationTotals(qt).total)} · {qt.terminPembayaran}
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      disabled={!isOwner}
+                      className="min-h-[32px] px-3 text-xs sm:min-h-[30px]"
+                      onClick={() => convertQuotationToInvoice(qt.id)}
+                    >
+                      Konversi ke tagihan
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
+              Tagihan Finance Jatuh Tempo ({overdueInvoices.length})
+            </h2>
+            {overdueInvoices.length === 0 ? (
+              <p className="text-xs text-[var(--fk-text-secondary)]">
+                Tidak ada tagihan jatuh tempo.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--fk-border-default)] rounded-[8px] border border-[var(--fk-border-default)]">
+                {overdueInvoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-[13px]"
+                  >
+                    <div>
+                      <p className="font-semibold text-[var(--fk-text-primary)]">
+                        {inv.nomor} · {inv.pelanggan}
+                      </p>
+                      <p className="font-numeric text-xs text-[var(--fk-red-700)]">
+                        {formatRupiah(inv.totalRupiah)} · Jatuh tempo {inv.jatuhTempo}
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      disabled={!isOwner}
+                      className="min-h-[32px] px-3 text-xs sm:min-h-[30px]"
+                      onClick={() => markInvoicePaid(inv.id)}
+                    >
+                      Tandai lunas
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      ) : (
+      <>
       {/* Automatic Rule Inspection Strip */}
       <div className="mb-5 flex flex-wrap gap-2">
         {[
@@ -326,6 +509,8 @@ export function PersetujuanView() {
           </div>
         </Card>
       </div>
+      </>
+      )}
     </>
   );
 }

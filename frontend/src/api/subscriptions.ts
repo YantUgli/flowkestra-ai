@@ -1,9 +1,11 @@
 import type {
+  BusinessModel,
   BusinessWorkspace,
   PlanTier,
   SubscriptionStatus,
   TenantSubscription,
 } from "./types.ts";
+import { buildDefaultRoleModules } from "./roleModules.ts";
 import {
   buildDefaultIntegrations,
   buildDefaultRagDocuments,
@@ -101,8 +103,10 @@ export function buildBlankBusinessWorkspace(input: {
   produkUtama: string;
   hargaNormalRupiah: number;
   batasDiskonPersen: number;
+  modelBisnis?: BusinessModel;
 }): BusinessWorkspace {
   const cleanName = input.nama.trim() || "Perusahaan Baru";
+  const modelBisnis: BusinessModel = input.modelBisnis ?? "umkm";
   const price = Math.max(1000, Math.round(input.hargaNormalRupiah || 100000));
   const cap = Math.max(0, Math.min(100, Math.round(input.batasDiskonPersen || 15)));
   const promoDiscount = Math.min(10, cap);
@@ -114,6 +118,7 @@ export function buildBlankBusinessWorkspace(input: {
     nama: cleanName,
     inisial: makeInitials(cleanName),
     industri: input.industri.trim() || "Bisnis ritel & jasa",
+    modelBisnis,
     onboardingDone: false,
     tourDone: false,
     profile: {
@@ -355,6 +360,15 @@ export function buildBlankBusinessWorkspace(input: {
       targetBatasDiskon: `${cap}%`,
       statusTinjauan: "menunggu",
     },
+    ...buildDefaultRoleModules({
+      idPrefix: input.id,
+      modelBisnis,
+      companyName: cleanName,
+      mainProduct: input.produkUtama.trim() || "Produk Utama",
+      unitPrice: price,
+      discountCap: cap,
+      promoCode,
+    }),
     ragSettings: createDefaultRagSettings(),
     ragDocuments: buildDefaultRagDocuments(
       cleanName,

@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+"use client";
+
+import { useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import type { Role } from "@/api/types";
 import { ROLE_META } from "@/api/mock";
 import { IconAlert } from "./icons";
@@ -187,6 +189,88 @@ export function CanvasSkeleton({ label }: { label: string }) {
           <div className="h-44 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
         </div>
       </div>
+    </div>
+  );
+}
+
+export function WorkspaceTabs<T extends string>({
+  label,
+  tabs,
+  activeTab,
+  onChange,
+  idPrefix,
+}: {
+  label: string;
+  tabs: { key: T; label: string; count?: number }[];
+  activeTab: T;
+  onChange: (key: T) => void;
+  idPrefix: string;
+}) {
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const targetTab = tabs[nextIndex];
+    if (targetTab) {
+      onChange(targetTab.key);
+      buttonRefs.current[nextIndex]?.focus();
+    }
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="mb-5 flex overflow-x-auto border-b border-[var(--fk-border-default)]"
+    >
+      {tabs.map((tab, index) => {
+        const active = activeTab === tab.key;
+        return (
+          <button
+            key={tab.key}
+            ref={(el) => {
+              buttonRefs.current[index] = el;
+            }}
+            id={`${idPrefix}-tab-${tab.key}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(tab.key)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={`fk-interactive relative inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fk-blue-600)] ${
+              active
+                ? "text-[var(--fk-text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--fk-blue-600)]"
+                : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+            }`}
+          >
+            <span>{tab.label}</span>
+            {typeof tab.count === "number" ? (
+              <span
+                className={`font-numeric rounded-[5px] px-1.5 py-0.5 text-[11px] leading-none ${
+                  active
+                    ? "bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
+                    : "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]"
+                }`}
+              >
+                {tab.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }

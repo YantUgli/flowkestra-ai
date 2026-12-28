@@ -31,33 +31,49 @@ import {
   FEATURE_TOUR_STEPS,
   searchRagSnippets,
 } from "@/api/settingsRag";
+import { calculateQuotationTotals, DEAL_STAGE_META } from "@/api/roleModules";
 import { parseOrderCsvText } from "@/api/workspaceHelpers";
 import type {
   AccountInfo,
   AssetItem,
   AuthSession,
+  BrandSwatch,
   BriefResponse,
+  BusinessModel,
   BusinessWorkspace,
   CampaignLinkItem,
+  CashflowCategory,
+  CashflowEntryItem,
+  CashflowType,
   ChannelIntegrationItem,
   ChatMessage,
+  ContentCalendarItem,
+  ContentCalendarStatus,
   CopilotAudioAttachment,
   CopilotImageAttachment,
   CopilotMessage,
+  CreativeAssetItem,
+  CreativeAssetStatus,
   CustomerItem,
   CustomerSegment,
   DashboardRangeKey,
+  DealStage,
   EvaluationResponse,
+  FinanceInvoiceItem,
   FinanceNote,
   LogItem,
   MeetingMessage,
   OnboardingInput,
   PlanTier,
   ProfileMock,
+  PromoCodeItem,
+  QuickReplyTemplate,
   RagDocumentCategory,
   RagDocumentItem,
   RagSettings,
   Role,
+  SalesDealItem,
+  SalesQuotationItem,
   StrategyBlock,
   StrategyStageKey,
   StreamStep,
@@ -101,7 +117,86 @@ interface AppState {
     produkUtama: string;
     hargaNormalRupiah: number;
     batasDiskonPersen: number;
+    modelBisnis?: BusinessModel;
   }) => { ok: boolean; error?: string; businessId?: string };
+  modelBisnis: BusinessModel;
+  setBusinessModel: (model: BusinessModel) => void;
+  brandSwatches: BrandSwatch[];
+  creativeAssets: CreativeAssetItem[];
+  addCreativeAsset: (input: {
+    judul: string;
+    format: string;
+    kanal: string;
+    versi: string;
+    catatanRevisi?: string;
+  }) => { ok: boolean; error?: string };
+  updateCreativeAssetStatus: (
+    id: string,
+    status: CreativeAssetStatus,
+  ) => { ok: boolean; error?: string };
+  contentCalendar: ContentCalendarItem[];
+  addContentCalendarItem: (input: {
+    tanggal: string;
+    judul: string;
+    kanal: ContentCalendarItem["kanal"];
+    tahapFunnel: ContentCalendarItem["tahapFunnel"];
+    format: string;
+    catatan?: string;
+  }) => { ok: boolean; error?: string };
+  updateContentStatus: (id: string, status: ContentCalendarStatus) => void;
+  deleteContentCalendarItem: (id: string) => void;
+  promoCodes: PromoCodeItem[];
+  addPromoCode: (input: {
+    kode: string;
+    nama: string;
+    diskonPersen: number;
+    minBelanjaRupiah: number;
+    masaBerlaku: string;
+  }) => { ok: boolean; error?: string };
+  togglePromoCode: (id: string) => void;
+  salesDeals: SalesDealItem[];
+  addSalesDeal: (input: {
+    judul: string;
+    kontak: string;
+    nilaiRupiah: number;
+    targetTutup: string;
+    catatan?: string;
+  }) => { ok: boolean; error?: string };
+  moveSalesDealStage: (id: string, tahap: DealStage) => void;
+  deleteSalesDeal: (id: string) => void;
+  salesQuotations: SalesQuotationItem[];
+  addSalesQuotation: (input: {
+    pelanggan: string;
+    deskripsiItem: string;
+    jumlahUnit: number;
+    hargaSatuan: number;
+    diskonPersen: number;
+    ppnPersen: number;
+    terminPembayaran: string;
+    noPo?: string;
+  }) => { ok: boolean; error?: string };
+  convertQuotationToInvoice: (
+    quotationId: string,
+  ) => { ok: boolean; error?: string };
+  quickReplies: QuickReplyTemplate[];
+  invoices: FinanceInvoiceItem[];
+  addInvoice: (input: {
+    pelanggan: string;
+    sumber: string;
+    totalRupiah: number;
+    termin: string;
+    jatuhTempo: string;
+  }) => { ok: boolean; error?: string };
+  markInvoicePaid: (id: string) => void;
+  cashflowEntries: CashflowEntryItem[];
+  addCashflowEntry: (input: {
+    tanggal: string;
+    jenis: CashflowType;
+    kategori: CashflowCategory;
+    keterangan: string;
+    nominalRupiah: number;
+  }) => { ok: boolean; error?: string };
+  deleteCashflowEntry: (id: string) => void;
   companyName: string;
   accounts: AccountInfo[];
   activeRole: Role;
@@ -502,6 +597,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       produkUtama: string;
       hargaNormalRupiah: number;
       batasDiskonPersen: number;
+      modelBisnis?: BusinessModel;
     }) => {
       const cleanName = input.nama.trim();
       if (!cleanName) {
@@ -520,6 +616,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         produkUtama: input.produkUtama,
         hargaNormalRupiah: input.hargaNormalRupiah,
         batasDiskonPersen: input.batasDiskonPersen,
+        modelBisnis: input.modelBisnis,
       });
 
       setBusinesses((prev) => [...prev, newWs]);
@@ -2772,6 +2869,616 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pushToast("Semua perusahaan & data contoh diulang ke kondisi awal.");
   }, [pushToast]);
 
+  const setBusinessModel = useCallback(
+    (model: BusinessModel) => {
+      const prev = activeBusiness.modelBisnis;
+      if (prev === model) return;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        modelBisnis: model,
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "profil",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Mengubah model bisnis menjadi ${model.toUpperCase()}.`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Model bisnis diubah ke ${model.toUpperCase()}.`, () => {
+        updateActiveBusiness((cur) => ({ ...cur, modelBisnis: prev }));
+      });
+    },
+    [activeBusiness.modelBisnis, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const addCreativeAsset = useCallback(
+    (input: {
+      judul: string;
+      format: string;
+      kanal: string;
+      versi: string;
+      catatanRevisi?: string;
+    }) => {
+      if (activeRole !== "kreatif" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Kreatif atau Owner yang dapat menambah aset kreatif." };
+      }
+      const judul = input.judul.trim();
+      if (!judul) {
+        return { ok: false, error: "Judul aset kreatif wajib diisi." };
+      }
+      const newId = nextId("cr");
+      const item: CreativeAssetItem = {
+        id: newId,
+        judul,
+        format: input.format.trim() || "Feed 4:5",
+        versi: input.versi.trim() || "v1",
+        kanal: input.kanal.trim() || "Instagram",
+        modelBisnis: activeBusiness.modelBisnis,
+        status: "draf",
+        catatanRevisi: input.catatanRevisi?.trim() || "Siap ditinjau kesesuaian brand.",
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        creativeAssets: [item, ...cur.creativeAssets],
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "aset",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Menambahkan aset kreatif "${judul}" (${item.versi}).`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Aset "${judul}" ditambahkan.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          creativeAssets: cur.creativeAssets.filter((a) => a.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.modelBisnis, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const updateCreativeAssetStatus = useCallback(
+    (id: string, status: CreativeAssetStatus) => {
+      if (status === "siap_pakai" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Owner yang dapat menyetujui aset menjadi Siap pakai." };
+      }
+      if (activeRole !== "kreatif" && activeRole !== "owner") {
+        return { ok: false, error: "Tindakan ini hanya untuk Tim Kreatif atau Owner." };
+      }
+      const target = activeBusiness.creativeAssets.find((a) => a.id === id);
+      if (!target) return { ok: false, error: "Aset tidak ditemukan." };
+      const prevStatus = target.status;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        creativeAssets: cur.creativeAssets.map((a) =>
+          a.id === id ? { ...a, status } : a,
+        ),
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "aset",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Mengubah status aset "${target.judul}" menjadi ${status.replace("_", " ")}.`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Status "${target.judul}" diperbarui.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          creativeAssets: cur.creativeAssets.map((a) =>
+            a.id === id ? { ...a, status: prevStatus } : a,
+          ),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.creativeAssets, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const addContentCalendarItem = useCallback(
+    (input: {
+      tanggal: string;
+      judul: string;
+      kanal: ContentCalendarItem["kanal"];
+      tahapFunnel: ContentCalendarItem["tahapFunnel"];
+      format: string;
+      catatan?: string;
+    }) => {
+      if (activeRole !== "marketing" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Marketing atau Owner yang dapat menambah jadwal konten." };
+      }
+      const judul = input.judul.trim();
+      if (!judul) return { ok: false, error: "Judul konten wajib diisi." };
+      const newId = nextId("cc");
+      const entry: ContentCalendarItem = {
+        id: newId,
+        tanggal: input.tanggal || "2027-01-25",
+        judul,
+        kanal: input.kanal,
+        tahapFunnel: input.tahapFunnel,
+        format: input.format.trim() || "Feed / Short",
+        status: "ide",
+        catatan: input.catatan?.trim() || "",
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        contentCalendar: [entry, ...cur.contentCalendar],
+      }));
+      pushToast(`Konten "${judul}" ditambahkan ke kalender.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          contentCalendar: cur.contentCalendar.filter((c) => c.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const updateContentStatus = useCallback(
+    (id: string, status: ContentCalendarStatus) => {
+      const target = activeBusiness.contentCalendar.find((c) => c.id === id);
+      if (!target) return;
+      const prevStatus = target.status;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        contentCalendar: cur.contentCalendar.map((c) =>
+          c.id === id ? { ...c, status } : c,
+        ),
+      }));
+      pushToast(`Status konten diperbarui.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          contentCalendar: cur.contentCalendar.map((c) =>
+            c.id === id ? { ...c, status: prevStatus } : c,
+          ),
+        }));
+      });
+    },
+    [activeBusiness.contentCalendar, pushToast, updateActiveBusiness],
+  );
+
+  const deleteContentCalendarItem = useCallback(
+    (id: string) => {
+      const target = activeBusiness.contentCalendar.find((c) => c.id === id);
+      if (!target) return;
+      const prev = activeBusiness.contentCalendar;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        contentCalendar: cur.contentCalendar.filter((c) => c.id !== id),
+      }));
+      pushToast(`Konten "${target.judul}" dihapus.`, () => {
+        updateActiveBusiness((cur) => ({ ...cur, contentCalendar: prev }));
+      });
+    },
+    [activeBusiness.contentCalendar, pushToast, updateActiveBusiness],
+  );
+
+  const addPromoCode = useCallback(
+    (input: {
+      kode: string;
+      nama: string;
+      diskonPersen: number;
+      minBelanjaRupiah: number;
+      masaBerlaku: string;
+    }) => {
+      if (activeRole !== "marketing" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Marketing atau Owner yang dapat membuat kode promo." };
+      }
+      const kode = input.kode.trim().toUpperCase().replace(/\s+/g, "");
+      const nama = input.nama.trim();
+      const cap =
+        (activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0])
+          ?.hitungan.batas_diskon_persen ?? 15;
+      if (!kode || !nama) {
+        return { ok: false, error: "Kode dan nama promo wajib diisi." };
+      }
+      if (input.diskonPersen < 0 || input.diskonPersen > cap) {
+        return {
+          ok: false,
+          error: `Diskon ${input.diskonPersen}% melebihi batas diskon perusahaan (${cap}%).`,
+        };
+      }
+      const newId = nextId("prm");
+      const entry: PromoCodeItem = {
+        id: newId,
+        kode,
+        nama,
+        diskonPersen: Math.round(input.diskonPersen),
+        minBelanjaRupiah: Math.max(0, Math.round(input.minBelanjaRupiah || 0)),
+        targetModel: activeBusiness.modelBisnis,
+        masaBerlaku: input.masaBerlaku || "2027-02-28",
+        aktif: true,
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        promoCodes: [entry, ...cur.promoCodes],
+      }));
+      pushToast(`Kode promo ${kode} ditambahkan.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          promoCodes: cur.promoCodes.filter((p) => p.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.modelBisnis, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const togglePromoCode = useCallback(
+    (id: string) => {
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        promoCodes: cur.promoCodes.map((p) =>
+          p.id === id ? { ...p, aktif: !p.aktif } : p,
+        ),
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const addSalesDeal = useCallback(
+    (input: {
+      judul: string;
+      kontak: string;
+      nilaiRupiah: number;
+      targetTutup: string;
+      catatan?: string;
+    }) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Sales atau Owner yang dapat menambah deal pipeline." };
+      }
+      const judul = input.judul.trim();
+      const kontak = input.kontak.trim();
+      if (!judul || !kontak) {
+        return { ok: false, error: "Judul peluang dan nama kontak wajib diisi." };
+      }
+      const newId = nextId("dl");
+      const deal: SalesDealItem = {
+        id: newId,
+        judul,
+        kontak,
+        modelBisnis: activeBusiness.modelBisnis,
+        nilaiRupiah: Math.max(0, Math.round(input.nilaiRupiah || 0)),
+        tahap: "prospek",
+        probabilitasPersen: DEAL_STAGE_META.prospek.probabilitas,
+        targetTutup: input.targetTutup || "2027-01-31",
+        catatan: input.catatan?.trim() || "",
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesDeals: [deal, ...cur.salesDeals],
+      }));
+      pushToast(`Deal "${judul}" ditambahkan ke tahap Prospek.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          salesDeals: cur.salesDeals.filter((d) => d.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.modelBisnis, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const moveSalesDealStage = useCallback(
+    (id: string, tahap: DealStage) => {
+      const target = activeBusiness.salesDeals.find((d) => d.id === id);
+      if (!target) return;
+      const prevTahap = target.tahap;
+      const prevProb = target.probabilitasPersen;
+      const nextProb = DEAL_STAGE_META[tahap].probabilitas;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesDeals: cur.salesDeals.map((d) =>
+          d.id === id ? { ...d, tahap, probabilitasPersen: nextProb } : d,
+        ),
+      }));
+      pushToast(`Deal "${target.judul}" dipindahkan ke ${DEAL_STAGE_META[tahap].label}.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          salesDeals: cur.salesDeals.map((d) =>
+            d.id === id ? { ...d, tahap: prevTahap, probabilitasPersen: prevProb } : d,
+          ),
+        }));
+      });
+    },
+    [activeBusiness.salesDeals, pushToast, updateActiveBusiness],
+  );
+
+  const deleteSalesDeal = useCallback(
+    (id: string) => {
+      const target = activeBusiness.salesDeals.find((d) => d.id === id);
+      if (!target) return;
+      const prev = activeBusiness.salesDeals;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesDeals: cur.salesDeals.filter((d) => d.id !== id),
+      }));
+      pushToast(`Deal "${target.judul}" dihapus.`, () => {
+        updateActiveBusiness((cur) => ({ ...cur, salesDeals: prev }));
+      });
+    },
+    [activeBusiness.salesDeals, pushToast, updateActiveBusiness],
+  );
+
+  const addSalesQuotation = useCallback(
+    (input: {
+      pelanggan: string;
+      deskripsiItem: string;
+      jumlahUnit: number;
+      hargaSatuan: number;
+      diskonPersen: number;
+      ppnPersen: number;
+      terminPembayaran: string;
+      noPo?: string;
+    }) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Sales atau Owner yang dapat membuat quotation." };
+      }
+      const pelanggan = input.pelanggan.trim();
+      const deskripsiItem = input.deskripsiItem.trim();
+      const cap =
+        (activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0])
+          ?.hitungan.batas_diskon_persen ?? 15;
+      if (!pelanggan || !deskripsiItem) {
+        return { ok: false, error: "Pelanggan dan deskripsi item wajib diisi." };
+      }
+      if (input.diskonPersen < 0 || input.diskonPersen > cap) {
+        return {
+          ok: false,
+          error: `Diskon ${input.diskonPersen}% melebihi batas diskon perusahaan (${cap}%).`,
+        };
+      }
+      const newId = nextId("qt");
+      const seq = String(activeBusiness.salesQuotations.length + 1).padStart(3, "0");
+      const item: SalesQuotationItem = {
+        id: newId,
+        nomor: `QT-${activeBusiness.inisial}-${seq}`,
+        pelanggan,
+        modelBisnis: activeBusiness.modelBisnis,
+        deskripsiItem,
+        jumlahUnit: Math.max(1, Math.round(input.jumlahUnit || 1)),
+        hargaSatuan: Math.max(0, Math.round(input.hargaSatuan || 0)),
+        diskonPersen: Number(input.diskonPersen || 0),
+        ppnPersen: Number(input.ppnPersen || 0),
+        terminPembayaran: input.terminPembayaran.trim() || "Lunas di awal",
+        noPo: input.noPo?.trim() || "-",
+        status: "terkirim",
+        dibuatPada: "2026-12-28",
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesQuotations: [item, ...cur.salesQuotations],
+      }));
+      pushToast(`Penawaran ${item.nomor} dibuat untuk ${pelanggan}.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          salesQuotations: cur.salesQuotations.filter((q) => q.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.inisial, activeBusiness.modelBisnis, activeBusiness.salesQuotations.length, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const convertQuotationToInvoice = useCallback(
+    (quotationId: string) => {
+      if (activeRole !== "sales" && activeRole !== "owner" && activeRole !== "finance") {
+        return { ok: false, error: "Tindakan ini hanya untuk Sales, Finance, atau Owner." };
+      }
+      const qt = activeBusiness.salesQuotations.find((q) => q.id === quotationId);
+      if (!qt) return { ok: false, error: "Penawaran tidak ditemukan." };
+      if (qt.status === "jadi_tagihan") {
+        return { ok: false, error: "Penawaran ini sudah dikonversi ke tagihan." };
+      }
+      const totals = calculateQuotationTotals({
+        jumlahUnit: qt.jumlahUnit,
+        hargaSatuan: qt.hargaSatuan,
+        diskonPersen: qt.diskonPersen,
+        ppnPersen: qt.ppnPersen,
+      });
+      const invId = nextId("inv");
+      const invSeq = 101 + activeBusiness.invoices.length;
+      const newInv: FinanceInvoiceItem = {
+        id: invId,
+        nomor: `INV-${activeBusiness.inisial}-${invSeq}`,
+        pelanggan: qt.pelanggan,
+        sumber: qt.nomor,
+        totalRupiah: totals.total,
+        termin: qt.terminPembayaran,
+        jatuhTempo: qt.terminPembayaran.includes("30") ? "2027-01-27" : "2027-01-04",
+        status: "belum_bayar",
+        dibayarPada: null,
+      };
+      const prevQuotes = activeBusiness.salesQuotations;
+      const prevInvoices = activeBusiness.invoices;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesQuotations: cur.salesQuotations.map((q) =>
+          q.id === quotationId
+            ? { ...q, status: "jadi_tagihan", invoiceId: invId }
+            : q,
+        ),
+        invoices: [newInv, ...cur.invoices],
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "finance",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Mengonversi penawaran ${qt.nomor} menjadi tagihan ${newInv.nomor}.`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Tagihan ${newInv.nomor} dibuat dari ${qt.nomor} di Finance.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          salesQuotations: prevQuotes,
+          invoices: prevInvoices,
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.inisial, activeBusiness.invoices, activeBusiness.salesQuotations, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const addInvoice = useCallback(
+    (input: {
+      pelanggan: string;
+      sumber: string;
+      totalRupiah: number;
+      termin: string;
+      jatuhTempo: string;
+    }) => {
+      if (activeRole !== "finance" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Finance atau Owner yang dapat menambah tagihan." };
+      }
+      const pelanggan = input.pelanggan.trim();
+      if (!pelanggan || input.totalRupiah <= 0) {
+        return { ok: false, error: "Nama pelanggan dan nominal tagihan wajib diisi." };
+      }
+      const newId = nextId("inv");
+      const seq = 101 + activeBusiness.invoices.length;
+      const item: FinanceInvoiceItem = {
+        id: newId,
+        nomor: `INV-${activeBusiness.inisial}-${seq}`,
+        pelanggan,
+        sumber: input.sumber.trim() || "Input manual Finance",
+        totalRupiah: Math.round(input.totalRupiah),
+        termin: input.termin.trim() || "Net-30",
+        jatuhTempo: input.jatuhTempo || "2027-01-27",
+        status: "belum_bayar",
+        dibayarPada: null,
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        invoices: [item, ...cur.invoices],
+      }));
+      pushToast(`Tagihan ${item.nomor} dibuat.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          invoices: cur.invoices.filter((i) => i.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeBusiness.inisial, activeBusiness.invoices.length, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const markInvoicePaid = useCallback(
+    (id: string) => {
+      const target = activeBusiness.invoices.find((i) => i.id === id);
+      if (!target || target.status === "lunas") return;
+      const prevInvoices = activeBusiness.invoices;
+      const prevCashflow = activeBusiness.cashflowEntries;
+      const cfId = nextId("cf");
+      const cfEntry: CashflowEntryItem = {
+        id: cfId,
+        tanggal: "2026-12-28",
+        jenis: "masuk",
+        kategori: "Penjualan",
+        keterangan: `Pelunasan ${target.nomor} (${target.pelanggan})`,
+        nominalRupiah: target.totalRupiah,
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        invoices: cur.invoices.map((i) =>
+          i.id === id ? { ...i, status: "lunas", dibayarPada: "2026-12-28" } : i,
+        ),
+        cashflowEntries: [cfEntry, ...cur.cashflowEntries],
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "finance",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Menandai lunas tagihan ${target.nomor} dan mencatat kas masuk.`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Tagihan ${target.nomor} lunas dan masuk ke Arus Kas.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          invoices: prevInvoices,
+          cashflowEntries: prevCashflow,
+        }));
+      });
+    },
+    [activeBusiness.cashflowEntries, activeBusiness.invoices, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const addCashflowEntry = useCallback(
+    (input: {
+      tanggal: string;
+      jenis: CashflowType;
+      kategori: CashflowCategory;
+      keterangan: string;
+      nominalRupiah: number;
+    }) => {
+      if (activeRole !== "finance" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Finance atau Owner yang dapat mencatat arus kas." };
+      }
+      const keterangan = input.keterangan.trim();
+      if (!keterangan || input.nominalRupiah <= 0) {
+        return { ok: false, error: "Keterangan dan nominal lebih dari 0 wajib diisi." };
+      }
+      const newId = nextId("cf");
+      const entry: CashflowEntryItem = {
+        id: newId,
+        tanggal: input.tanggal || "2026-12-28",
+        jenis: input.jenis,
+        kategori: input.kategori,
+        keterangan,
+        nominalRupiah: Math.round(input.nominalRupiah),
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        cashflowEntries: [entry, ...cur.cashflowEntries],
+      }));
+      pushToast(`Catatan arus kas "${keterangan}" disimpan.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          cashflowEntries: cur.cashflowEntries.filter((e) => e.id !== newId),
+        }));
+      });
+      return { ok: true };
+    },
+    [activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const deleteCashflowEntry = useCallback(
+    (id: string) => {
+      const target = activeBusiness.cashflowEntries.find((e) => e.id === id);
+      if (!target) return;
+      const prev = activeBusiness.cashflowEntries;
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        cashflowEntries: cur.cashflowEntries.filter((e) => e.id !== id),
+      }));
+      pushToast(`Catatan "${target.keterangan}" dihapus.`, () => {
+        updateActiveBusiness((cur) => ({ ...cur, cashflowEntries: prev }));
+      });
+    },
+    [activeBusiness.cashflowEntries, pushToast, updateActiveBusiness],
+  );
+
   const value = useMemo<AppState>(
     () => ({
       businesses,
@@ -2779,6 +3486,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBusiness,
       switchBusiness,
       createBusiness,
+      modelBisnis: activeBusiness.modelBisnis,
+      setBusinessModel,
+      brandSwatches: activeBusiness.brandSwatches,
+      creativeAssets: activeBusiness.creativeAssets,
+      addCreativeAsset,
+      updateCreativeAssetStatus,
+      contentCalendar: activeBusiness.contentCalendar,
+      addContentCalendarItem,
+      updateContentStatus,
+      deleteContentCalendarItem,
+      promoCodes: activeBusiness.promoCodes,
+      addPromoCode,
+      togglePromoCode,
+      salesDeals: activeBusiness.salesDeals,
+      addSalesDeal,
+      moveSalesDealStage,
+      deleteSalesDeal,
+      salesQuotations: activeBusiness.salesQuotations,
+      addSalesQuotation,
+      convertQuotationToInvoice,
+      quickReplies: activeBusiness.quickReplies,
+      invoices: activeBusiness.invoices,
+      addInvoice,
+      markInvoicePaid,
+      cashflowEntries: activeBusiness.cashflowEntries,
+      addCashflowEntry,
+      deleteCashflowEntry,
       companyName: activeBusiness.nama,
       accounts: MOCK_DEMO.akun,
       activeRole,
@@ -2980,6 +3714,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateBriefFields,
       updateProfileField,
       updateSubAgent,
+      setBusinessModel,
+      addCreativeAsset,
+      updateCreativeAssetStatus,
+      addContentCalendarItem,
+      updateContentStatus,
+      deleteContentCalendarItem,
+      addPromoCode,
+      togglePromoCode,
+      addSalesDeal,
+      moveSalesDealStage,
+      deleteSalesDeal,
+      addSalesQuotation,
+      convertQuotationToInvoice,
+      addInvoice,
+      markInvoicePaid,
+      addCashflowEntry,
+      deleteCashflowEntry,
     ],
   );
 
