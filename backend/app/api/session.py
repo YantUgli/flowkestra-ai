@@ -82,3 +82,26 @@ def get_current_user(
         company_id=row.perusahaan_id,
         company_name=row.company_name,
     )
+
+
+_ROLE_LABEL: dict[str, str] = {
+    "owner": "Owner",
+    "kreatif": "Kreatif",
+    "marketing": "Marketing",
+    "sales": "Sales",
+}
+
+
+def require_role(role: str):
+    """Pembuat dependency yang memastikan pengguna memiliki peran tertentu."""
+
+    def _dependency(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if user.role != role:
+            raise ApiError(
+                status=403,
+                code="PERAN_TIDAK_BERHAK",
+                message=f"Tindakan ini hanya untuk peran {_ROLE_LABEL[role]}.",
+            )
+        return user
+
+    return _dependency

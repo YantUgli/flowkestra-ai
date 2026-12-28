@@ -17,6 +17,8 @@ class Pengaturan(BaseSettings):
     frontend_origin: str = "http://localhost:3000"
     token_secret: SecretStr = Field(min_length=32)
     room_process_limit: int = 40
+    demo_limit_per_visitor: int = 20
+    demo_limit_daily: int = 300
 
 
 @lru_cache
