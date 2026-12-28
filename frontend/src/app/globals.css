@@ -1,1 +1,223 @@
 @import "tailwindcss";
+@import "../gaya/tokens.css";
+
+@theme inline {
+  --color-blue-brand: var(--fk-blue-500);
+  --color-blue-action: var(--fk-blue-600);
+  --color-purple-brand: var(--fk-purple-500);
+  --color-purple-action: var(--fk-purple-600);
+  --color-red-brand: var(--fk-red-500);
+  --color-red-action: var(--fk-red-600);
+  --color-green-brand: var(--fk-green-500);
+  --color-green-action: var(--fk-green-700);
+  --color-deep-ink: var(--fk-deep-ink);
+  --color-ink: var(--fk-text-primary);
+  --color-slate-ui: var(--fk-text-secondary);
+  --color-mist: var(--fk-bg-secondary);
+  --color-line: var(--fk-border-default);
+
+  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--fk-bg-secondary);
+    color: var(--fk-text-primary);
+    font-family: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100svh;
+    background-color: var(--fk-bg-secondary);
+    color: var(--fk-text-primary);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Pointer affordance once in base layer (disabled uses not-allowed). */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Keyboard focus rings meeting WCAG AA on light surfaces. */
+  :focus-visible {
+    outline: 2px solid var(--fk-blue-600);
+    outline-offset: 2px;
+  }
+
+  /* High-contrast focus rings inside the dark sidebar and dark panels. */
+  [data-surface="dark"] :focus-visible {
+    outline: 2px solid var(--fk-focus-on-dark);
+    outline-offset: 2px;
+  }
+}
+
+.font-numeric {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.fk-dark-scroll {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+/* Native <dialog> mobile navigation drawer (scroll-snap slide + accessible backdrop). */
+.fk-drawer {
+  --drawer-width: min(280px, 84dvw, 100dvw - 24px);
+  --drawer-backdrop: 0.48;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.fk-drawer::backdrop {
+  background: rgba(11, 16, 32, var(--drawer-backdrop));
+}
+
+.fk-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.fk-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fk-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.fk-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+}
+
+.fk-drawer-sheet {
+  height: 100svh;
+  background-color: var(--fk-deep-ink);
+  color: #ffffff;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  box-shadow: var(--fk-shadow-overlay);
+}
+
+/* Responsive table wrapper (switches to stacked cards below 600px container width). */
+.fk-table-region {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.fk-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.fk-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--fk-bg-secondary);
+}
+
+@container (width < 600px) {
+  .fk-table,
+  .fk-table thead,
+  .fk-table tbody,
+  .fk-table tr,
+  .fk-table th,
+  .fk-table td {
+    display: block;
+  }
+
+  .fk-table thead {
+    display: none;
+  }
+
+  .fk-table tbody tr {
+    border: 1px solid var(--fk-border-default);
+    border-radius: var(--fk-radius-md);
+    margin-block-end: 12px;
+    padding: 12px;
+    background-color: var(--fk-bg-card);
+  }
+
+  .fk-table tbody th,
+  .fk-table tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    border: 0;
+    padding: 6px 0;
+    text-align: right;
+  }
+
+  .fk-table tbody th::before,
+  .fk-table tbody td::before {
+    content: attr(data-label);
+    color: var(--fk-text-secondary);
+    font-family: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .fk-table tbody tr th {
+    border-bottom: 1px solid var(--fk-border-default);
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+}
+
+/* Respect reduced motion across UI transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 100ms !important;
+    scroll-behavior: auto !important;
+  }
+}

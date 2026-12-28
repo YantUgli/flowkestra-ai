@@ -1,0 +1,59 @@
+/* Flowkestra Brand Identity System v3.0 tokens (Figma: Google-Tech-League) */
+:root {
+  /* Brand */
+  --fk-blue-50: #eff6ff;
+  --fk-blue-500: #3b82f6;
+  --fk-blue-600: #2563eb;
+  --fk-blue-700: #1d4ed8;
+
+  --fk-purple-50: #f5f3ff;
+  --fk-purple-500: #8b5cf6;
+  --fk-purple-600: #6d28d9;
+
+  --fk-red-50: #fef2f2;
+  --fk-red-500: #f04444;
+  --fk-red-600: #dc2626;
+  --fk-red-700: #b91c1c;
+
+  --fk-green-50: #f0fdf4;
+  --fk-green-500: #22c55e;
+  --fk-green-700: #15803d;
+  --fk-green-800: #166534;
+
+  /* Neutrals & Surfaces */
+  --fk-deep-ink: #0b1020;
+  --fk-deep-ink-elevated: #141b33;
+  --fk-deep-ink-border: #232c4b;
+  --fk-deep-ink-muted: #94a3b8;
+  --fk-focus-on-dark: #93c5fd;
+
+  --fk-bg-primary: #ffffff;
+  --fk-bg-secondary: #f8fafc;
+  --fk-bg-card: #ffffff;
+  --fk-text-primary: #111827;
+  --fk-text-secondary: #667085;
+  --fk-border-default: #e4e7ec;
+
+  /* Shape & spacing */
+  --fk-radius-sm: 8px;
+  --fk-radius-md: 12px;
+  --fk-radius-card: 16px;
+  --fk-radius-lg: 20px;
+  --fk-radius-pill: 9999px;
+
+  --fk-space-xs: 4px;
+  --fk-space-sm: 8px;
+  --fk-space-md: 16px;
+  --fk-space-lg: 24px;
+  --fk-space-xl: 32px;
+
+  /* Motion */
+  --fk-dur-instant: 100ms;
+  --fk-dur-fast: 180ms;
+  --fk-dur-standard: 280ms;
+  --fk-ease-flow: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Elevation (used selectively for floating drawers/popovers only) */
+  --fk-shadow-elevated: 0 12px 28px rgba(11, 16, 32, 0.08);
+  --fk-shadow-overlay: 0 24px 48px rgba(11, 16, 32, 0.16);
+}
