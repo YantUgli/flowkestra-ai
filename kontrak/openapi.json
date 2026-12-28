@@ -940,6 +940,32 @@
         "title": "FindingResponse",
         "type": "object"
       },
+      "ImportResponse": {
+        "properties": {
+          "baru": {
+            "title": "Baru",
+            "type": "integer"
+          },
+          "bermasalah": {
+            "items": {
+              "$ref": "#/components/schemas/RowProblem"
+            },
+            "title": "Bermasalah",
+            "type": "array"
+          },
+          "diperbarui": {
+            "title": "Diperbarui",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "baru",
+          "diperbarui",
+          "bermasalah"
+        ],
+        "title": "ImportResponse",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "nama": {
@@ -1320,6 +1346,27 @@
           "nama"
         ],
         "title": "Recipient",
+        "type": "object"
+      },
+      "RowProblem": {
+        "properties": {
+          "baris": {
+            "title": "Baris",
+            "type": "integer"
+          },
+          "masalah": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Masalah",
+            "type": "array"
+          }
+        },
+        "required": [
+          "baris",
+          "masalah"
+        ],
+        "title": "RowProblem",
         "type": "object"
       },
       "StepResponse": {
@@ -2521,6 +2568,70 @@
           }
         },
         "summary": "Create Demo Room"
+      }
+    },
+    "/api/v1/impor/pesanan": {
+      "post": {
+        "description": "Mengimpor order dari isi berkas CSV. Baris yang benar disimpan, baris bermasalah dilaporkan.",
+        "operationId": "import_orders_api_v1_impor_pesanan_post",
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Orders"
       }
     },
     "/api/v1/profil": {
