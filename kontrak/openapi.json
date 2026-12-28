@@ -546,6 +546,38 @@
         "title": "BriefResponse",
         "type": "object"
       },
+      "BriefSummary": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draf",
+              "menunggu",
+              "perlu_revisi",
+              "disetujui",
+              "ditolak",
+              "digantikan"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "versi": {
+            "title": "Versi",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "versi",
+          "status"
+        ],
+        "title": "BriefSummary",
+        "type": "object"
+      },
       "CampaignCreate": {
         "properties": {
           "nama": {
@@ -586,6 +618,16 @@
               }
             ]
           },
+          "brief_terakhir": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dibuat_pada": {
             "format": "date-time",
             "title": "Dibuat Pada",
@@ -605,10 +647,47 @@
           "id",
           "nama",
           "dibuat_pada",
+          "brief_terakhir",
           "brief_aktif",
           "brief_dikerjakan"
         ],
         "title": "CampaignResponse",
+        "type": "object"
+      },
+      "CampaignSummary": {
+        "properties": {
+          "brief_terakhir": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dibuat_pada": {
+            "format": "date-time",
+            "title": "Dibuat Pada",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nama",
+          "dibuat_pada",
+          "brief_terakhir"
+        ],
+        "title": "CampaignSummary",
         "type": "object"
       },
       "CompanyInfo": {
@@ -906,6 +985,213 @@
           "langkah"
         ],
         "title": "ProcessResponse",
+        "type": "object"
+      },
+      "ProductInfo": {
+        "properties": {
+          "harga_normal": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harga Normal"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nama"
+        ],
+        "title": "ProductInfo",
+        "type": "object"
+      },
+      "ProfileContent": {
+        "properties": {
+          "batas_diskon_persen": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batas Diskon Persen"
+          },
+          "gaya_bahasa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaya Bahasa"
+          },
+          "kata_terlarang": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kata Terlarang"
+          },
+          "manfaat_boleh_diklaim": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manfaat Boleh Diklaim"
+          },
+          "nama": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nama"
+          },
+          "no_wa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Wa"
+          },
+          "pembeli_utama": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pembeli Utama"
+          },
+          "produk": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProductInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Produk"
+          },
+          "url_halaman": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url Halaman"
+          }
+        },
+        "title": "ProfileContent",
+        "type": "object"
+      },
+      "ProfileResponse": {
+        "properties": {
+          "dikonfirmasi_oleh": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dikonfirmasi Oleh"
+          },
+          "dikonfirmasi_pada": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dikonfirmasi Pada"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isi": {
+            "$ref": "#/components/schemas/ProfileContent"
+          },
+          "status": {
+            "enum": [
+              "draf",
+              "dikonfirmasi"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "sumber": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sumber",
+            "type": "object"
+          },
+          "versi": {
+            "title": "Versi",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "versi",
+          "status",
+          "isi",
+          "sumber",
+          "dikonfirmasi_oleh",
+          "dikonfirmasi_pada"
+        ],
+        "title": "ProfileResponse",
         "type": "object"
       },
       "StepResponse": {
@@ -1303,6 +1589,42 @@
       }
     },
     "/api/v1/campaign": {
+      "get": {
+        "description": "Membaca daftar campaign milik perusahaan pengguna, terbaru lebih dulu.",
+        "operationId": "list_campaigns_api_v1_campaign_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignSummary"
+                  },
+                  "title": "Response List Campaigns Api V1 Campaign Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Campaigns"
+      },
       "post": {
         "description": "Membuat campaign baru beserta brief versi pertama.",
         "operationId": "create_campaign_api_v1_campaign_post",
@@ -1374,6 +1696,72 @@
           }
         ],
         "summary": "Create Campaign"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}": {
+      "get": {
+        "description": "Membaca satu campaign milik perusahaan pengguna.",
+        "operationId": "get_campaign_api_v1_campaign__campaign_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Campaign"
       }
     },
     "/api/v1/campaign/{campaign_id}/brief": {
@@ -1639,6 +2027,50 @@
           }
         },
         "summary": "Create Demo Room"
+      }
+    },
+    "/api/v1/profil": {
+      "get": {
+        "description": "Membaca profil perusahaan versi terbaru, apa pun statusnya.",
+        "operationId": "get_profile_api_v1_profil_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile"
       }
     },
     "/api/v1/proses/{process_id}": {

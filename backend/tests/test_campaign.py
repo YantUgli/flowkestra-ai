@@ -38,7 +38,10 @@ def test_create_campaign(room, body, stored, in_brief):
     brief = data["brief_dikerjakan"]
     campaign_id = data["id"]
     assert datetime.fromisoformat(data.pop("dibuat_pada"))
-    assert data == {"id": campaign_id, "nama": stored, "brief_aktif": None, "brief_dikerjakan": brief}
+    assert data == {
+        "id": campaign_id, "nama": stored, "brief_aktif": None, "brief_dikerjakan": brief,
+        "brief_terakhir": {"id": brief["id"], "versi": 1, "status": "draf"},
+    }
     assert brief == {
         "id": brief["id"], "campaign_id": campaign_id, "versi": 1, "status": "draf",
         "isi": {field: None for field in BRIEF_FIELDS} | {"nama_campaign": in_brief},
