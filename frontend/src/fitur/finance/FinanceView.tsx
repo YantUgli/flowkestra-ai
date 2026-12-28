@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { calculateTaxEstimate } from "@/api/growthWorkbench";
 import { formatRupiah, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { FinanceNote } from "@/api/types";
 import {
@@ -37,6 +38,7 @@ export function FinanceView() {
   const {
     activeRole,
     setActiveRole,
+    modelBisnis,
     briefs,
     activeBriefIndex,
     evaluation,
@@ -50,6 +52,10 @@ export function FinanceView() {
   const [adminFeeDraft, setAdminFeeDraft] = useState("5000");
   const [activeTab, setActiveTab] = useState<"economics" | "invoices" | "cashflow">("economics");
   const overdueCount = invoices.filter((i) => i.status === "jatuh_tempo").length;
+  const taxEstimate = useMemo(
+    () => calculateTaxEstimate(evaluation.omzet, modelBisnis),
+    [evaluation.omzet, modelBisnis],
+  );
 
   const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
   const canEdit = activeRole === "finance" || activeRole === "owner";
@@ -412,6 +418,40 @@ export function FinanceView() {
           </div>
         </Card>
       </div>
+
+      <Card flat className="mt-5">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Simulasi Estimasi Pajak (UMKM 0,5% vs PKP 11%)
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+              {taxEstimate.rekomendasi}
+            </p>
+          </div>
+          <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+            Basis omzet: {formatRupiah(taxEstimate.omzetRupiah)}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5">
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              PPh Final UMKM (0,5%)
+            </p>
+            <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
+              {formatRupiah(taxEstimate.pphFinalUmkm)}
+            </p>
+          </div>
+          <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5">
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              Estimasi PPN PKP (11%)
+            </p>
+            <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
+              {formatRupiah(taxEstimate.ppnPkp)}
+            </p>
+          </div>
+        </div>
+      </Card>
         </>
       )}
     </>

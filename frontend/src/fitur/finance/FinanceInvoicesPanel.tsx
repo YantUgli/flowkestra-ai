@@ -7,11 +7,12 @@ import { INVOICE_STATUS_META, summarizeInvoices } from "@/api/roleModules";
 import type { FinanceInvoiceItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { DataTable } from "@/komponen/DataTable";
-import { IconPlus } from "@/komponen/icons";
+import { IconPlus, IconPrinter } from "@/komponen/icons";
 import { Badge, Button, Card } from "@/komponen/ui";
+import { InvoicePrintDialog } from "./InvoicePrintDialog";
 
 export function FinanceInvoicesPanel() {
-  const { activeRole, invoices, addInvoice, markInvoicePaid } = useAppState();
+  const { activeRole, companyName, invoices, addInvoice, markInvoicePaid } = useAppState();
   const canManage = activeRole === "finance" || activeRole === "owner";
 
   const [pelanggan, setPelanggan] = useState("");
@@ -19,6 +20,7 @@ export function FinanceInvoicesPanel() {
   const [totalRupiah, setTotalRupiah] = useState("1500000");
   const [termin, setTermin] = useState("Net-30");
   const [jatuhTempo, setJatuhTempo] = useState("2027-01-27");
+  const [printTarget, setPrintTarget] = useState<FinanceInvoiceItem | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const summary = useMemo(() => summarizeInvoices(invoices), [invoices]);
@@ -84,6 +86,14 @@ export function FinanceInvoicesPanel() {
           );
           return (
             <div className="flex flex-wrap gap-1.5">
+              <Button
+                variant="secondary"
+                className="min-h-[30px] gap-1 px-2.5 text-xs sm:min-h-[28px]"
+                onClick={() => setPrintTarget(inv)}
+              >
+                <IconPrinter className="h-3.5 w-3.5" />
+                Cetak / PDF
+              </Button>
               {inv.status !== "lunas" && canManage ? (
                 <Button
                   variant="primary"
@@ -275,6 +285,12 @@ export function FinanceInvoicesPanel() {
           </div>
         </form>
       </Card>
+
+      <InvoicePrintDialog
+        invoice={printTarget}
+        companyName={companyName}
+        onClose={() => setPrintTarget(null)}
+      />
     </div>
   );
 }

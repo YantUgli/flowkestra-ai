@@ -20,6 +20,7 @@ import {
   WorkspaceTabs,
 } from "@/komponen/ui";
 import { BrandKitPanel } from "./BrandKitPanel";
+import { LandingPageBuilderPanel } from "./LandingPageBuilderPanel";
 
 export function BriefView() {
   const {
@@ -41,7 +42,7 @@ export function BriefView() {
   const [budgetInput, setBudgetInput] = useState("");
   const [chatDraft, setChatDraft] = useState("");
   const [editMode, setEditMode] = useState(false);
-  const [activeTab, setActiveTab] = useState<"brief" | "brandkit">("brief");
+  const [activeTab, setActiveTab] = useState<"brief" | "landing" | "brandkit">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
@@ -263,11 +264,16 @@ export function BriefView() {
         onChange={setActiveTab}
         tabs={[
           { key: "brief", label: "Brief Campaign" },
+          { key: "landing", label: "Landing Page AI" },
           { key: "brandkit", label: "Brand Kit & Aset" },
         ]}
       />
 
-      {activeTab === "brandkit" ? (
+      {activeTab === "landing" ? (
+        <div role="tabpanel" aria-labelledby="brief-tab-landing">
+          <LandingPageBuilderPanel />
+        </div>
+      ) : activeTab === "brandkit" ? (
         <div role="tabpanel" aria-labelledby="brief-tab-brandkit">
           <BrandKitPanel />
         </div>

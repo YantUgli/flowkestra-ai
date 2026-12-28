@@ -31,12 +31,14 @@ import {
   FEATURE_TOUR_STEPS,
   searchRagSnippets,
 } from "@/api/settingsRag";
+import { generateAiLandingDraft } from "@/api/growthWorkbench";
 import { calculateQuotationTotals, DEAL_STAGE_META } from "@/api/roleModules";
 import { parseOrderCsvText } from "@/api/workspaceHelpers";
 import type {
   AccountInfo,
   AssetItem,
   AuthSession,
+  AutomationRulesState,
   BrandSwatch,
   BriefResponse,
   BusinessModel,
@@ -61,6 +63,9 @@ import type {
   EvaluationResponse,
   FinanceInvoiceItem,
   FinanceNote,
+  LandingPageDraft,
+  LandingTemplateType,
+  LeadWidgetConfig,
   LogItem,
   MeetingMessage,
   OnboardingInput,
@@ -81,6 +86,8 @@ import type {
   TaskItem,
   TenantSubscription,
   ViewMode,
+  WaGatewayConfig,
+  WaInboxThread,
 } from "@/api/types";
 import { buildAgenticStrategyAction } from "./StrategyAiAgent";
 import { formatDurationSeconds } from "./copilotMedia";
@@ -197,6 +204,31 @@ interface AppState {
     nominalRupiah: number;
   }) => { ok: boolean; error?: string };
   deleteCashflowEntry: (id: string) => void;
+  waGateway: WaGatewayConfig;
+  updateWaGateway: (patch: Partial<WaGatewayConfig>) => void;
+  waThreads: WaInboxThread[];
+  sendWaThreadMessage: (
+    threadId: string,
+    teks: string,
+  ) => { ok: boolean; error?: string };
+  simulateIncomingWaMessage: (input: { nama: string; teks: string }) => void;
+  createDealFromWaThread: (
+    threadId: string,
+  ) => { ok: boolean; error?: string };
+  landingPage: LandingPageDraft;
+  updateLandingPage: (patch: Partial<LandingPageDraft>) => void;
+  regenerateLandingPageWithAi: (template?: LandingTemplateType) => void;
+  leadWidget: LeadWidgetConfig;
+  updateLeadWidget: (patch: Partial<LeadWidgetConfig>) => void;
+  submitLeadFromWidget: (input: {
+    nama: string;
+    kontakWa: string;
+    email?: string;
+    perusahaan?: string;
+    sumberLabel: string;
+  }) => { ok: boolean; error?: string };
+  automationRules: AutomationRulesState;
+  toggleAutomationRule: (key: keyof AutomationRulesState) => void;
   companyName: string;
   accounts: AccountInfo[];
   activeRole: Role;
@@ -3386,6 +3418,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!target || target.status === "lunas") return;
       const prevInvoices = activeBusiness.invoices;
       const prevCashflow = activeBusiness.cashflowEntries;
+      const autoLogCashflow = activeBusiness.automationRules.invoiceLunasKeArusKas;
       const cfId = nextId("cf");
       const cfEntry: CashflowEntryItem = {
         id: cfId,
@@ -3400,28 +3433,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
         invoices: cur.invoices.map((i) =>
           i.id === id ? { ...i, status: "lunas", dibayarPada: "2026-12-28" } : i,
         ),
-        cashflowEntries: [cfEntry, ...cur.cashflowEntries],
+        cashflowEntries: autoLogCashflow
+          ? [cfEntry, ...cur.cashflowEntries]
+          : cur.cashflowEntries,
         logs: [
           {
             id: nextId("log"),
             kategori: "finance",
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
-            aksi: `Menandai lunas tagihan ${target.nomor} dan mencatat kas masuk.`,
+            aksi: autoLogCashflow
+              ? `Menandai lunas tagihan ${target.nomor} dan mencatat kas masuk.`
+              : `Menandai lunas tagihan ${target.nomor}.`,
             waktu: "Baru saja",
           },
           ...cur.logs,
         ],
       }));
-      pushToast(`Tagihan ${target.nomor} lunas dan masuk ke Arus Kas.`, () => {
-        updateActiveBusiness((cur) => ({
-          ...cur,
-          invoices: prevInvoices,
-          cashflowEntries: prevCashflow,
-        }));
-      });
+      pushToast(
+        autoLogCashflow
+          ? `Tagihan ${target.nomor} lunas dan masuk ke Arus Kas.`
+          : `Tagihan ${target.nomor} ditandai lunas.`,
+        () => {
+          updateActiveBusiness((cur) => ({
+            ...cur,
+            invoices: prevInvoices,
+            cashflowEntries: prevCashflow,
+          }));
+        },
+      );
     },
-    [activeBusiness.cashflowEntries, activeBusiness.invoices, activeRole, nextId, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.automationRules.invoiceLunasKeArusKas,
+      activeBusiness.cashflowEntries,
+      activeBusiness.invoices,
+      activeRole,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const addCashflowEntry = useCallback(
@@ -3479,6 +3529,449 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeBusiness.cashflowEntries, pushToast, updateActiveBusiness],
   );
 
+  const updateWaGateway = useCallback(
+    (patch: Partial<WaGatewayConfig>) => {
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        waGateway: { ...cur.waGateway, ...patch },
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const sendWaThreadMessage = useCallback(
+    (threadId: string, teks: string) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return { ok: false, error: "Pengiriman balasan WhatsApp manual hanya untuk Tim Sales atau Owner." };
+      }
+      const clean = teks.trim();
+      if (!clean) return { ok: false, error: "Tulis pesan balasan terlebih dahulu." };
+      const msgId = nextId("wm");
+      const nowLabel = "Baru saja";
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        waGateway: { ...cur.waGateway, lastEventAt: nowLabel },
+        waThreads: cur.waThreads.map((t) =>
+          t.id === threadId
+            ? {
+                ...t,
+                belumDibaca: 0,
+                pesan: [
+                  ...t.pesan,
+                  {
+                    id: msgId,
+                    arah: "keluar",
+                    teks: clean,
+                    waktu: nowLabel,
+                    statusKirim: "terkirim_manual",
+                  },
+                ],
+              }
+            : t,
+        ),
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "aset",
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            aksi: `Mengirim balasan WA manual lewat ${cur.waGateway.engine.toUpperCase()}.`,
+            waktu: nowLabel,
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Balasan manual dikirim (${activeBusiness.waGateway.engine === "waha" ? "POST /api/sendText" : activeBusiness.waGateway.engine === "evolution_api" ? "POST /message/sendText" : "Baileys sendMessage"}).`);
+      return { ok: true };
+    },
+    [activeBusiness.waGateway.engine, activeRole, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const simulateIncomingWaMessage = useCallback(
+    (input: { nama: string; teks: string }) => {
+      const nama = input.nama.trim() || "Prospek WA Baru";
+      const teks = input.teks.trim() || "Halo, saya tertarik dengan promo di website.";
+      const threadId = nextId("wa");
+      const msgId = nextId("wm");
+      const syncContact = activeBusiness.automationRules.waWebhookSinkronKontak;
+      const existing = activeBusiness.waThreads.find(
+        (t) => t.nama.toLowerCase() === nama.toLowerCase(),
+      );
+      const custId = nextId("plg");
+
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        waGateway: { ...cur.waGateway, lastEventAt: "Baru saja" },
+        waThreads: existing
+          ? cur.waThreads.map((t) =>
+              t.id === existing.id
+                ? {
+                    ...t,
+                    belumDibaca: t.belumDibaca + 1,
+                    pesan: [
+                      ...t.pesan,
+                      {
+                        id: msgId,
+                        arah: "masuk",
+                        teks,
+                        waktu: "Baru saja",
+                        statusKirim: "diterima",
+                      },
+                    ],
+                  }
+                : t,
+            )
+          : [
+              {
+                id: threadId,
+                nama,
+                nomorMask: "+62 812-••••-8890",
+                label: "Webhook Masuk",
+                belumDibaca: 1,
+                pesan: [
+                  {
+                    id: msgId,
+                    arah: "masuk",
+                    teks,
+                    waktu: "Baru saja",
+                    statusKirim: "diterima",
+                  },
+                ],
+              },
+              ...cur.waThreads,
+            ],
+        customers:
+          syncContact &&
+          !cur.customers.some((c) => c.nama.toLowerCase() === nama.toLowerCase())
+            ? [
+                {
+                  id: custId,
+                  nama,
+                  boleh_dihubungi: true,
+                  segmen: "waktunya_beli",
+                  alasan: "Sinkron otomatis dari webhook WhatsApp masuk",
+                },
+                ...cur.customers,
+              ]
+            : cur.customers,
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "sistem",
+            pelaku: "Webhook WA",
+            peran: "sistem",
+            aksi: `Event message.received dari ${nama}${syncContact ? " (sinkron ke CRM)." : "."}`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(`Pesan webhook masuk dari ${nama}.`);
+    },
+    [
+      activeBusiness.automationRules.waWebhookSinkronKontak,
+      activeBusiness.waThreads,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const createDealFromWaThread = useCallback(
+    (threadId: string) => {
+      if (activeRole !== "sales" && activeRole !== "owner") {
+        return { ok: false, error: "Hanya Tim Sales atau Owner yang dapat membuat deal dari chat WA." };
+      }
+      const thread = activeBusiness.waThreads.find((t) => t.id === threadId);
+      if (!thread) return { ok: false, error: "Percakapan tidak ditemukan." };
+      if (thread.dealId) return { ok: false, error: "Percakapan ini sudah memiliki deal di Kanban." };
+      const dealId = nextId("dl");
+      const currentBrief =
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0];
+      const estimatedVal = Math.max(
+        100000,
+        (currentBrief?.isi.harga_normal ?? 100000) *
+          (activeBusiness.modelBisnis === "b2b" ? 5 : 2),
+      );
+      const prevDeals = activeBusiness.salesDeals;
+      const prevThreads = activeBusiness.waThreads;
+      const lastIncoming =
+        [...thread.pesan].reverse().find((m) => m.arah === "masuk")?.teks ?? "";
+      const newDeal: SalesDealItem = {
+        id: dealId,
+        judul: `Prospek WA: ${thread.nama}`,
+        kontak: thread.nama,
+        modelBisnis: activeBusiness.modelBisnis,
+        nilaiRupiah: estimatedVal,
+        tahap: "prospek",
+        probabilitasPersen: DEAL_STAGE_META.prospek.probabilitas,
+        targetTutup: "2027-01-31",
+        catatan: lastIncoming,
+        sumber: "whatsapp_inbox",
+      };
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        salesDeals: [newDeal, ...cur.salesDeals],
+        waThreads: cur.waThreads.map((t) =>
+          t.id === threadId ? { ...t, dealId } : t,
+        ),
+      }));
+      pushToast(`Deal "${newDeal.judul}" dibuat di Kanban.`, () => {
+        updateActiveBusiness((cur) => ({
+          ...cur,
+          salesDeals: prevDeals,
+          waThreads: prevThreads,
+        }));
+      });
+      return { ok: true };
+    },
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.modelBisnis,
+      activeBusiness.salesDeals,
+      activeBusiness.waThreads,
+      activeRole,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const updateLandingPage = useCallback(
+    (patch: Partial<LandingPageDraft>) => {
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        landingPage: {
+          ...cur.landingPage,
+          ...patch,
+          terakhirDiubahOleh: "pengguna",
+        },
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const regenerateLandingPageWithAi = useCallback(
+    (template?: LandingTemplateType) => {
+      const prev = activeBusiness.landingPage;
+      const currentBrief =
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0];
+      const benefits =
+        activeBusiness.profile.bagian.find((b) => b.kunci === "manfaat_boleh_diklaim")
+          ?.nilai ?? "";
+      const forbidden =
+        activeBusiness.profile.bagian.find((b) => b.kunci === "kata_terlarang")
+          ?.nilai ?? "";
+      const nextDraft = generateAiLandingDraft({
+        modelBisnis: activeBusiness.modelBisnis,
+        companyName: activeBusiness.nama,
+        mainProduct: currentBrief?.isi.produk ?? "Produk Utama",
+        unitPrice: currentBrief?.isi.harga_normal ?? 100000,
+        discountPct: currentBrief?.isi.diskon_persen ?? 10,
+        promoCode: currentBrief?.isi.kode_promo ?? "PROMO10",
+        audience: currentBrief?.isi.audiens ?? "",
+        benefits,
+        forbiddenTerms: forbidden,
+        template: template ?? prev.template,
+      });
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        landingPage: {
+          ...nextDraft,
+          pasangWidgetAktif: cur.landingPage.pasangWidgetAktif,
+        },
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "aset",
+            pelaku: "Flowkestra AI",
+            peran: activeRole,
+            aksi: `Menyusun ulang Landing Page AI (${nextDraft.template}).`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast("Draf landing page diperbarui AI sesuai memori bisnis.", () => {
+        updateActiveBusiness((cur) => ({ ...cur, landingPage: prev }));
+      });
+    },
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.landingPage,
+      activeBusiness.modelBisnis,
+      activeBusiness.nama,
+      activeBusiness.profile.bagian,
+      activeRole,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const updateLeadWidget = useCallback(
+    (patch: Partial<LeadWidgetConfig>) => {
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        leadWidget: { ...cur.leadWidget, ...patch },
+        landingPage:
+          typeof patch.pasangDiLandingPage === "boolean"
+            ? { ...cur.landingPage, pasangWidgetAktif: patch.pasangDiLandingPage }
+            : cur.landingPage,
+      }));
+    },
+    [updateActiveBusiness],
+  );
+
+  const submitLeadFromWidget = useCallback(
+    (input: {
+      nama: string;
+      kontakWa: string;
+      email?: string;
+      perusahaan?: string;
+      sumberLabel: string;
+    }) => {
+      const nama = input.nama.trim();
+      const kontakWa = input.kontakWa.trim();
+      if (!nama || !kontakWa) {
+        return { ok: false, error: "Nama dan nomor WhatsApp wajib diisi." };
+      }
+      const prevCustomers = activeBusiness.customers;
+      const prevDeals = activeBusiness.salesDeals;
+      const prevCount = activeBusiness.leadWidget.jumlahLeadMasuk;
+      const prevThreads = activeBusiness.waThreads;
+      const autoDeal = activeBusiness.automationRules.widgetKeKanbanOtomatis;
+      const targetStage = activeBusiness.leadWidget.targetTahapKanban;
+      const currentBrief =
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0];
+      const estimatedVal = Math.max(
+        100000,
+        (currentBrief?.isi.harga_normal ?? 100000) *
+          (activeBusiness.modelBisnis === "b2b" ? 5 : 1),
+      );
+      const displayLabel = input.perusahaan?.trim()
+        ? `${nama} (${input.perusahaan.trim()})`
+        : nama;
+      const custId = nextId("plg");
+      const dealId = nextId("dl");
+      const threadId = nextId("wa");
+
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        leadWidget: {
+          ...cur.leadWidget,
+          jumlahLeadMasuk: cur.leadWidget.jumlahLeadMasuk + 1,
+        },
+        customers: [
+          {
+            id: custId,
+            nama: displayLabel,
+            boleh_dihubungi: true,
+            segmen: "waktunya_beli",
+            alasan: `Lead masuk dari ${input.sumberLabel}${input.email ? ` (${input.email})` : ""}`,
+          },
+          ...cur.customers,
+        ],
+        salesDeals: autoDeal
+          ? [
+              {
+                id: dealId,
+                judul: `Lead Widget: ${displayLabel}`,
+                kontak: displayLabel,
+                modelBisnis: cur.modelBisnis,
+                nilaiRupiah: estimatedVal,
+                tahap: targetStage,
+                probabilitasPersen: DEAL_STAGE_META[targetStage].probabilitas,
+                targetTutup: "2027-01-31",
+                catatan: `Sumber: ${input.sumberLabel}`,
+                sumber: "widget_lp",
+              },
+              ...cur.salesDeals,
+            ]
+          : cur.salesDeals,
+        waThreads: [
+          {
+            id: threadId,
+            nama: displayLabel,
+            nomorMask: "+62 •••-••••-baru",
+            label: "Widget LP",
+            belumDibaca: 1,
+            dealId: autoDeal ? dealId : undefined,
+            pesan: [
+              {
+                id: nextId("wm"),
+                arah: "masuk",
+                teks: `Mengisi widget di ${input.sumberLabel}. Minta info promo / penawaran.`,
+                waktu: "Baru saja",
+                statusKirim: "diterima",
+              },
+            ],
+          },
+          ...cur.waThreads,
+        ],
+        logs: [
+          {
+            id: nextId("log"),
+            kategori: "sistem",
+            pelaku: "Widget Lead",
+            peran: "marketing",
+            aksi: `Lead "${displayLabel}" dari ${input.sumberLabel} masuk ke CRM${autoDeal ? ` & Kanban (${DEAL_STAGE_META[targetStage].label}).` : "."}`,
+            waktu: "Baru saja",
+          },
+          ...cur.logs,
+        ],
+      }));
+      pushToast(
+        autoDeal
+          ? `Lead ${displayLabel} masuk ke CRM, Inbox WA & Kanban (${DEAL_STAGE_META[targetStage].label})!`
+          : `Lead ${displayLabel} masuk ke CRM & Inbox WA.`,
+        () => {
+          updateActiveBusiness((cur) => ({
+            ...cur,
+            customers: prevCustomers,
+            salesDeals: prevDeals,
+            waThreads: prevThreads,
+            leadWidget: { ...cur.leadWidget, jumlahLeadMasuk: prevCount },
+          }));
+        },
+      );
+      return { ok: true };
+    },
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.automationRules.widgetKeKanbanOtomatis,
+      activeBusiness.briefs,
+      activeBusiness.customers,
+      activeBusiness.leadWidget.jumlahLeadMasuk,
+      activeBusiness.leadWidget.targetTahapKanban,
+      activeBusiness.modelBisnis,
+      activeBusiness.salesDeals,
+      activeBusiness.waThreads,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const toggleAutomationRule = useCallback(
+    (key: keyof AutomationRulesState) => {
+      if (activeRole !== "owner") {
+        pushToast("Hanya Owner yang dapat mengubah aturan automasi.");
+        return;
+      }
+      updateActiveBusiness((cur) => ({
+        ...cur,
+        automationRules: {
+          ...cur.automationRules,
+          [key]: !cur.automationRules[key],
+        },
+      }));
+    },
+    [activeRole, pushToast, updateActiveBusiness],
+  );
+
   const value = useMemo<AppState>(
     () => ({
       businesses,
@@ -3513,6 +4006,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cashflowEntries: activeBusiness.cashflowEntries,
       addCashflowEntry,
       deleteCashflowEntry,
+      waGateway: activeBusiness.waGateway,
+      updateWaGateway,
+      waThreads: activeBusiness.waThreads,
+      sendWaThreadMessage,
+      simulateIncomingWaMessage,
+      createDealFromWaThread,
+      landingPage: activeBusiness.landingPage,
+      updateLandingPage,
+      regenerateLandingPageWithAi,
+      leadWidget: activeBusiness.leadWidget,
+      updateLeadWidget,
+      submitLeadFromWidget,
+      automationRules: activeBusiness.automationRules,
+      toggleAutomationRule,
       companyName: activeBusiness.nama,
       accounts: MOCK_DEMO.akun,
       activeRole,
@@ -3731,6 +4238,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markInvoicePaid,
       addCashflowEntry,
       deleteCashflowEntry,
+      updateWaGateway,
+      sendWaThreadMessage,
+      simulateIncomingWaMessage,
+      createDealFromWaThread,
+      updateLandingPage,
+      regenerateLandingPageWithAi,
+      updateLeadWidget,
+      submitLeadFromWidget,
+      toggleAutomationRule,
     ],
   );
 

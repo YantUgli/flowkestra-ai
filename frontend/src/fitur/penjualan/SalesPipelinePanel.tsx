@@ -7,11 +7,29 @@ import {
   DEAL_STAGE_ORDER,
   summarizePipeline,
 } from "@/api/roleModules";
+import type { DealSource, DealStage } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconPlus, IconTrash } from "@/komponen/icons";
+import { IconDragHandle, IconPlus, IconTrash } from "@/komponen/icons";
 import { Badge, Button, Card } from "@/komponen/ui";
 
-export function SalesPipelinePanel() {
+const SOURCE_META: Record<DealSource, { label: string; tone: "neutral" | "plan" | "growth" }> = {
+  manual: { label: "Manual", tone: "neutral" },
+  widget_lp: { label: "Widget LP", tone: "plan" },
+  whatsapp_inbox: { label: "Inbox WA", tone: "growth" },
+};
+
+const SOURCE_FILTERS: { key: DealSource | "semua"; label: string }[] = [
+  { key: "semua", label: "Semua sumber" },
+  { key: "widget_lp", label: "Widget LP" },
+  { key: "whatsapp_inbox", label: "Inbox WA" },
+  { key: "manual", label: "Manual" },
+];
+
+export function SalesPipelinePanel({
+  onOpenQuotation,
+}: {
+  onOpenQuotation?: () => void;
+}) {
   const {
     activeRole,
     salesDeals,
@@ -24,11 +42,22 @@ export function SalesPipelinePanel() {
   const [kontak, setKontak] = useState("");
   const [nilai, setNilai] = useState("1500000");
   const [targetTutup, setTargetTutup] = useState("2027-01-31");
+  const [sourceFilter, setSourceFilter] = useState<DealSource | "semua">("semua");
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DealStage | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const canManage = activeRole === "sales" || activeRole === "owner";
 
-  const summary = useMemo(() => summarizePipeline(salesDeals), [salesDeals]);
+  const visibleDeals = useMemo(
+    () =>
+      sourceFilter === "semua"
+        ? salesDeals
+        : salesDeals.filter((d) => (d.sumber ?? "manual") === sourceFilter),
+    [salesDeals, sourceFilter],
+  );
+
+  const summary = useMemo(() => summarizePipeline(visibleDeals), [visibleDeals]);
 
   function handleAdd(event: FormEvent) {
     event.preventDefault();
@@ -98,12 +127,12 @@ export function SalesPipelinePanel() {
             {errorText}
           </p>
         ) : null}
-        <form
-          onSubmit={handleAdd}
-          className="mt-3 grid gap-2.5 sm:grid-cols-2"
-        >
+        <form onSubmit={handleAdd} className="mt-3 grid gap-2.5 sm:grid-cols-2">
           <div>
-            <label htmlFor="dl-title" className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]">
+            <label
+              htmlFor="dl-title"
+              className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]"
+            >
               Judul peluang
             </label>
             <input
@@ -117,7 +146,10 @@ export function SalesPipelinePanel() {
             />
           </div>
           <div>
-            <label htmlFor="dl-contact" className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]">
+            <label
+              htmlFor="dl-contact"
+              className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]"
+            >
               Nama kontak / PIC
             </label>
             <input
@@ -131,7 +163,10 @@ export function SalesPipelinePanel() {
             />
           </div>
           <div>
-            <label htmlFor="dl-val" className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]">
+            <label
+              htmlFor="dl-val"
+              className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]"
+            >
               Nilai deal (Rp)
             </label>
             <input
@@ -147,7 +182,10 @@ export function SalesPipelinePanel() {
             />
           </div>
           <div>
-            <label htmlFor="dl-date" className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]">
+            <label
+              htmlFor="dl-date"
+              className="mb-1 block text-xs font-medium text-[var(--fk-text-secondary)]"
+            >
               Target tutup
             </label>
             <input
@@ -168,16 +206,67 @@ export function SalesPipelinePanel() {
         </form>
       </Card>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Saring sumber prospek Kanban"
+          className="inline-flex flex-wrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+        >
+          {SOURCE_FILTERS.map((item) => {
+            const active = sourceFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSourceFilter(item.key)}
+                className={`fk-interactive min-h-[30px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
+                  active
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-[var(--fk-text-secondary)]">
+          Seret kartu antar kolom atau gunakan tombol Mundur / Maju.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-5">
         {DEAL_STAGE_ORDER.map((stage, stageIdx) => {
           const meta = DEAL_STAGE_META[stage];
-          const stageDeals = salesDeals.filter((d) => d.tahap === stage);
+          const stageDeals = visibleDeals.filter((d) => d.tahap === stage);
           const stageTotal = stageDeals.reduce((sum, d) => sum + d.nilaiRupiah, 0);
+          const isDropZone = dropTarget === stage;
           return (
             <section
               key={stage}
               aria-label={`Tahap ${meta.label}`}
-              className="flex flex-col rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3"
+              onDragOver={(event) => {
+                if (!canManage) return;
+                event.preventDefault();
+                if (dropTarget !== stage) setDropTarget(stage);
+              }}
+              onDragLeave={() => {
+                if (dropTarget === stage) setDropTarget(null);
+              }}
+              onDrop={(event) => {
+                if (!canManage) return;
+                event.preventDefault();
+                const droppedId = event.dataTransfer.getData("text/plain") || draggingId;
+                setDropTarget(null);
+                setDraggingId(null);
+                if (droppedId) moveSalesDealStage(droppedId, stage);
+              }}
+              className={`flex flex-col rounded-[10px] border p-3 transition-colors ${
+                isDropZone
+                  ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)]"
+                  : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)]"
+              }`}
             >
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] pb-2">
                 <div className="min-w-0">
@@ -199,17 +288,36 @@ export function SalesPipelinePanel() {
               <div className="flex-1 space-y-2.5">
                 {stageDeals.length === 0 ? (
                   <p className="rounded-[8px] border border-dashed border-[var(--fk-border-strong)] p-3 text-center text-[11px] text-[var(--fk-text-secondary)]">
-                    Kosong
+                    {isDropZone ? "Lepaskan di sini" : "Kosong"}
                   </p>
                 ) : (
                   stageDeals.map((deal) => {
                     const prevStage = DEAL_STAGE_ORDER[stageIdx - 1];
                     const nextStage = DEAL_STAGE_ORDER[stageIdx + 1];
+                    const src = SOURCE_META[deal.sumber ?? "manual"];
                     return (
                       <article
                         key={deal.id}
-                        className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3"
+                        draggable={canManage}
+                        onDragStart={(event) => {
+                          setDraggingId(deal.id);
+                          event.dataTransfer.setData("text/plain", deal.id);
+                          event.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDropTarget(null);
+                        }}
+                        className={`rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3 ${
+                          canManage ? "cursor-grab active:cursor-grabbing" : ""
+                        } ${draggingId === deal.id ? "opacity-60" : ""}`}
                       >
+                        <div className="mb-1.5 flex items-center justify-between gap-1">
+                          <Badge tone={src.tone}>{src.label}</Badge>
+                          {canManage ? (
+                            <IconDragHandle className="h-3.5 w-3.5 text-[var(--fk-text-secondary)]" />
+                          ) : null}
+                        </div>
                         <p className="text-[13px] font-semibold leading-snug text-[var(--fk-text-primary)]">
                           {deal.judul}
                         </p>
@@ -241,6 +349,15 @@ export function SalesPipelinePanel() {
                                 onClick={() => moveSalesDealStage(deal.id, nextStage)}
                               >
                                 Maju
+                              </Button>
+                            ) : null}
+                            {onOpenQuotation && stage === "penawaran" ? (
+                              <Button
+                                variant="ghost"
+                                className="min-h-[28px] px-2 py-0.5 text-[11px] text-[var(--fk-blue-700)] sm:min-h-[26px]"
+                                onClick={onOpenQuotation}
+                              >
+                                Penawaran
                               </Button>
                             ) : null}
                             <button

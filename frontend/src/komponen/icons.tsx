@@ -12,12 +12,15 @@ import {
   Check,
   CheckSquare,
   ClockCounterClockwise,
+  Code,
   Compass,
   Copy,
   CreditCard,
+  DotsSixVertical,
   DownloadSimple,
   FileText,
   GearSix,
+  Globe,
   House,
   ImageSquare,
   Kanban,
@@ -28,7 +31,10 @@ import {
   Palette,
   PaperPlaneRight,
   PencilSimple,
+  PlugsConnected,
   Plus,
+  Printer,
+  QrCode,
   Receipt,
   ShieldCheck,
   Sidebar,
@@ -211,4 +217,28 @@ export function IconTag({ className = "h-4 w-4", weight = "regular" }: IconProps
 
 export function IconPalette({ className = "h-4 w-4", weight = "regular" }: IconProps) {
   return <Palette className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconGlobe({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Globe className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconQrCode({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <QrCode className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconPlug({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <PlugsConnected className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconPrinter({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Printer className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconCode({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <Code className={className} weight={weight} aria-hidden="true" />;
+}
+
+export function IconDragHandle({ className = "h-4 w-4", weight = "regular" }: IconProps) {
+  return <DotsSixVertical className={className} weight={weight} aria-hidden="true" />;
 }

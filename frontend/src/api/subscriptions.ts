@@ -5,6 +5,7 @@ import type {
   SubscriptionStatus,
   TenantSubscription,
 } from "./types.ts";
+import { buildDefaultGrowthWorkbench } from "./growthWorkbench.ts";
 import { buildDefaultRoleModules } from "./roleModules.ts";
 import {
   buildDefaultIntegrations,
@@ -367,6 +368,15 @@ export function buildBlankBusinessWorkspace(input: {
       mainProduct: input.produkUtama.trim() || "Produk Utama",
       unitPrice: price,
       discountCap: cap,
+      promoCode,
+    }),
+    ...buildDefaultGrowthWorkbench({
+      idPrefix: input.id,
+      modelBisnis,
+      companyName: cleanName,
+      mainProduct: input.produkUtama.trim() || "Produk Utama",
+      unitPrice: price,
+      discountPct: promoDiscount,
       promoCode,
     }),
     ragSettings: createDefaultRagSettings(),

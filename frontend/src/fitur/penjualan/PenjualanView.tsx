@@ -18,6 +18,7 @@ import {
 } from "@/komponen/ui";
 import { SalesPipelinePanel } from "./SalesPipelinePanel";
 import { SalesQuotationPanel } from "./SalesQuotationPanel";
+import { WhatsappGatewayPanel } from "./WhatsappGatewayPanel";
 
 const SEGMENT_FILTERS: { key: CustomerSegment | "semua"; label: string }[] = [
   { key: "semua", label: "Semua" },
@@ -47,7 +48,9 @@ export function PenjualanView() {
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [segmentFilter, setSegmentFilter] = useState<CustomerSegment | "semua">("semua");
-  const [activeTab, setActiveTab] = useState<"crm" | "pipeline" | "quotation">("crm");
+  const [activeTab, setActiveTab] = useState<"inbox" | "pipeline" | "crm" | "quotation">(
+    "inbox",
+  );
   const [copiedReplyId, setCopiedReplyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -262,15 +265,20 @@ export function PenjualanView() {
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
+          { key: "inbox", label: "Inbox WA (Open-Source)" },
+          { key: "pipeline", label: "Kanban Deal" },
           { key: "crm", label: "CRM & Pesan WA" },
-          { key: "pipeline", label: "Pipeline Deal" },
           { key: "quotation", label: "Penawaran (Quotation)" },
         ]}
       />
 
-      {activeTab === "pipeline" ? (
+      {activeTab === "inbox" ? (
+        <div role="tabpanel" aria-labelledby="sales-tab-inbox">
+          <WhatsappGatewayPanel onOpenKanban={() => setActiveTab("pipeline")} />
+        </div>
+      ) : activeTab === "pipeline" ? (
         <div role="tabpanel" aria-labelledby="sales-tab-pipeline">
-          <SalesPipelinePanel />
+          <SalesPipelinePanel onOpenQuotation={() => setActiveTab("quotation")} />
         </div>
       ) : activeTab === "quotation" ? (
         <div role="tabpanel" aria-labelledby="sales-tab-quotation">

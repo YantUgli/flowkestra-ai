@@ -45,12 +45,17 @@ export function PersetujuanView() {
     convertQuotationToInvoice,
     invoices,
     markInvoicePaid,
+    leadWidget,
+    waGateway,
+    landingPage,
+    automationRules,
+    toggleAutomationRule,
     runCopilotPrompt,
     viewMode,
     setViewMode,
   } = useAppState();
   const [note, setNote] = useState("");
-  const [activeTab, setActiveTab] = useState<"brief" | "antrean">("brief");
+  const [activeTab, setActiveTab] = useState<"brief" | "antrean" | "automasi">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const pendingAssets = creativeAssets.filter((a) => a.status === "menunggu_tinjau");
@@ -159,10 +164,104 @@ export function PersetujuanView() {
         tabs={[
           { key: "brief", label: "Persetujuan Brief" },
           { key: "antrean", label: "Antrean Lintas Divisi", count: crossQueueCount },
+          { key: "automasi", label: "Aturan Automasi" },
         ]}
       />
 
-      {activeTab === "antrean" ? (
+      {activeTab === "automasi" ? (
+        <div role="tabpanel" aria-labelledby="persetujuan-tab-automasi" className="space-y-4">
+          <Card flat className="p-0 sm:p-0">
+            <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="px-5 py-3.5">
+                <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                  Lead masuk dari Widget
+                </p>
+                <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+                  {leadWidget.jumlahLeadMasuk}
+                </p>
+              </div>
+              <div className="px-5 py-3.5">
+                <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                  Gateway WA ({waGateway.engine})
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[var(--fk-text-primary)]">
+                  {waGateway.status === "terhubung"
+                    ? "Terhubung"
+                    : waGateway.status === "menunggu_qr"
+                      ? "Menunggu QR"
+                      : "Terputus"}
+                </p>
+              </div>
+              <div className="px-5 py-3.5">
+                <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                  Landing Page AI
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[var(--fk-text-primary)]">
+                  /{landingPage.slug} ({landingPage.status === "terbit" ? "Terbit" : "Draf"})
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="divide-y divide-[var(--fk-border-default)] p-0 sm:p-0">
+            {[
+              {
+                key: "widgetKeKanbanOtomatis" as const,
+                judul: "Widget Lead Capture otomatis buat kartu Kanban Sales",
+                desc: "Setiap prospek yang mengisi form di Landing Page AI atau kode embed langsung muncul di CRM, Inbox WA, dan papan Kanban.",
+              },
+              {
+                key: "waWebhookSinkronKontak" as const,
+                judul: "Webhook WhatsApp masuk otomatis sinkron ke kontak CRM",
+                desc: "Saat pesan webhook diterima dari WAHA/Evolution API/Baileys, nama pengirim dicatat sebagai kontak CRM.",
+              },
+              {
+                key: "invoiceLunasKeArusKas" as const,
+                judul: "Invoice ditandai lunas otomatis tercatat di Arus Kas",
+                desc: "Saat Finance/Owner menandai lunas faktur, nominal otomatis ditambahkan ke kas masuk kategori Penjualan.",
+              },
+            ].map((rule) => {
+              const on = automationRules[rule.key];
+              return (
+                <div
+                  key={rule.key}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-[var(--fk-text-primary)]">
+                      {rule.judul}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                      {rule.desc}
+                    </p>
+                  </div>
+                  <Button
+                    variant={on ? "primary" : "secondary"}
+                    disabled={!isOwner}
+                    aria-pressed={on}
+                    className="min-h-[34px] shrink-0 px-3 text-xs sm:min-h-[32px]"
+                    onClick={() => toggleAutomationRule(rule.key)}
+                  >
+                    {on ? "Aktif" : "Nonaktif"}
+                  </Button>
+                </div>
+              );
+            })}
+
+            <div className="flex flex-col gap-2 bg-[var(--fk-bg-secondary)] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--fk-text-primary)]">
+                  Batas Keamanan NFR-01: Persetujuan &amp; Kirim Pesan Tetap Manual
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                  AI tidak pernah menyetujui brief, mengirim WhatsApp massal, atau mengunggah konten tanpa klik manusia.
+                </p>
+              </div>
+              <Badge tone="growth">Terkunci Aktif</Badge>
+            </div>
+          </Card>
+        </div>
+      ) : activeTab === "antrean" ? (
         <div
           role="tabpanel"
           aria-labelledby="persetujuan-tab-antrean"

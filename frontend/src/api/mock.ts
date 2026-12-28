@@ -24,6 +24,7 @@ import type {
   TaskItem,
   TenantSubscription,
 } from "./types.ts";
+import { buildDefaultGrowthWorkbench } from "./growthWorkbench.ts";
 import { buildDefaultRoleModules } from "./roleModules.ts";
 import {
   buildDefaultIntegrations,
@@ -677,6 +678,15 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       discountCap: 15,
       promoCode: "GLOW10",
     }),
+    ...buildDefaultGrowthWorkbench({
+      idPrefix: "bc",
+      modelBisnis: "b2c",
+      companyName: "Brand Contoh",
+      mainProduct: "Serum Contoh 30 ml",
+      unitPrice: 129000,
+      discountPct: 10,
+      promoCode: "GLOW10",
+    }),
     ragSettings: createDefaultRagSettings(),
     ragDocuments: buildDefaultRagDocuments(
       "Brand Contoh",
@@ -959,6 +969,15 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       mainProduct: "Kopi Susu Gula Aren 1 Liter",
       unitPrice: 85000,
       discountCap: 20,
+      promoCode: "NGOPIDULU",
+    }),
+    ...buildDefaultGrowthWorkbench({
+      idPrefix: "kn",
+      modelBisnis: "umkm",
+      companyName: "Kopi Nusantara",
+      mainProduct: "Kopi Susu Gula Aren 1 Liter",
+      unitPrice: 85000,
+      discountPct: 15,
       promoCode: "NGOPIDULU",
     }),
     ragSettings: createDefaultRagSettings(),
@@ -1266,6 +1285,15 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       mainProduct: "Paket Karton Food-Grade 100 pcs",
       unitPrice: 2400000,
       discountCap: 12,
+      promoCode: "ARTHA10",
+    }),
+    ...buildDefaultGrowthWorkbench({
+      idPrefix: "as",
+      modelBisnis: "b2b",
+      companyName: "Artha Solusi",
+      mainProduct: "Paket Karton Food-Grade 100 pcs",
+      unitPrice: 2400000,
+      discountPct: 10,
       promoCode: "ARTHA10",
     }),
     ragSettings: createDefaultRagSettings(),

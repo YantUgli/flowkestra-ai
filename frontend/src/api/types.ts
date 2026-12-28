@@ -353,6 +353,8 @@ export type DealStage =
   | "negosiasi"
   | "menang";
 
+export type DealSource = "manual" | "widget_lp" | "whatsapp_inbox";
+
 export interface SalesDealItem {
   id: string;
   judul: string;
@@ -363,6 +365,7 @@ export interface SalesDealItem {
   probabilitasPersen: number;
   targetTutup: string;
   catatan: string;
+  sumber?: DealSource;
 }
 
 export interface SalesQuotationItem {
@@ -469,6 +472,79 @@ export interface CashflowEntryItem {
   nominalRupiah: number;
 }
 
+export type WaGatewayEngine = "waha" | "evolution_api" | "baileys";
+
+export interface WaGatewayConfig {
+  engine: WaGatewayEngine;
+  baseUrl: string;
+  sessionName: string;
+  apiKey: string;
+  webhookUrl: string;
+  status: "terputus" | "menunggu_qr" | "terhubung";
+  nomorTerhubung: string;
+  lastEventAt: string | null;
+}
+
+export interface WaInboxMessage {
+  id: string;
+  arah: "masuk" | "keluar";
+  teks: string;
+  waktu: string;
+  statusKirim?: "diterima" | "terkirim_manual";
+}
+
+export interface WaInboxThread {
+  id: string;
+  nama: string;
+  nomorMask: string;
+  label: string;
+  belumDibaca: number;
+  dealId?: string;
+  pesan: WaInboxMessage[];
+}
+
+export type LandingTemplateType = "b2c_promo" | "umkm_katalog" | "b2b_solusi";
+
+export interface LandingPageDraft {
+  judulHalaman: string;
+  slug: string;
+  template: LandingTemplateType;
+  status: "draf" | "terbit";
+  variasiAktif: "A" | "B";
+  headlineA: string;
+  headlineB: string;
+  subheadline: string;
+  badgePromo: string;
+  manfaat: string[];
+  ctaLabel: string;
+  testimoni: string;
+  warnaAksen: string;
+  pasangWidgetAktif: boolean;
+  terakhirDiubahOleh: "ai" | "pengguna";
+}
+
+export type LeadWidgetType = "form_inline" | "floating_wa" | "promo_bar";
+
+export interface LeadWidgetConfig {
+  aktif: boolean;
+  pasangDiLandingPage: boolean;
+  tipe: LeadWidgetType;
+  judul: string;
+  deskripsi: string;
+  teksTombol: string;
+  targetTahapKanban: "prospek" | "kualifikasi";
+  mintaEmail: boolean;
+  mintaPerusahaan: boolean;
+  pesanSukses: string;
+  jumlahLeadMasuk: number;
+}
+
+export interface AutomationRulesState {
+  widgetKeKanbanOtomatis: boolean;
+  waWebhookSinkronKontak: boolean;
+  invoiceLunasKeArusKas: boolean;
+}
+
 export interface BusinessWorkspace {
   id: string;
   nama: string;
@@ -503,6 +579,11 @@ export interface BusinessWorkspace {
   quickReplies: QuickReplyTemplate[];
   invoices: FinanceInvoiceItem[];
   cashflowEntries: CashflowEntryItem[];
+  waGateway: WaGatewayConfig;
+  waThreads: WaInboxThread[];
+  landingPage: LandingPageDraft;
+  leadWidget: LeadWidgetConfig;
+  automationRules: AutomationRulesState;
   ragSettings: RagSettings;
   ragDocuments: RagDocumentItem[];
   integrations: ChannelIntegrationItem[];

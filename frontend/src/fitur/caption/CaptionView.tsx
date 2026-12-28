@@ -19,6 +19,7 @@ import {
   WorkspaceTabs,
 } from "@/komponen/ui";
 import { ContentCalendarPanel, PromoCatalogPanel } from "./MarketingModulesPanel";
+import { MarketingWidgetPanel } from "./MarketingWidgetPanel";
 
 const PLATFORMS: { key: CaptionPlatform; label: string }[] = [
   { key: "instagram", label: "Instagram" },
@@ -359,7 +360,9 @@ export function CaptionView() {
   } = useAppState();
   const [errorText, setErrorText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [activeTab, setActiveTab] = useState<"caption" | "kalender" | "promo">("caption");
+  const [activeTab, setActiveTab] = useState<"caption" | "widget" | "kalender" | "promo">(
+    "caption",
+  );
 
   const isMarketing = activeRole === "marketing";
   const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
@@ -452,12 +455,17 @@ export function CaptionView() {
         onChange={setActiveTab}
         tabs={[
           { key: "caption", label: "Caption & Guardrail" },
+          { key: "widget", label: "Widget & UTM" },
           { key: "kalender", label: "Kalender Konten" },
           { key: "promo", label: "Promo & Voucher" },
         ]}
       />
 
-      {activeTab === "kalender" ? (
+      {activeTab === "widget" ? (
+        <div role="tabpanel" aria-labelledby="marketing-tab-widget">
+          <MarketingWidgetPanel />
+        </div>
+      ) : activeTab === "kalender" ? (
         <div role="tabpanel" aria-labelledby="marketing-tab-kalender">
           <ContentCalendarPanel />
         </div>
