@@ -28,7 +28,6 @@ import {
   IconImage,
   IconMic,
   IconSend,
-  IconSparkle,
   IconTrash,
 } from "./icons";
 import { TransitionLink } from "./TransitionLink";
@@ -671,18 +670,16 @@ export function AiCopilotPanel({
       {/* Header */}
       <div className="border-b border-[var(--fk-border-default)] px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden="true"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)]"
-            >
-              <IconSparkle className="h-4 w-4" />
-            </span>
+              className="h-2 w-2 shrink-0 rounded-full bg-[var(--fk-green-500)]"
+            />
             <div className="min-w-0">
-              <h2 className="text-[15px] font-bold leading-tight text-[var(--fk-text-primary)]">
+              <h2 className="text-[14px] font-semibold leading-tight text-[var(--fk-text-primary)]">
                 Asisten AI
               </h2>
-              <p className="truncate text-xs text-[var(--fk-text-secondary)]">
+              <p className="truncate text-[11px] text-[var(--fk-text-secondary)]">
                 {companyName}
               </p>
             </div>
@@ -780,11 +777,11 @@ export function AiCopilotPanel({
               </div>
 
               {msg.langkahTool && msg.langkahTool.length > 0 ? (
-                <details className="w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 py-1.5 text-xs">
-                  <summary className="cursor-pointer font-medium text-[var(--fk-purple-text)]">
+                <details className="w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 py-1.5 text-xs">
+                  <summary className="cursor-pointer font-medium text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]">
                     {msg.langkahTool.length} langkah konteks selesai
                   </summary>
-                  <ol className="mt-1.5 space-y-1 border-t border-[var(--fk-border-default)] pt-1.5 pl-4 text-[var(--fk-text-secondary)]">
+                  <ol className="mt-1.5 space-y-1 border-l-2 border-[var(--fk-border-strong)] pl-3 text-[var(--fk-text-secondary)]">
                     {msg.langkahTool.map((step) => (
                       <li key={step} className="list-decimal">
                         {step}
@@ -875,7 +872,7 @@ export function AiCopilotPanel({
                 key={action.label}
                 type="button"
                 onClick={() => runCopilotPrompt(pathname, action.prompt)}
-                className="fk-interactive min-h-[34px] rounded-full border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-3 text-xs font-semibold text-[var(--fk-purple-text)] hover:opacity-90"
+                className="fk-interactive min-h-[34px] rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)]"
               >
                 {action.label}
               </button>
@@ -902,7 +899,7 @@ export function AiCopilotPanel({
                 <button
                   type="button"
                   onClick={handleAttachDemoVoice}
-                  className="fk-interactive min-h-[32px] rounded-[8px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-2.5 text-xs font-semibold text-[var(--fk-purple-text)] hover:opacity-90"
+                  className="fk-interactive min-h-[32px] rounded-[6px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-subtle)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-card)]"
                 >
                   Audio contoh (tanpa mic)
                 </button>
@@ -1062,12 +1059,12 @@ export function AiCopilotPanel({
           <div
             className={`fk-frame-outer border transition-colors ${
               isDragging
-                ? "border-dashed border-[var(--fk-purple-500)] bg-[var(--fk-purple-50)]"
+                ? "border-dashed border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)]"
                 : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] focus-within:border-[var(--fk-blue-600)]"
             }`}
           >
             {isDragging ? (
-              <p className="px-2 py-1 text-xs font-semibold text-[var(--fk-purple-text)]">
+              <p className="px-2 py-1 text-xs font-medium text-[var(--fk-blue-700)]">
                 Lepas gambar di sini untuk melampirkan
               </p>
             ) : null}
@@ -1103,7 +1100,7 @@ export function AiCopilotPanel({
                   <IconImage className="h-[18px] w-[18px]" />
                   <span className="hidden sm:inline">Gambar</span>
                   {stagedImages.length > 0 ? (
-                    <span className="font-numeric inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--fk-purple-600)] px-1 text-[10px] font-bold text-white">
+                    <span className="font-numeric inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--fk-blue-600)] px-1 text-[10px] font-bold text-white">
                       {stagedImages.length}
                     </span>
                   ) : null}
@@ -1124,9 +1121,9 @@ export function AiCopilotPanel({
 
               <Button
                 type="submit"
-                variant="ai"
+                variant="primary"
                 disabled={!canSend}
-                className="fk-frame-inner min-h-[38px] px-3.5 text-xs"
+                className="fk-frame-inner min-h-[34px] px-3 text-xs"
               >
                 <IconSend className="h-3.5 w-3.5" />
                 <span>Kirim</span>
@@ -1147,7 +1144,7 @@ export function AiCopilotPanel({
         onClick={(event) => {
           if (event.target === lightboxRef.current) setLightboxImage(null);
         }}
-        className="fk-squircle m-auto max-h-[88svh] w-[min(680px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-4 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+        className="m-auto max-h-[88svh] w-[min(680px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-4 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
       >
         {lightboxImage ? (
           <div className="space-y-3">

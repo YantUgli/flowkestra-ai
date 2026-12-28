@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const PARTICIPANT_ROLES: Role[] = ["owner", "kreatif", "marketing", "sales", "finance"];
@@ -67,7 +66,6 @@ export function MeetingView() {
               )
             }
           >
-            <IconSparkle className="h-4 w-4" />
             <span>Rangkum ke notulen AI</span>
           </Button>
         }
@@ -109,12 +107,11 @@ export function MeetingView() {
             </h2>
             <Button
               variant="secondary"
-              className="min-h-[36px] px-3 text-xs"
+              className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
               onClick={() =>
                 runCopilotPrompt("/meeting", "Tambahkan agenda usulan rapat")
               }
             >
-              <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
               <span>Tambah agenda AI</span>
             </Button>
           </div>

@@ -8,7 +8,6 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function PersetujuanView() {
@@ -90,7 +89,6 @@ export function PersetujuanView() {
                 )
               }
             >
-              <IconSparkle className="h-4 w-4" />
               <span>Ringkas kelayakan AI</span>
             </Button>
             <Button variant="secondary" disabled={!isKreatif} onClick={handleNewVersion}>
@@ -116,7 +114,7 @@ export function PersetujuanView() {
       ) : null}
 
       <div
-        className="fk-frame-outer mb-6 inline-flex flex-wrap gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+        className="mb-5 inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
         role="tablist"
         aria-label="Versi brief"
       >
@@ -129,9 +127,9 @@ export function PersetujuanView() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveBriefIndex(index)}
-              className={`fk-frame-inner fk-interactive inline-flex min-h-[40px] items-center gap-2 px-3.5 text-sm font-semibold ${
+              className={`fk-interactive inline-flex min-h-[34px] items-center gap-2 rounded-[6px] px-3 text-[13px] font-medium ${
                 active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -144,9 +142,8 @@ export function PersetujuanView() {
 
       <div className="space-y-6">
         {briefAiFeasibility ? (
-          <Card className="border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)]">
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--fk-purple-text)]">
-              <IconSparkle className="h-4 w-4" />
+          <Card className="border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fk-text-primary)]">
               <span>Ringkasan kelayakan AI</span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-primary)]">

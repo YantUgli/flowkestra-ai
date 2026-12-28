@@ -9,7 +9,6 @@ import {
   MOCK_ERROR_BRIEF_INCOMPLETE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function BriefView() {
@@ -122,7 +121,6 @@ export function BriefView() {
               variant="ai"
               onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
             >
-              <IconSparkle className="h-4 w-4" />
               <span>Isi anggaran pakai AI</span>
             </Button>
             <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
@@ -223,7 +221,7 @@ export function BriefView() {
           <h2 className="mb-3 text-base font-bold text-[var(--fk-text-primary)]">
             Riwayat penyusunan brief
           </h2>
-          <ol className="mb-4 space-y-1.5 text-sm text-[var(--fk-purple-text)]">
+          <ol className="mb-4 space-y-1.5 text-[13px] text-[var(--fk-text-secondary)]">
             {streamSteps.map((step) => (
               <li key={step.urutan}>
                 <span className="font-numeric font-semibold">{step.urutan}.</span>{" "}

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const CATEGORIES = [
@@ -73,14 +72,13 @@ export function RiwayatView() {
               runCopilotPrompt("/riwayat", "Ringkas audit log aktivitas terbaru")
             }
           >
-            <IconSparkle className="h-4 w-4" />
             <span>Ringkas jejak AI</span>
           </Button>
         }
       />
 
       <div
-        className="fk-frame-outer mb-6 flex flex-wrap gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+        className="mb-5 inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
         role="group"
         aria-label="Saring kategori riwayat"
       >
@@ -92,9 +90,9 @@ export function RiwayatView() {
               type="button"
               onClick={() => setFilter(item.value)}
               aria-pressed={active}
-              className={`fk-frame-inner fk-interactive min-h-[40px] whitespace-nowrap px-3.5 text-sm font-semibold ${
+              className={`fk-interactive min-h-[34px] whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium ${
                 active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >

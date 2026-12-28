@@ -195,7 +195,7 @@ export function MasukView() {
             <div
               role="tablist"
               aria-label="Pilih masuk atau daftar akun"
-              className="fk-frame-outer mb-6 grid grid-cols-2 gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+              className="mb-5 grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
             >
               <button
                 type="button"
@@ -205,9 +205,9 @@ export function MasukView() {
                   setTab("masuk");
                   setErrorText(null);
                 }}
-                className={`fk-frame-inner fk-interactive min-h-[42px] text-sm font-semibold ${
+                className={`fk-interactive min-h-[36px] rounded-[6px] text-[13px] font-medium ${
                   tab === "masuk"
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                     : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
                 }`}
               >
@@ -221,9 +221,9 @@ export function MasukView() {
                   setTab("daftar");
                   setErrorText(null);
                 }}
-                className={`fk-frame-inner fk-interactive min-h-[42px] text-sm font-semibold ${
+                className={`fk-interactive min-h-[36px] rounded-[6px] text-[13px] font-medium ${
                   tab === "daftar"
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                     : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
                 }`}
               >

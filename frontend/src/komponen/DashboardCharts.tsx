@@ -1,0 +1,292 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type {
+  FunnelComparisonPoint,
+  TrendPoint,
+} from "@/api/dashboardMetrics";
+
+const subscribeNoop = () => () => {};
+const getClientTrue = () => true;
+const getServerFalse = () => false;
+
+interface TooltipPayloadEntry {
+  name?: string;
+  value?: number;
+  color?: string;
+  payload?: FunnelComparisonPoint;
+}
+
+function TrendTooltipContent({
+  active,
+  payload,
+  label,
+  seriesOneLabel,
+  seriesTwoLabel,
+}: {
+  active?: boolean;
+  payload?: TooltipPayloadEntry[];
+  label?: string;
+  seriesOneLabel: string;
+  seriesTwoLabel: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const first = payload[0];
+  const second = payload[1];
+  return (
+    <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-elevated)] px-3 py-2 text-xs shadow-[var(--fk-shadow-float)]">
+      <p className="font-semibold text-[var(--fk-text-primary)]">{label}</p>
+      <div className="mt-1.5 space-y-1">
+        {first ? (
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[var(--fk-text-secondary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: "var(--fk-chart-series-1)" }}
+              />
+              {seriesOneLabel}
+            </span>
+            <span className="font-numeric font-medium text-[var(--fk-text-primary)]">
+              {new Intl.NumberFormat("id-ID").format(first.value ?? 0)}
+            </span>
+          </div>
+        ) : null}
+        {second ? (
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-[var(--fk-text-secondary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: "var(--fk-chart-series-2)" }}
+              />
+              {seriesTwoLabel}
+            </span>
+            <span className="font-numeric font-medium text-[var(--fk-text-primary)]">
+              {new Intl.NumberFormat("id-ID").format(second.value ?? 0)}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function FunnelTooltipContent({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: TooltipPayloadEntry[];
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  const statusLabel =
+    row.status === "tercapai"
+      ? "Tercapai"
+      : row.status === "tidak_tercapai"
+        ? "Di bawah target"
+        : "Belum dapat dinilai";
+  return (
+    <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-elevated)] px-3 py-2 text-xs shadow-[var(--fk-shadow-float)]">
+      <p className="font-semibold text-[var(--fk-text-primary)]">{row.label}</p>
+      <p className="font-numeric mt-1 text-[var(--fk-text-primary)]">
+        {new Intl.NumberFormat("id-ID").format(row.hasil)} /{" "}
+        {new Intl.NumberFormat("id-ID").format(row.target)} ({row.capaianPersen}%)
+      </p>
+      <p className="mt-0.5 text-[var(--fk-text-secondary)]">{statusLabel}</p>
+    </div>
+  );
+}
+
+export function TrendAreaChart({
+  data,
+  seriesOneLabel = "Klik WA",
+  seriesTwoLabel = "Pesanan",
+  heightClass = "h-[236px]",
+}: {
+  data: TrendPoint[];
+  seriesOneLabel?: string;
+  seriesTwoLabel?: string;
+  heightClass?: string;
+}) {
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    getClientTrue,
+    getServerFalse,
+  );
+
+  if (!mounted) {
+    return (
+      <div
+        className={`${heightClass} w-full animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  return (
+    <div className={`${heightClass} w-full min-w-0`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart
+          data={data}
+          margin={{ top: 8, right: 10, left: -16, bottom: 0 }}
+        >
+          <CartesianGrid
+            stroke="var(--fk-chart-grid)"
+            strokeDasharray="3 3"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="label"
+            axisLine={false}
+            tickLine={false}
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            allowDecimals={false}
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <Tooltip
+            content={
+              <TrendTooltipContent
+                seriesOneLabel={seriesOneLabel}
+                seriesTwoLabel={seriesTwoLabel}
+              />
+            }
+          />
+          <Area
+            type="monotone"
+            dataKey="klikWa"
+            name={seriesOneLabel}
+            stroke="var(--fk-chart-series-1)"
+            strokeWidth={2}
+            fill="var(--fk-chart-series-1)"
+            fillOpacity={0.12}
+            activeDot={{ r: 4, strokeWidth: 0, fill: "var(--fk-chart-series-1)" }}
+          />
+          <Area
+            type="monotone"
+            dataKey="order"
+            name={seriesTwoLabel}
+            stroke="var(--fk-chart-series-2)"
+            strokeWidth={2}
+            fill="var(--fk-chart-series-2)"
+            fillOpacity={0.1}
+            activeDot={{ r: 4, strokeWidth: 0, fill: "var(--fk-chart-series-2)" }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function FunnelTargetBarChart({
+  data,
+  heightClass = "h-[236px]",
+}: {
+  data: FunnelComparisonPoint[];
+  heightClass?: string;
+}) {
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    getClientTrue,
+    getServerFalse,
+  );
+
+  if (!mounted) {
+    return (
+      <div
+        className={`${heightClass} w-full animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  const maxVal = Math.max(
+    120,
+    ...data.map((d) => Math.ceil(d.capaianPersen / 20) * 20),
+  );
+
+  return (
+    <div className={`${heightClass} w-full min-w-0`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          margin={{ top: 8, right: 10, left: -12, bottom: 0 }}
+          barCategoryGap="28%"
+        >
+          <CartesianGrid
+            stroke="var(--fk-chart-grid)"
+            strokeDasharray="3 3"
+            vertical={false}
+          />
+          <XAxis
+            dataKey="label"
+            axisLine={false}
+            tickLine={false}
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+            }}
+          />
+          <YAxis
+            domain={[0, maxVal]}
+            axisLine={false}
+            tickLine={false}
+            unit="%"
+            tick={{
+              fill: "var(--fk-chart-axis)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--fk-bg-subtle)", opacity: 0.55 }}
+            content={<FunnelTooltipContent />}
+          />
+          <ReferenceLine
+            y={100}
+            stroke="var(--fk-border-strong)"
+            strokeDasharray="4 3"
+          />
+          <Bar dataKey="capaianPersen" radius={[4, 4, 0, 0]} maxBarSize={56}>
+            {data.map((entry) => {
+              const fill =
+                entry.status === "tercapai"
+                  ? "var(--fk-chart-good)"
+                  : entry.status === "tidak_tercapai"
+                    ? "var(--fk-chart-bad)"
+                    : "var(--fk-chart-muted)";
+              return <Cell key={entry.tahap} fill={fill} />;
+            })}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

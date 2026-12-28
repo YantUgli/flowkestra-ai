@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const TARGET_ROLES: { value: Role | "semua"; label: string }[] = [
@@ -206,10 +205,9 @@ export function SubAgentView() {
             </div>
             <Button
               variant="secondary"
-              className="min-h-[36px] shrink-0 px-3 text-xs"
+              className="min-h-[34px] shrink-0 px-3 text-xs sm:min-h-[32px]"
               onClick={handleFillTemplateWithAi}
             >
-              <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
               <span>Isi templat AI</span>
             </Button>
           </div>

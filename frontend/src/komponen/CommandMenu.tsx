@@ -245,7 +245,7 @@ export function CommandMenu({
     <dialog
       ref={dialogRef}
       aria-labelledby="cmd-menu-label"
-      className="fk-squircle m-auto mt-[10svh] w-[min(540px,92dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+      className="m-auto mt-[10svh] w-[min(540px,92dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
     >
       <div className="flex items-center gap-2 border-b border-[var(--fk-border-default)] px-4 py-3">
         <label id="cmd-menu-label" htmlFor="cmd-menu-input" className="sr-only">

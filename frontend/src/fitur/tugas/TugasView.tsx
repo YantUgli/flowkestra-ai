@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function TugasView() {
@@ -71,14 +70,13 @@ export function TugasView() {
               )
             }
           >
-            <IconSparkle className="h-4 w-4" />
             <span>Susun prioritas pakai AI</span>
           </Button>
         }
       />
 
       <div
-        className="fk-frame-outer mb-6 inline-flex gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+        className="mb-5 inline-flex gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
         role="tablist"
         aria-label="Ruang peran"
       >
@@ -91,9 +89,9 @@ export function TugasView() {
               role="tab"
               aria-selected={active}
               onClick={() => setTabRole(role)}
-              className={`fk-frame-inner fk-interactive min-h-[40px] px-4 text-sm font-semibold ${
+              className={`fk-interactive min-h-[34px] rounded-[6px] px-3.5 text-[13px] font-medium ${
                 active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >

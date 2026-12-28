@@ -51,7 +51,7 @@ export function UndoToast() {
       onBlurCapture={() => {
         pausedRef.current = false;
       }}
-      className="fk-safe-toast fk-fade-group fk-toast-enter fk-squircle fixed z-50 flex items-center justify-between gap-3 rounded-[14px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-3 text-sm text-[#F8FAFC] shadow-[var(--fk-shadow-float)] sm:max-w-[440px]"
+      className="fk-safe-toast fk-fade-group fk-toast-enter fixed z-50 flex items-center justify-between gap-3 rounded-[10px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-2.5 text-[13px] text-[#F8FAFC] shadow-[var(--fk-shadow-float)] sm:max-w-[440px]"
     >
       <p className="min-w-0 leading-snug">{toast.message}</p>
       <div className="flex shrink-0 items-center gap-1.5">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { buildFunnelComparisonData } from "@/api/dashboardMetrics";
 import {
   EVALUATION_STAGE_LABELS,
   EVALUATION_STATUS_META,
@@ -9,11 +10,12 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
+import { FunnelTargetBarChart } from "@/komponen/DashboardCharts";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 export function EvaluasiView() {
   const {
+    activeBusiness,
     activeRole,
     links,
     addLink,
@@ -28,6 +30,11 @@ export function EvaluasiView() {
 
   const isMarketing = activeRole === "marketing";
   const isOwner = activeRole === "owner";
+
+  const funnelData = useMemo(
+    () => buildFunnelComparisonData(activeBusiness),
+    [activeBusiness],
+  );
 
   if (viewMode !== "normal") {
     return (
@@ -74,8 +81,7 @@ export function EvaluasiView() {
             disabled={!isOwner}
             onClick={generateEvaluationSummary}
           >
-            <IconSparkle className="h-4 w-4" />
-            <span>Buat ringkasan AI</span>
+            Buat ringkasan AI
           </Button>
         }
       />
@@ -83,70 +89,50 @@ export function EvaluasiView() {
       {errorText ? (
         <div
           role="alert"
-          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
+          className="mb-5 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-2.5 text-[13px] text-[var(--fk-red-700)]"
         >
           {errorText}
         </div>
       ) : null}
 
-      <div className="space-y-6">
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
-          <Card>
-            <div className="mb-4 border-b border-[var(--fk-border-default)] pb-4">
-              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
-                Target vs hasil campaign Desember
-              </h2>
-              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                {evaluation.campaign_id} · Status: Selesai
-              </p>
+      <div className="space-y-5">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+          <Card className="min-w-0">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  Target vs hasil campaign Desember (%)
+                </h2>
+                <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                  {evaluation.campaign_id} · Status: Selesai
+                </p>
+              </div>
             </div>
 
-            <div className="divide-y divide-[var(--fk-border-default)]">
+            <FunnelTargetBarChart data={funnelData} heightClass="h-[220px]" />
+
+            <div className="mt-4 divide-y divide-[var(--fk-border-default)] border-t border-[var(--fk-border-default)]">
               {evaluation.tahap.map((item) => {
                 const meta = EVALUATION_STATUS_META[item.status];
                 const info = EVALUATION_STAGE_LABELS[item.ukuran];
-                const widthPercent =
-                  item.hasil !== null && item.target > 0
-                    ? Math.min(100, Math.round((item.hasil / item.target) * 100))
-                    : 0;
-                const barColor =
-                  item.status === "tercapai"
-                    ? "var(--fk-green-700)"
-                    : item.status === "tidak_tercapai"
-                      ? "var(--fk-red-600)"
-                      : "var(--fk-blue-600)";
-
                 return (
-                  <div key={item.tahap} className="py-4 first:pt-1 last:pb-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-semibold tracking-[0.05em] text-[var(--fk-text-secondary)] uppercase">
-                          {item.tahap}
-                        </p>
-                        <h3 className="font-sans text-base font-semibold text-[var(--fk-text-primary)]">
-                          {info.judul}
-                        </h3>
-                      </div>
-                      <Badge tone={meta.tone}>{meta.label}</Badge>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                      <span className="font-numeric text-lg font-medium text-[var(--fk-text-primary)]">
-                        {formatNumberId(item.hasil)} {info.satuan}
+                  <div
+                    key={item.tahap}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px]"
+                  >
+                    <div>
+                      <span className="font-numeric mr-2 text-xs text-[var(--fk-text-secondary)]">
+                        {item.tahap}
                       </span>
+                      <span className="font-medium text-[var(--fk-text-primary)]">
+                        {info.judul}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
                       <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                        Target {formatNumberId(item.target)} {info.satuan}
+                        {formatNumberId(item.hasil)} / {formatNumberId(item.target)} {info.satuan}
                       </span>
-                    </div>
-
-                    <div
-                      aria-hidden="true"
-                      className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--fk-bg-subtle)]"
-                    >
-                      <div
-                        className="h-full rounded-full transition-[width] duration-300 ease-out"
-                        style={{ width: `${widthPercent}%`, backgroundColor: barColor }}
-                      />
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
                     </div>
                   </div>
                 );
@@ -154,29 +140,29 @@ export function EvaluasiView() {
             </div>
           </Card>
 
-          <div className="space-y-6">
+          <div className="space-y-4">
             <Card dark>
-              <p className="text-xs font-semibold tracking-[0.06em] text-[var(--fk-text-secondary)] uppercase">
+              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
                 Omzet campaign Desember
               </p>
-              <p className="font-numeric mt-2 text-3xl font-medium text-[var(--fk-text-primary)]">
+              <p className="font-numeric mt-1.5 text-2xl font-medium text-[var(--fk-text-primary)]">
                 {formatRupiah(evaluation.omzet)}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
                 Dari order berkode promo pada laporan evaluasi Desember.
               </p>
             </Card>
 
             <Card flat>
-              <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
                 Ringkasan evaluasi
               </h2>
               {evaluation.penjelasan ? (
-                <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-primary)]">
+                <p className="mt-2 text-[13px] leading-relaxed text-[var(--fk-text-primary)]">
                   {evaluation.penjelasan}
                 </p>
               ) : (
-                <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-secondary)]">
+                <p className="mt-2 text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
                   {isOwner
                     ? "Klik Buat ringkasan AI di atas untuk menyusun penjelasan dari angka evaluasi."
                     : "Ganti peran ke Owner untuk membuat ringkasan AI."}
@@ -187,22 +173,22 @@ export function EvaluasiView() {
         </div>
 
         <Card>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
+              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
                 Tautan campaign (MOFU)
               </h2>
-              <p className="mt-0.5 text-sm text-[var(--fk-text-secondary)]">
+              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
                 Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke WhatsApp.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
-              <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
+              <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
                 {links.length} tautan
               </span>
               <Button
                 variant="secondary"
-                className="min-h-[36px] px-3 text-xs"
+                className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
                 onClick={() =>
                   runCopilotPrompt(
                     "/evaluasi",
@@ -210,34 +196,33 @@ export function EvaluasiView() {
                   )
                 }
               >
-                <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
-                <span>Usulkan tautan AI</span>
+                Usulkan tautan AI
               </Button>
             </div>
           </div>
 
           <div
-            className="fk-table-region"
+            className="fk-table-region rounded-[8px] border border-[var(--fk-border-default)]"
             tabIndex={0}
             role="region"
             aria-labelledby="tautan-table-caption"
           >
-            <table className="fk-table text-left text-sm">
+            <table className="fk-table text-left text-[13px]">
               <caption id="tautan-table-caption" className="sr-only">
                 Daftar tautan campaign per kanal
               </caption>
               <thead>
-                <tr className="border-b border-[var(--fk-border-default)] text-xs font-semibold text-[var(--fk-text-secondary)]">
-                  <th scope="col" className="py-3 pr-4">
+                <tr className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-xs font-medium text-[var(--fk-text-secondary)]">
+                  <th scope="col" className="px-4 py-2.5">
                     Kanal
                   </th>
-                  <th scope="col" className="py-3 pr-4">
+                  <th scope="col" className="px-4 py-2.5">
                     Kode tautan
                   </th>
-                  <th scope="col" className="py-3 pr-4">
+                  <th scope="col" className="px-4 py-2.5">
                     Tujuan
                   </th>
-                  <th scope="col" className="py-3 text-right">
+                  <th scope="col" className="px-4 py-2.5 text-right">
                     Kunjungan
                   </th>
                 </tr>
@@ -248,22 +233,25 @@ export function EvaluasiView() {
                     <th
                       scope="row"
                       data-label="Kanal"
-                      className="py-3 pr-4 font-semibold text-[var(--fk-text-primary)]"
+                      className="px-4 py-3 font-medium text-[var(--fk-text-primary)]"
                     >
                       {link.kanal}
                     </th>
                     <td
                       data-label="Kode tautan"
-                      className="font-numeric py-3 pr-4 text-[var(--fk-text-primary)]"
+                      className="font-numeric px-4 py-3 text-[var(--fk-text-primary)]"
                     >
                       /t/{link.kode}
                     </td>
-                    <td data-label="Tujuan" className="py-3 pr-4 text-[var(--fk-text-secondary)]">
+                    <td
+                      data-label="Tujuan"
+                      className="px-4 py-3 text-[var(--fk-text-secondary)]"
+                    >
                       {link.tujuan === "whatsapp" ? "WhatsApp" : "Halaman promo"}
                     </td>
                     <td
                       data-label="Kunjungan"
-                      className="font-numeric py-3 text-right text-[var(--fk-text-secondary)]"
+                      className="font-numeric px-4 py-3 text-right text-[var(--fk-text-secondary)]"
                     >
                       {formatNumberId(link.kunjungan)}
                     </td>
@@ -275,7 +263,7 @@ export function EvaluasiView() {
 
           <form
             onSubmit={handleAddLink}
-            className="mt-5 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-4 sm:flex-row"
+            className="mt-4 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-4 sm:flex-row"
           >
             <label htmlFor="new-link-channel" className="sr-only">
               Nama kanal baru
@@ -287,7 +275,7 @@ export function EvaluasiView() {
               onChange={(event) => setKanalDraft(event.target.value)}
               disabled={!isMarketing}
               placeholder="Contoh: YouTube Shorts"
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
             <Button type="submit" variant="secondary" disabled={!isMarketing}>
               Buat tautan

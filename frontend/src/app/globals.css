@@ -107,24 +107,9 @@
   border-radius: var(--fk-radius-inner);
 }
 
-/* Smooth continuous corners where supported */
-@supports (corner-shape: squircle) {
-  .fk-squircle {
-    corner-shape: squircle;
-  }
-}
-
-/* Eased theme-consistent sidebar gradient */
+/* Flat sidebar surface without decorative multi-stop gradient */
 .fk-sidebar-eased {
   background-color: var(--fk-bg-sidebar);
-  background-image: linear-gradient(
-    180deg,
-    var(--fk-sidebar-stop-1) 0%,
-    var(--fk-sidebar-stop-2) 26%,
-    var(--fk-sidebar-stop-3) 52%,
-    var(--fk-sidebar-stop-4) 76%,
-    var(--fk-sidebar-stop-5) 100%
-  );
 }
 
 /* Fade overlapping elements together as one compositor group */

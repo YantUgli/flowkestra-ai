@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { AssetItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 function CaptionEditorForm({
@@ -186,7 +185,6 @@ export function CaptionView() {
               )
             }
           >
-            <IconSparkle className="h-4 w-4" />
             <span>Perbaiki pakai AI</span>
           </Button>
         }
@@ -239,7 +237,7 @@ export function CaptionView() {
               </div>
               <Button
                 variant="ai"
-                className="min-h-[38px] shrink-0 px-3 text-xs"
+                className="min-h-[36px] shrink-0 px-3 text-xs sm:min-h-[32px]"
                 onClick={() =>
                   runCopilotPrompt(
                     "/caption",
@@ -247,7 +245,6 @@ export function CaptionView() {
                   )
                 }
               >
-                <IconSparkle className="h-3.5 w-3.5" />
                 <span>Perbaiki ke 10% (AI)</span>
               </Button>
             </div>

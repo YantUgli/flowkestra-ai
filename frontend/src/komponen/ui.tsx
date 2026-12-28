@@ -6,11 +6,11 @@ import { IconAlert } from "./icons";
 export type BadgeTone = "plan" | "ai" | "alert" | "growth" | "neutral";
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
-  plan: "bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
-  ai: "bg-[var(--fk-purple-50)] text-[var(--fk-purple-text)]",
-  alert: "bg-[var(--fk-red-50)] text-[var(--fk-red-700)]",
-  growth: "bg-[var(--fk-green-50)] text-[var(--fk-green-text)]",
-  neutral: "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]",
+  plan: "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
+  ai: "border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] text-[var(--fk-purple-text)]",
+  alert: "border-[var(--fk-red-200)] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]",
+  growth: "border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)]",
+  neutral: "border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]",
 };
 
 const BADGE_MARK: Record<BadgeTone, string> = {
@@ -30,9 +30,9 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${BADGE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${BADGE_CLASSES[tone]}`}
     >
-      <span aria-hidden="true" className="text-[11px] leading-none">
+      <span aria-hidden="true" className="text-[10px] leading-none">
         {BADGE_MARK[tone]}
       </span>
       <span>{children}</span>
@@ -54,7 +54,7 @@ export function Card({
   if (dark) {
     return (
       <section
-        className={`fk-squircle rounded-[var(--fk-radius-card)] border border-[var(--fk-border-highlight)] bg-[var(--fk-bg-highlight)] p-5 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)] sm:p-6 ${className}`}
+        className={`rounded-[var(--fk-radius-card)] border border-[var(--fk-border-highlight)] bg-[var(--fk-bg-highlight)] p-4 text-[var(--fk-text-primary)] sm:p-5 ${className}`}
       >
         {children}
       </section>
@@ -62,10 +62,8 @@ export function Card({
   }
   return (
     <section
-      className={`fk-squircle rounded-[var(--fk-radius-card)] bg-[var(--fk-bg-card)] p-5 sm:p-6 ${
-        flat
-          ? "border border-[var(--fk-border-default)]"
-          : "border border-[var(--fk-border-default)] shadow-[var(--fk-shadow-card)]"
+      className={`rounded-[var(--fk-radius-card)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-4 sm:p-5 ${
+        flat ? "" : ""
       } ${className}`}
     >
       {children}
@@ -77,14 +75,14 @@ type ButtonVariant = "primary" | "secondary" | "ai" | "danger" | "ghost";
 
 const BUTTON_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--fk-green-700)] text-white shadow-[var(--fk-shadow-cta)] hover:bg-[var(--fk-green-800)] active:translate-y-[0.5px] active:bg-[#14532D] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
+    "border border-transparent bg-[var(--fk-blue-600)] text-white hover:bg-[#1d4ed8] active:bg-[#1e40af] disabled:border-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   secondary:
-    "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] border border-[var(--fk-border-default)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
-  ai: "bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
+    "border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] active:bg-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
+  ai: "border border-[var(--fk-border-strong)] bg-[var(--fk-bg-subtle)] text-[var(--fk-text-primary)] hover:border-[var(--fk-blue-600)] hover:bg-[var(--fk-bg-card)] active:bg-[var(--fk-bg-subtle)] disabled:border-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
   danger:
-    "bg-[var(--fk-red-solid)] text-white hover:bg-[#991B1B] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
+    "border border-transparent bg-[var(--fk-red-solid)] text-white hover:bg-[#991b1b] active:bg-[#7f1d1d] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   ghost:
-    "bg-transparent text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] active:bg-[var(--fk-border-default)] disabled:text-[var(--fk-text-secondary)]",
+    "border border-transparent bg-transparent text-[var(--fk-text-secondary)] hover:bg-[var(--fk-bg-subtle)] hover:text-[var(--fk-text-primary)] active:bg-[var(--fk-border-default)] disabled:text-[var(--fk-text-secondary)]",
 };
 
 export function Button({
@@ -96,7 +94,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--fk-radius-control)] px-4 py-2 text-sm font-semibold ${BUTTON_CLASSES[variant]} ${className}`}
+      className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-control)] px-3.5 py-1.5 text-[13px] font-medium sm:min-h-[36px] ${BUTTON_CLASSES[variant]} ${className}`}
       {...props}
     />
   );
@@ -112,15 +110,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 border-b border-[var(--fk-border-default)] pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <h1
           tabIndex={-1}
-          className="text-2xl font-bold tracking-tight text-[var(--fk-text-primary)] outline-none sm:text-[28px] sm:leading-[1.18]"
+          className="text-xl font-semibold tracking-[-0.025em] text-[var(--fk-text-primary)] outline-none sm:text-[22px] sm:leading-[1.2]"
         >
           {title}
         </h1>
-        <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[var(--fk-text-secondary)]">
+        <p className="mt-1 max-w-[66ch] text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
           {description}
         </p>
       </div>
@@ -143,15 +141,15 @@ export function RoleNotice({
   return (
     <div
       role="status"
-      className="mb-6 flex items-start gap-2.5 rounded-[var(--fk-radius-control)] bg-[var(--fk-bg-subtle)] px-4 py-3 text-sm text-[var(--fk-text-secondary)]"
+      className="mb-5 flex items-start gap-2.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--fk-text-secondary)]"
     >
       <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fk-text-primary)]" />
       <p>
-        Anda sedang melihat sebagai{" "}
+        Anda melihat sebagai{" "}
         <strong className="font-semibold text-[var(--fk-text-primary)]">
           {ROLE_META[activeRole].label}
         </strong>
-        . Tindakan {actionLabel} hanya tersedia untuk{" "}
+        . Tindakan {actionLabel} hanya untuk{" "}
         <strong className="font-semibold text-[var(--fk-text-primary)]">{names}</strong>.
       </p>
     </div>
@@ -160,19 +158,19 @@ export function RoleNotice({
 
 export function CanvasSkeleton({ label }: { label: string }) {
   return (
-    <div className="space-y-5" role="status" aria-label={`Memuat ${label}`}>
+    <div className="space-y-4" role="status" aria-label={`Memuat ${label}`}>
       <span className="sr-only">Memuat {label}...</span>
       <div className="flex gap-2">
-        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
-        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
-        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
+        <div className="h-9 w-24 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
+        <div className="h-9 w-24 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
+        <div className="h-9 w-24 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
       </div>
-      <div className="rounded-[16px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-6">
-        <div className="h-5 w-52 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
-        <div className="mt-2.5 h-4 w-3/4 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
-        <div className="mt-6 space-y-3">
-          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[var(--fk-bg-subtle)]" />
-          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[var(--fk-bg-subtle)]" />
+      <div className="rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-5">
+        <div className="h-4 w-48 animate-pulse rounded-[6px] bg-[var(--fk-bg-subtle)]" />
+        <div className="mt-2 h-3.5 w-2/3 animate-pulse rounded-[6px] bg-[var(--fk-bg-subtle)]" />
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="h-44 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
+          <div className="h-44 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
         </div>
       </div>
     </div>
@@ -209,9 +207,9 @@ export function DataStateView({
   if (mode === "empty") {
     return (
       <Card flat>
-        <div className="max-w-lg space-y-3 py-6">
-          <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">{emptyTitle}</h2>
-          <p className="text-sm leading-relaxed text-[var(--fk-text-secondary)]">
+        <div className="max-w-lg space-y-2.5 py-4">
+          <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">{emptyTitle}</h2>
+          <p className="text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
             {emptyDescription}
           </p>
           {emptyActionLabel && onEmptyAction ? (
@@ -228,12 +226,12 @@ export function DataStateView({
 
   return (
     <Card flat>
-      <div className="max-w-lg space-y-3 py-6" role="alert">
+      <div className="max-w-lg space-y-2.5 py-4" role="alert">
         <div className="flex items-center gap-2 text-[var(--fk-red-700)]">
-          <IconAlert className="h-5 w-5 shrink-0" />
-          <h2 className="text-lg font-semibold">Gagal memuat {title}</h2>
+          <IconAlert className="h-4 w-4 shrink-0" />
+          <h2 className="text-base font-semibold">Gagal memuat {title}</h2>
         </div>
-        <p className="text-sm leading-relaxed text-[var(--fk-text-secondary)]">
+        <p className="text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
           {errorMessage}
         </p>
         <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">

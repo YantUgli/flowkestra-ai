@@ -152,7 +152,7 @@ export function FeatureTourOverlay() {
       {activeTargetBox ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-40 rounded-[12px] border-2 border-[var(--fk-purple-500)] bg-[var(--fk-purple-500)]/10 shadow-[0_0_0_9999px_rgba(11,16,32,0.22)] transition-all duration-200 motion-reduce:transition-none"
+          className="pointer-events-none fixed z-40 rounded-[8px] border-2 border-[var(--fk-blue-600)] bg-[var(--fk-blue-500)]/10 shadow-[0_0_0_9999px_rgba(12,14,20,0.28)] transition-all duration-200 motion-reduce:transition-none"
           style={{
             top: activeTargetBox.top,
             left: activeTargetBox.left,
@@ -168,11 +168,11 @@ export function FeatureTourOverlay() {
         aria-modal="false"
         aria-labelledby="tour-step-title"
         popover="manual"
-        className="fk-squircle fixed inset-auto bottom-3 right-3 z-50 m-0 w-[min(410px,calc(100vw-24px))] rounded-[18px] border border-[var(--fk-purple-200)] bg-[var(--fk-bg-card)] p-4 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] sm:bottom-5 sm:right-5 sm:p-5"
+        className="fixed inset-auto bottom-3 right-3 z-50 m-0 w-[min(410px,calc(100vw-24px))] rounded-[14px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] p-4 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] sm:bottom-5 sm:right-5 sm:p-5"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="ai">
+            <Badge tone="plan">
               <span className="font-numeric">
                 Tur {tourStepIndex + 1}/{FEATURE_TOUR_STEPS.length}
               </span>
@@ -207,11 +207,11 @@ export function FeatureTourOverlay() {
                 onClick={() => jumpFeatureTourStep(idx)}
                 aria-label={`Langkah ${idx + 1}: ${item.judul}`}
                 aria-current={active ? "step" : undefined}
-                className={`h-2 flex-1 rounded-full transition-colors ${
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
                   active
-                    ? "bg-[var(--fk-purple-600)]"
+                    ? "bg-[var(--fk-blue-600)]"
                     : passed
-                      ? "bg-[var(--fk-blue-500)]"
+                      ? "bg-[var(--fk-blue-500)]/60"
                       : "bg-[var(--fk-border-default)] hover:bg-[var(--fk-border-strong)]"
                 }`}
               />
@@ -257,10 +257,10 @@ export function FeatureTourOverlay() {
               ref={nextBtnRef}
               type="button"
               onClick={nextFeatureTourStep}
-              className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--fk-radius-control)] px-4 py-2 text-sm font-semibold text-white ${
+              className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--fk-radius-control)] px-4 py-1.5 text-[13px] font-medium text-white sm:min-h-[36px] ${
                 isLast
-                  ? "bg-[var(--fk-green-700)] shadow-[var(--fk-shadow-cta)] hover:bg-[var(--fk-green-800)]"
-                  : "bg-[var(--fk-purple-600)] shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)]"
+                  ? "bg-[var(--fk-green-700)] hover:bg-[var(--fk-green-800)]"
+                  : "bg-[var(--fk-blue-600)] hover:bg-[#1d4ed8]"
               }`}
             >
               {isLast ? "Selesai" : "Lanjut"}

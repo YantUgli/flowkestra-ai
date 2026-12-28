@@ -1,0 +1,197 @@
+"use client";
+
+import {
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
+import { useId, useState } from "react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconSearch,
+  IconSort,
+} from "./icons";
+
+export function DataTable<TData>({
+  data,
+  columns,
+  caption,
+  searchPlaceholder,
+  emptyText = "Tidak ada baris yang cocok dengan pencarian.",
+}: {
+  data: TData[];
+  columns: ColumnDef<TData, unknown>[];
+  caption: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+}) {
+  const captionId = useId();
+  const searchId = useId();
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [globalFilter, setGlobalFilter] = useState("");
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    data,
+    columns,
+    state: {
+      sorting,
+      globalFilter,
+    },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+  });
+
+  const activeSort = sorting[0];
+  const sortAnnouncement = activeSort
+    ? `Diurutkan berdasarkan ${activeSort.id}, ${activeSort.desc ? "menurun" : "menaik"}`
+    : "";
+
+  const rows = table.getRowModel().rows;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {searchPlaceholder ? (
+          <div className="relative w-full max-w-xs">
+            <label htmlFor={searchId} className="sr-only">
+              {searchPlaceholder}
+            </label>
+            <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fk-text-secondary)]" />
+            <input
+              id={searchId}
+              type="search"
+              value={globalFilter ?? ""}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              placeholder={searchPlaceholder}
+              className="min-h-[38px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] py-1.5 pl-8 pr-3 text-[13px] text-[var(--fk-text-primary)] placeholder:text-[var(--fk-text-secondary)] focus:border-[var(--fk-blue-600)] focus:bg-[var(--fk-bg-card)]"
+            />
+          </div>
+        ) : (
+          <div />
+        )}
+        <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+          {rows.length} baris
+        </span>
+      </div>
+
+      <span role="status" aria-live="polite" className="sr-only">
+        {sortAnnouncement}
+      </span>
+
+      <div
+        className="fk-table-region rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]"
+        tabIndex={0}
+        role="region"
+        aria-labelledby={captionId}
+      >
+        <table className="fk-table text-left text-[13px]">
+          <caption id={captionId} className="sr-only">
+            {caption}
+          </caption>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr
+                key={headerGroup.id}
+                className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[12px] font-medium text-[var(--fk-text-secondary)]"
+              >
+                {headerGroup.headers.map((header) => {
+                  const canSort = header.column.getCanSort();
+                  const sortState = header.column.getIsSorted();
+                  const ariaSort = !canSort
+                    ? undefined
+                    : sortState === "asc"
+                      ? "ascending"
+                      : sortState === "desc"
+                        ? "descending"
+                        : "none";
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={ariaSort}
+                      className="px-4 py-2.5 text-left font-medium whitespace-nowrap first:pl-4 last:pr-4"
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className="fk-interactive inline-flex items-center gap-1 rounded-[4px] hover:text-[var(--fk-text-primary)]"
+                        >
+                          <span>
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
+                          </span>
+                          {sortState === "asc" ? (
+                            <IconArrowUp className="h-3 w-3 text-[var(--fk-blue-600)]" />
+                          ) : sortState === "desc" ? (
+                            <IconArrowDown className="h-3 w-3 text-[var(--fk-blue-600)]" />
+                          ) : (
+                            <IconSort className="h-3 w-3 opacity-60" />
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-[var(--fk-border-default)]">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={columns.length}
+                  className="px-4 py-6 text-center text-[13px] text-[var(--fk-text-secondary)]"
+                >
+                  {emptyText}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr
+                  key={row.id}
+                  className="transition-colors hover:bg-[var(--fk-bg-secondary)]"
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const headerText =
+                      typeof cell.column.columnDef.header === "string"
+                        ? cell.column.columnDef.header
+                        : "";
+                    return (
+                      <td
+                        key={cell.id}
+                        data-label={headerText}
+                        className="px-4 py-3 align-middle text-[var(--fk-text-primary)] first:pl-4 last:pr-4"
+                      >
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

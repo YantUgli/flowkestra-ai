@@ -65,7 +65,7 @@ export function BusinessSwitcherModal({
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className="fk-squircle m-auto w-[min(520px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+      className="m-auto w-[min(520px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] px-5 py-4">
         <div>

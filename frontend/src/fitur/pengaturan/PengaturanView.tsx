@@ -16,7 +16,7 @@ import type {
   RagRetrievalMode,
 } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconClose, IconPlus, IconSparkle } from "@/komponen/icons";
+import { IconClose, IconPlus } from "@/komponen/icons";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -267,7 +267,6 @@ export function PengaturanView() {
               Mulai Tutorial Fitur
             </Button>
             <Button variant="ai" onClick={() => setOnboardingOpen(true)}>
-              <IconSparkle className="h-4 w-4" />
               <span>Setup AI bertahap</span>
             </Button>
           </>
@@ -332,7 +331,6 @@ export function PengaturanView() {
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button variant="ai" onClick={() => setOnboardingOpen(true)}>
-                  <IconSparkle className="h-4 w-4" />
                   <span>
                     {onboardingDone ? "Ubah lewat Setup AI" : "Mulai Setup AI sekarang"}
                   </span>
@@ -446,7 +444,7 @@ export function PengaturanView() {
                   aria-checked={ragSettings.aktif}
                   checked={ragSettings.aktif}
                   onChange={(e) => updateRagSettings({ aktif: e.target.checked })}
-                  className="h-5 w-5 accent-[var(--fk-purple-600)]"
+                  className="h-5 w-5 accent-[var(--fk-blue-600)]"
                 />
                 <span>{ragSettings.aktif ? "RAG Aktif" : "RAG Nonaktif"}</span>
               </label>
@@ -549,7 +547,7 @@ export function PengaturanView() {
                   onChange={(e) =>
                     updateRagSettings({ ambangKemiripan: Number(e.target.value) })
                   }
-                  className="mt-3 w-full accent-[var(--fk-purple-600)]"
+                  className="mt-3 w-full accent-[var(--fk-blue-600)]"
                 />
               </div>
             </div>
@@ -712,7 +710,7 @@ export function PengaturanView() {
                         <span className="font-semibold text-[var(--fk-text-primary)]">
                           {hit.judul}
                         </span>
-                        <span className="font-numeric rounded-[6px] bg-[var(--fk-purple-50)] px-2 py-0.5 text-xs font-semibold text-[var(--fk-purple-text)]">
+                        <span className="font-numeric rounded-[6px] border border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] px-2 py-0.5 text-xs font-medium text-[var(--fk-blue-700)]">
                           Skor {hit.skor.toFixed(2)}
                         </span>
                       </div>
@@ -850,7 +848,7 @@ export function PengaturanView() {
         onClick={(e) => {
           if (e.target === addDocDialogRef.current) setAddDocOpen(false);
         }}
-        className="fk-squircle m-auto w-[min(540px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+        className="m-auto w-[min(540px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] px-5 py-4">
           <h2 id="add-rag-title" className="text-lg font-bold">
@@ -961,7 +959,7 @@ export function PengaturanView() {
         onClick={(e) => {
           if (e.target === connectDialogRef.current) setEditingIntegration(null);
         }}
-        className="fk-squircle m-auto w-[min(500px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+        className="m-auto w-[min(500px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] px-5 py-4">
           <h2 id="connect-int-title" className="text-lg font-bold">
@@ -1060,7 +1058,7 @@ export function PengaturanView() {
         onClick={(e) => {
           if (e.target === customIntDialogRef.current) setCustomIntOpen(false);
         }}
-        className="fk-squircle m-auto w-[min(500px,94dvw)] rounded-[20px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+        className="m-auto w-[min(500px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] px-5 py-4">
           <h2 id="custom-int-title" className="text-lg font-bold">

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, STRATEGY_STAGE_META } from "@/api/mock";
 import type { StrategyStageKey } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle, IconTrash } from "@/komponen/icons";
+import { IconTrash } from "@/komponen/icons";
 import { MarkdownCanvas } from "@/komponen/MarkdownCanvas";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
@@ -130,7 +130,6 @@ export function StrategiView() {
                 )
               }
             >
-              <IconSparkle className="h-4 w-4" />
               <span>Bangun {activeMeta.judul} pakai AI</span>
             </Button>
           </>
@@ -141,7 +140,7 @@ export function StrategiView() {
       <div
         role="tablist"
         aria-label="Tahap strategi campaign"
-        className="fk-frame-outer mb-6 grid grid-cols-2 gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] sm:grid-cols-4"
+        className="mb-5 grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-1 sm:grid-cols-4"
       >
         {STAGE_ORDER.map((stageKey) => {
           const meta = STRATEGY_STAGE_META[stageKey];
@@ -153,9 +152,9 @@ export function StrategiView() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveStrategyStage(stageKey)}
-              className={`fk-frame-inner fk-interactive min-h-[48px] px-3 py-2 text-left ${
+              className={`fk-interactive min-h-[44px] rounded-[6px] px-3 py-1.5 text-left ${
                 isActive
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
                   : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
@@ -238,9 +237,9 @@ export function StrategiView() {
               }}
             >
               <Card
-                className={`transition-shadow duration-300 ${
+                className={`transition-colors duration-200 ${
                   isHighlighted
-                    ? "border-[var(--fk-purple-500)] ring-2 ring-[var(--fk-purple-200)]"
+                    ? "border-[var(--fk-blue-600)] ring-1 ring-[var(--fk-blue-200)]"
                     : ""
                 }`}
               >
@@ -313,7 +312,7 @@ export function StrategiView() {
 
                     <Button
                       variant="secondary"
-                      className="min-h-[34px] px-2.5 text-xs"
+                      className="min-h-[34px] px-2.5 text-xs sm:min-h-[32px]"
                       onClick={() => {
                         setEditingIds((prev) => ({ ...prev, [block.id]: false }));
                         runCopilotPrompt(
@@ -322,7 +321,6 @@ export function StrategiView() {
                         );
                       }}
                     >
-                      <IconSparkle className="h-3.5 w-3.5 text-[var(--fk-purple-text)]" />
                       <span>Bangun AI</span>
                     </Button>
 

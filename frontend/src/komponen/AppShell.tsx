@@ -32,7 +32,9 @@ import {
   IconMessage,
   IconPanelRight,
   IconPlus,
+  IconSearch,
   IconSettings,
+  IconSidebarCollapse,
   IconTasks,
   IconUsers,
   IconWallet,
@@ -48,7 +50,7 @@ import { Badge } from "./ui";
 interface NavItem {
   href: string;
   label: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string; weight?: "regular" | "fill" | "bold" }>;
 }
 
 const WORKSPACE_ITEMS: NavItem[] = [
@@ -125,10 +127,12 @@ const PAGE_TITLES: Record<string, string> = {
 function NavRow({
   item,
   pathname,
+  collapsed = false,
   onNavigate,
 }: {
   item: NavItem;
   pathname: string;
+  collapsed?: boolean;
   onNavigate?: () => void;
 }) {
   const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -139,30 +143,30 @@ function NavRow({
         href={item.href}
         data-tour-target={`nav-${item.href}`}
         onClick={onNavigate}
+        title={collapsed ? item.label : undefined}
+        aria-label={collapsed ? item.label : undefined}
         aria-current={isActive ? "page" : undefined}
-        className={`fk-interactive relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 text-sm ${
+        className={`fk-interactive flex min-h-[38px] items-center rounded-[8px] text-[13px] ${
+          collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
+        } ${
           isActive
             ? "bg-[var(--fk-bg-sidebar-elevated)] font-semibold text-[var(--fk-text-sidebar-active)]"
             : "font-medium text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
         }`}
       >
-        {isActive ? (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full bg-[var(--fk-blue-600)]"
-          />
-        ) : null}
-        <Icon className="h-[18px] w-[18px] shrink-0" />
-        <span className="truncate">{item.label}</span>
+        <Icon className="h-[17px] w-[17px] shrink-0" weight={isActive ? "fill" : "regular"} />
+        {collapsed ? null : <span className="truncate">{item.label}</span>}
       </TransitionLink>
     </li>
   );
 }
 
 function BusinessSwitcher({
+  collapsed = false,
   onOpenAddBusiness,
   onNavigate,
 }: {
+  collapsed?: boolean;
   onOpenAddBusiness: () => void;
   onNavigate?: () => void;
 }) {
@@ -194,38 +198,47 @@ function BusinessSwitcher({
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Ganti perusahaan aktif"
+        aria-label={`Ganti perusahaan aktif (${activeBusiness.nama})`}
+        title={collapsed ? activeBusiness.nama : undefined}
         onClick={() => setOpen((prev) => !prev)}
-        className="fk-interactive flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 py-2 text-left hover:border-[var(--fk-border-strong)]"
+        className={`fk-interactive flex min-h-[40px] w-full items-center rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] py-1.5 text-left hover:border-[var(--fk-border-strong)] ${
+          collapsed ? "justify-center px-0" : "justify-between gap-2 px-2"
+        }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
-            className="font-numeric inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--fk-blue-600)] text-xs font-bold text-white"
+            className="font-numeric inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--fk-blue-600)] text-[11px] font-bold text-white"
           >
             {activeBusiness.inisial}
           </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-[var(--fk-text-primary)]">
-              {activeBusiness.nama}
+          {collapsed ? null : (
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-semibold leading-tight text-[var(--fk-text-primary)]">
+                {activeBusiness.nama}
+              </span>
+              <span className="block truncate text-[11px] text-[var(--fk-text-secondary)]">
+                {businesses.length} perusahaan
+              </span>
             </span>
-            <span className="block truncate text-[11px] text-[var(--fk-text-secondary)]">
-              {businesses.length} perusahaan
-            </span>
-          </span>
+          )}
         </div>
-        <IconChevronDown
-          className={`h-4 w-4 shrink-0 text-[var(--fk-text-secondary)] transition-transform duration-150 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
+        {collapsed ? null : (
+          <IconChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-[var(--fk-text-secondary)] transition-transform duration-150 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        )}
       </button>
 
       {open ? (
         <div
           role="menu"
           aria-label="Daftar perusahaan"
-          className="fk-squircle absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
+          className={`absolute top-full z-40 mt-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)] ${
+            collapsed ? "left-0 w-[220px]" : "left-0 right-0"
+          }`}
         >
           <p className="px-2.5 pb-1 pt-1 text-[11px] font-semibold text-[var(--fk-text-secondary)]">
             Ganti perusahaan
@@ -283,7 +296,13 @@ function BusinessSwitcher({
   );
 }
 
-function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
+function RoleFlyout({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const {
     accounts,
     activeRole,
@@ -363,23 +382,29 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={`Ganti peran (${ROLE_META[activeRole].label})`}
+        title={collapsed ? ROLE_META[activeRole].label : undefined}
         onClick={() => setOpen((prev) => !prev)}
-        className="fk-interactive flex min-h-[48px] w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left hover:bg-[var(--fk-bg-sidebar-hover)]"
+        className={`fk-interactive flex min-h-[42px] w-full items-center rounded-[8px] py-1.5 text-left hover:bg-[var(--fk-bg-sidebar-hover)] ${
+          collapsed ? "justify-center px-0" : "gap-2.5 px-2"
+        }`}
       >
         <span
           aria-hidden="true"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--fk-purple-600)] text-xs font-bold text-white"
+          className="font-numeric inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] text-[11px] font-semibold text-[var(--fk-text-primary)]"
         >
           {ROLE_META[activeRole].singkat}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-[var(--fk-text-sidebar-active)]">
-            {ROLE_META[activeRole].label}
+        {collapsed ? null : (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-semibold leading-tight text-[var(--fk-text-sidebar-active)]">
+              {ROLE_META[activeRole].label}
+            </span>
+            <span className="block truncate text-[11px] text-[var(--fk-text-sidebar-muted)]">
+              {companyName}
+            </span>
           </span>
-          <span className="block truncate text-xs text-[var(--fk-text-sidebar-muted)]">
-            {companyName}
-          </span>
-        </span>
+        )}
       </button>
 
       {open ? (
@@ -387,7 +412,7 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
           ref={menuRef}
           role="menu"
           aria-label="Pilih peran aktif"
-          className="fk-squircle absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
+          className="absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
         >
           <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-text-secondary)]">
             Ganti peran
@@ -463,10 +488,14 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarContent({
+  collapsed = false,
+  onToggleCollapse,
   onNavigate,
   onClose,
   onOpenAddBusiness,
 }: {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onNavigate?: () => void;
   onClose?: () => void;
   onOpenAddBusiness: () => void;
@@ -480,102 +509,155 @@ function SidebarContent({
   const extraItems = ALL_ROUTE_ITEMS.filter((item) => !roleHrefs.has(item.href));
 
   return (
-    <div className="fk-sidebar-eased flex h-full flex-col px-3.5 py-4 text-[var(--fk-text-primary)]">
-      <div className="mb-4 flex items-center justify-between gap-2 px-2">
+    <div
+      className={`fk-sidebar-eased flex h-full flex-col py-3.5 text-[var(--fk-text-primary)] ${
+        collapsed ? "px-2" : "px-3"
+      }`}
+    >
+      <div
+        className={`mb-3.5 flex items-center gap-2 ${
+          collapsed ? "flex-col justify-center px-0" : "justify-between px-1.5"
+        }`}
+      >
         <TransitionLink
           href="/"
           onClick={onNavigate}
-          className="flex min-h-[44px] items-center gap-2.5 rounded-[10px]"
+          aria-label="Beranda Flowkestra"
+          className="flex min-h-[36px] items-center gap-2 rounded-[8px]"
         >
           <Image
             src="/brand/fk-logo-symbol-multicolor.svg"
             alt="Logo Flowkestra"
-            width={30}
-            height={30}
+            width={24}
+            height={24}
             priority
             className="shrink-0"
           />
-          <span className="font-display text-[17px] font-bold tracking-[0.04em] text-[var(--fk-text-sidebar-active)]">
-            FLOWKESTRA
-          </span>
+          {collapsed ? null : (
+            <span className="font-display text-[15px] font-bold tracking-[0.04em] text-[var(--fk-text-sidebar-active)]">
+              FLOWKESTRA
+            </span>
+          )}
         </TransitionLink>
+
+        {onToggleCollapse ? (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Bentangkan sidebar" : "Ciutkan sidebar"}
+            title={collapsed ? "Bentangkan sidebar" : "Ciutkan sidebar"}
+            className="fk-interactive inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+          >
+            <IconSidebarCollapse className="h-[17px] w-[17px]" />
+          </button>
+        ) : null}
+
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup menu"
-            className="fk-hit-slop inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+            className="fk-hit-slop inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
           >
-            <IconClose className="h-5 w-5" />
+            <IconClose className="h-4 w-4" />
           </button>
         ) : null}
       </div>
 
       <BusinessSwitcher
+        collapsed={collapsed}
         onOpenAddBusiness={onOpenAddBusiness}
         onNavigate={onNavigate}
       />
 
-      <nav aria-label="Navigasi utama" className="fk-scroll flex-1 space-y-6 overflow-y-auto">
-        <ul className="space-y-0.5">
-          {WORKSPACE_ITEMS.map((item) => (
-            <NavRow
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </ul>
+      <nav aria-label="Navigasi utama" className="fk-scroll flex-1 space-y-5 overflow-y-auto">
+        <div>
+          {collapsed ? null : (
+            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+              Ruang Kerja
+            </p>
+          )}
+          <ul className="space-y-0.5">
+            {WORKSPACE_ITEMS.map((item) => (
+              <NavRow
+                key={item.href}
+                item={item}
+                pathname={pathname}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </ul>
+        </div>
 
         <div>
+          {collapsed ? null : (
+            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+              Operasional
+            </p>
+          )}
           <ul className="space-y-0.5">
             {roleItems.map((item) => (
               <NavRow
                 key={item.href}
                 item={item}
                 pathname={pathname}
+                collapsed={collapsed}
                 onNavigate={onNavigate}
               />
             ))}
           </ul>
-          <button
-            type="button"
-            aria-expanded={showOther}
-            onClick={() => setShowOther((prev) => !prev)}
-            className="fk-interactive mt-1 flex min-h-[40px] w-full items-center justify-between rounded-[10px] px-3 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
-          >
-            <span>{showOther ? "Tutup menu lain" : "Menu lain"}</span>
-            <span aria-hidden="true">{showOther ? "−" : "+"}</span>
-          </button>
-          {showOther ? (
-            <ul className="mt-1 space-y-0.5">
-              {extraItems.map((item) => (
-                <NavRow
-                  key={item.href}
-                  item={item}
-                  pathname={pathname}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </ul>
-          ) : null}
+          {collapsed ? null : (
+            <>
+              <button
+                type="button"
+                aria-expanded={showOther}
+                onClick={() => setShowOther((prev) => !prev)}
+                className="fk-interactive mt-1 flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+              >
+                <span>{showOther ? "Tutup menu lain" : "Menu lain"}</span>
+                <span aria-hidden="true">{showOther ? "−" : "+"}</span>
+              </button>
+              {showOther ? (
+                <ul className="mt-1 space-y-0.5">
+                  {extraItems.map((item) => (
+                    <NavRow
+                      key={item.href}
+                      item={item}
+                      pathname={pathname}
+                      collapsed={collapsed}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          )}
         </div>
 
-        <ul className="space-y-0.5">
-          {COLLAB_ITEMS.map((item) => (
-            <NavRow
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </ul>
+        <div>
+          {collapsed ? null : (
+            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+              Kolaborasi &amp; Sistem
+            </p>
+          )}
+          <ul className="space-y-0.5">
+            {COLLAB_ITEMS.map((item) => (
+              <NavRow
+                key={item.href}
+                item={item}
+                pathname={pathname}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </ul>
+        </div>
       </nav>
 
-      <div className="mt-4 border-t border-[var(--fk-border-default)] pt-3">
-        <RoleFlyout onNavigate={onNavigate} />
+      <div className="mt-3 border-t border-[var(--fk-border-default)] pt-3">
+        <RoleFlyout collapsed={collapsed} onNavigate={onNavigate} />
       </div>
     </div>
   );
@@ -584,7 +666,8 @@ function SidebarContent({
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { authSession, signOutSession, setCommandOpen, setViewMode } = useAppState();
+  const { authSession, activeBusiness, signOutSession, setCommandOpen, setViewMode } =
+    useAppState();
 
   const leftDialogRef = useRef<HTMLDialogElement>(null);
   const leftScrollerRef = useRef<HTMLDivElement>(null);
@@ -598,6 +681,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const rightTriggerRef = useRef<HTMLButtonElement>(null);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [desktopAiOpen, setDesktopAiOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [addBusinessOpen, setAddBusinessOpen] = useState(false);
   const [adminAiOpen, setAdminAiOpen] = useState(false);
 
@@ -870,7 +954,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             adminAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""
           }`}
         >
-          <header className="fk-safe-top sticky top-0 z-10 flex min-h-[58px] items-center justify-between gap-2 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:gap-3 sm:px-6">
+          <header className="fk-safe-top sticky top-0 z-10 flex min-h-[52px] items-center justify-between gap-2 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-1.5 sm:gap-3 sm:px-6">
             <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
               <TransitionLink
                 href="/admin"
@@ -905,7 +989,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={openRightDrawer}
                 aria-expanded={rightDrawerOpen}
                 aria-label="Buka Asisten AI"
-                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] md:hidden"
+                className="fk-interactive inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--fk-blue-600)] px-3 text-[13px] font-medium text-white hover:bg-[#1d4ed8] md:hidden"
               >
                 <IconPanelRight className="h-4 w-4 shrink-0" />
                 <span>AI</span>
@@ -960,8 +1044,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] lg:block lg:w-[216px] xl:w-[248px]">
-        <SidebarContent onOpenAddBusiness={() => setAddBusinessOpen(true)} />
+      <aside
+        className={`fixed inset-y-0 left-0 z-20 hidden border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] transition-[width] duration-150 lg:block ${
+          sidebarCollapsed ? "lg:w-[64px]" : "lg:w-[224px] xl:w-[236px]"
+        }`}
+      >
+        <SidebarContent
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+          onOpenAddBusiness={() => setAddBusinessOpen(true)}
+        />
       </aside>
 
       <dialog ref={leftDialogRef} className="fk-drawer" aria-label="Menu navigasi">
@@ -1005,37 +1097,46 @@ export function AppShell({ children }: { children: ReactNode }) {
       </dialog>
 
       <div
-        className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[216px] xl:pl-[248px] ${
-          desktopAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""
-        }`}
+        className={`flex min-h-[100svh] min-w-0 flex-col transition-[padding] duration-150 ${
+          sidebarCollapsed ? "lg:pl-[64px]" : "lg:pl-[224px] xl:pl-[236px]"
+        } ${desktopAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""}`}
       >
-        <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="fk-safe-top sticky top-0 z-10 flex min-h-[52px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-1.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               ref={leftTriggerRef}
               type="button"
               onClick={openLeftDrawer}
               aria-expanded={leftDrawerOpen}
               aria-label="Buka menu navigasi"
-              className="fk-interactive inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] lg:hidden"
+              className="fk-interactive inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] lg:hidden"
             >
-              <IconMenu className="h-5 w-5" />
+              <IconMenu className="h-4 w-4" />
               <span className="hidden sm:inline">Menu</span>
             </button>
-            <p className="truncate text-sm font-semibold text-[var(--fk-text-primary)]">
-              {currentTitle}
-            </p>
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              <span className="hidden truncate text-[var(--fk-text-secondary)] sm:inline">
+                {activeBusiness.nama}
+              </span>
+              <span aria-hidden="true" className="hidden text-[var(--fk-border-strong)] sm:inline">
+                /
+              </span>
+              <p className="truncate font-semibold text-[var(--fk-text-primary)]">
+                {currentTitle}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
               aria-label="Buka pencarian cepat (Ctrl K)"
-              className="fk-interactive inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
+              className="fk-interactive inline-flex min-h-[36px] items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-[13px] text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
             >
-              <span>Cari...</span>
-              <kbd className="font-numeric hidden rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)] sm:inline">
+              <IconSearch className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Cari...</span>
+              <kbd className="font-numeric hidden rounded-[4px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1 py-0.5 text-[10px] font-medium text-[var(--fk-text-secondary)] sm:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -1048,7 +1149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={openRightDrawer}
               aria-expanded={rightDrawerOpen}
               aria-label="Buka Asisten AI"
-              className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] md:hidden"
+              className="fk-interactive inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--fk-blue-600)] px-2.5 text-[13px] font-medium text-white hover:bg-[#1d4ed8] md:hidden"
             >
               <IconPanelRight className="h-4 w-4 shrink-0" />
               <span>AI</span>
@@ -1060,16 +1161,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setDesktopAiOpen((prev) => !prev)}
               aria-expanded={desktopAiOpen}
               aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
-              className={`fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold md:inline-flex ${
+              className={`fk-interactive hidden min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border px-2.5 text-[13px] font-medium md:inline-flex ${
                 desktopAiOpen
                   ? "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
-                  : "border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)]"
+                  : "border-transparent bg-[var(--fk-blue-600)] text-white hover:bg-[#1d4ed8]"
               }`}
             >
               <IconPanelRight className="h-4 w-4 shrink-0" />
               <span>{desktopAiOpen ? "Tutup AI" : "Asisten AI"}</span>
               <kbd
-                className={`font-numeric rounded-[6px] px-1.5 py-0.5 text-[11px] font-medium ${
+                className={`font-numeric rounded-[4px] px-1 py-0.5 text-[10px] font-medium ${
                   desktopAiOpen
                     ? "border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]"
                     : "bg-white/20 text-white"
@@ -1084,7 +1185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="fk-main-canvas mx-auto w-full max-w-[1000px] min-w-0 flex-1 px-4 py-6 outline-none sm:px-7 sm:py-8"
+          className="fk-main-canvas mx-auto w-full max-w-[1160px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6"
         >
           {children}
         </main>

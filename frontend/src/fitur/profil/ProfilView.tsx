@@ -2,7 +2,6 @@
 
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function ProfilView() {
@@ -59,7 +58,6 @@ export function ProfilView() {
                 )
               }
             >
-              <IconSparkle className="h-4 w-4" />
               <span>Lengkapi draf AI</span>
             </Button>
             <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>

@@ -3,7 +3,6 @@
 import { formatRupiah, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { FinanceNote } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconSparkle } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 const REVIEW_STATUS_META: Record<
@@ -59,7 +58,7 @@ export function FinanceView() {
     <>
       <PageHeader
         title="Anggaran & Finance"
-        description="Modul usulan perluasan PRD (keputusan/2026-12-28-ruang-kerja-agentic.md). Angka acuan diambil langsung dari brief aktif dan evaluasi Desember."
+        description="Tinjau anggaran campaign aktif, batas diskon perusahaan, dan kesiapan data biaya produksi."
         actions={
           <Button
             variant="ai"
@@ -70,7 +69,6 @@ export function FinanceView() {
               )
             }
           >
-            <IconSparkle className="h-4 w-4" />
             <span>Susun catatan dengan AI</span>
           </Button>
         }

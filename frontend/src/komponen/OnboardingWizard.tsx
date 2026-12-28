@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { inferOnboardingSuggestion } from "@/api/settingsRag";
 import { useAppState } from "./AppContext";
-import { IconClose, IconSparkle } from "./icons";
+import { IconClose } from "./icons";
 import { Badge, Button } from "./ui";
 
 function readField(
@@ -190,7 +190,7 @@ export function OnboardingWizard() {
         {aiAssistNote ? (
           <div
             role="status"
-            className="mb-4 rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] px-3.5 py-2.5 text-xs text-[var(--fk-text-primary)]"
+            className="mb-4 rounded-[8px] border border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] px-3.5 py-2.5 text-xs text-[var(--fk-text-primary)]"
           >
             {aiAssistNote}
           </div>
@@ -198,8 +198,8 @@ export function OnboardingWizard() {
 
         {step === 1 ? (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
-              <p className="font-semibold text-[var(--fk-purple-text)]">
+            <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm text-[var(--fk-text-primary)]">
+              <p className="font-semibold text-[var(--fk-text-primary)]">
                 Pertanyaan 1 dari AI
               </p>
               <p className="mt-1">
@@ -277,7 +277,6 @@ export function OnboardingWizard() {
                 perusahaan dan industri Anda.
               </p>
               <Button variant="ai" onClick={handleAiPrefill}>
-                <IconSparkle className="h-4 w-4" />
                 <span>Isi saran otomatis AI</span>
               </Button>
             </div>
@@ -286,8 +285,8 @@ export function OnboardingWizard() {
 
         {step === 2 ? (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] p-3.5 text-sm text-[var(--fk-text-primary)]">
-              <p className="font-semibold text-[var(--fk-purple-text)]">
+            <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm text-[var(--fk-text-primary)]">
+              <p className="font-semibold text-[var(--fk-text-primary)]">
                 Pertanyaan 2 dari AI
               </p>
               <p className="mt-1">
