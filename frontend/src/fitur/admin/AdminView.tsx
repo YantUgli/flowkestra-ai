@@ -65,8 +65,8 @@ export function AdminView() {
   return (
     <>
       <PageHeader
-        title="Admin & Langganan"
-        description="Portal admin platform (usulan PRD) untuk memverifikasi pembayaran, memperpanjang masa aktif (+30 hari), dan menandai akun kedaluwarsa."
+        title="Beranda Admin: Langganan & Pembayaran"
+        description="Portal khusus Admin Platform (terpisah dari ruang kerja perusahaan) untuk mengurus pembayaran, perpanjangan +30 hari, dan status kedaluwarsa penyewa."
         actions={
           <>
             <TransitionLink

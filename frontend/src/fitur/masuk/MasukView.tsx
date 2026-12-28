@@ -3,9 +3,9 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { formatRupiah } from "@/api/mock";
+import { formatRupiah, ROLE_META } from "@/api/mock";
 import { PLAN_META } from "@/api/subscriptions";
-import type { PlanTier } from "@/api/types";
+import type { PlanTier, Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { ThemeToggle } from "@/komponen/ThemeToggle";
 import { TransitionLink } from "@/komponen/TransitionLink";
@@ -15,12 +15,16 @@ const PLAN_ORDER: PlanTier[] = ["tunggal", "multi_bisnis", "enterprise"];
 
 export function MasukView() {
   const router = useRouter();
-  const { signInSession, signUpPurchaseBusiness } = useAppState();
+  const { businesses, signInSession, signUpPurchaseBusiness } = useAppState();
 
   const [tab, setTab] = useState<"masuk" | "daftar">("masuk");
   const [loginEmail, setLoginEmail] = useState("owner@brand-contoh.example");
   const [loginPassword, setLoginPassword] = useState("");
   const [portalMode, setPortalMode] = useState<"workspace" | "admin">("workspace");
+  const [loginRole, setLoginRole] = useState<Role>("owner");
+  const [loginBusinessId, setLoginBusinessId] = useState<string>(
+    businesses[0]?.id ?? "prs_1",
+  );
 
   const [signupCompany, setSignupCompany] = useState("");
   const [signupProduct, setSignupProduct] = useState("Produk Utama");
@@ -40,6 +44,8 @@ export function MasukView() {
     signInSession({
       email: loginEmail,
       modePortal: portalMode,
+      role: portalMode === "workspace" ? loginRole : undefined,
+      businessId: portalMode === "workspace" ? loginBusinessId : undefined,
     });
     router.push(portalMode === "admin" ? "/admin" : "/");
   }
@@ -143,26 +149,43 @@ export function MasukView() {
                 onClick={() => {
                   signInSession({
                     email: "owner@brand-contoh.example",
-                    namaPengguna: "Owner Contoh",
+                    namaPengguna: "Owner",
                     modePortal: "workspace",
+                    role: "owner",
+                    businessId: businesses[0]?.id,
                   });
                   router.push("/");
                 }}
               >
-                Masuk cepat sebagai Owner
+                Masuk Owner (Beranda Perusahaan)
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  signInSession({
+                    email: "marketing@brand-contoh.example",
+                    namaPengguna: "Tim Marketing",
+                    modePortal: "workspace",
+                    role: "marketing",
+                    businessId: businesses[0]?.id,
+                  });
+                  router.push("/");
+                }}
+              >
+                Masuk Karyawan (Marketing)
               </Button>
               <Button
                 variant="secondary"
                 onClick={() => {
                   signInSession({
                     email: "admin@flowkestra.example",
-                    namaPengguna: "Admin Tagihan",
+                    namaPengguna: "Admin Platform",
                     modePortal: "admin",
                   });
                   router.push("/admin");
                 }}
               >
-                Masuk cepat sebagai Admin Langganan
+                Masuk Admin (Beranda Admin)
               </Button>
             </div>
           </div>
@@ -250,7 +273,7 @@ export function MasukView() {
                 </div>
 
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-semibold">Tujuan portal</legend>
+                  <legend className="text-sm font-semibold">Masuk sebagai</legend>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[var(--fk-border-default)] px-3 text-sm">
                       <input
@@ -260,7 +283,7 @@ export function MasukView() {
                         onChange={() => setPortalMode("workspace")}
                         className="h-4 w-4 accent-[var(--fk-blue-600)]"
                       />
-                      <span>Perusahaan</span>
+                      <span>Owner / Karyawan</span>
                     </label>
                     <label className="flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[var(--fk-border-default)] px-3 text-sm">
                       <input
@@ -270,13 +293,60 @@ export function MasukView() {
                         onChange={() => setPortalMode("admin")}
                         className="h-4 w-4 accent-[var(--fk-blue-600)]"
                       />
-                      <span>Admin Tagihan</span>
+                      <span>Admin Platform</span>
                     </label>
                   </div>
                 </fieldset>
 
+                {portalMode === "workspace" ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="login-biz" className="block text-sm font-semibold">
+                        Perusahaan
+                      </label>
+                      <select
+                        id="login-biz"
+                        value={loginBusinessId}
+                        onChange={(event) => setLoginBusinessId(event.target.value)}
+                        className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
+                      >
+                        {businesses.map((biz) => (
+                          <option key={biz.id} value={biz.id}>
+                            {biz.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="login-role" className="block text-sm font-semibold">
+                        Peran di perusahaan
+                      </label>
+                      <select
+                        id="login-role"
+                        value={loginRole}
+                        onChange={(event) => setLoginRole(event.target.value as Role)}
+                        className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
+                      >
+                        {(["owner", "kreatif", "marketing", "sales", "finance"] as Role[]).map(
+                          (role) => (
+                            <option key={role} value={role}>
+                              {ROLE_META[role].label}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="rounded-[10px] bg-[var(--fk-bg-secondary)] px-3 py-2.5 text-xs text-[var(--fk-text-secondary)]">
+                    Akun Admin diarahkan langsung ke Beranda Admin (/admin) terpisah dari
+                    ruang kerja perusahaan untuk mengelola langganan, verifikasi pembayaran, dan
+                    masa kedaluwarsa.
+                  </p>
+                )}
+
                 <Button type="submit" variant="primary" className="w-full">
-                  Masuk ke {portalMode === "admin" ? "Portal Admin" : "Ruang Kerja"}
+                  Masuk ke {portalMode === "admin" ? "Beranda Admin" : "Beranda Perusahaan"}
                 </Button>
               </form>
             ) : (

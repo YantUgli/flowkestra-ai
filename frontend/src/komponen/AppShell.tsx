@@ -25,7 +25,6 @@ import {
   IconChevronDown,
   IconClose,
   IconCompass,
-  IconCreditCard,
   IconHistory,
   IconHome,
   IconLayers,
@@ -42,6 +41,7 @@ import { isPointInSafeTriangle } from "./safeTriangle";
 import { ThemeToggle } from "./ThemeToggle";
 import { TransitionLink } from "./TransitionLink";
 import { UndoToast } from "./UndoToast";
+import { Badge } from "./ui";
 
 interface NavItem {
   href: string;
@@ -98,7 +98,6 @@ const ALL_ROUTE_ITEMS: NavItem[] = [
 const COLLAB_ITEMS: NavItem[] = [
   { href: "/meeting", label: "Meeting Tim", icon: IconUsers },
   { href: "/subagent", label: "Sub-Agent", icon: IconLayers },
-  { href: "/admin", label: "Admin & Langganan", icon: IconCreditCard },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -114,7 +113,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/finance": "Finance",
   "/meeting": "Meeting Tim",
   "/subagent": "Sub-Agent",
-  "/admin": "Admin & Langganan",
+  "/admin": "Beranda Admin",
   "/masuk": "Masuk & Daftar",
   "/riwayat": "Riwayat",
 };
@@ -280,8 +279,15 @@ function BusinessSwitcher({
 }
 
 function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
-  const { accounts, activeRole, setActiveRole, companyName, setOnboardingOpen } =
-    useAppState();
+  const {
+    accounts,
+    activeRole,
+    setActiveRole,
+    companyName,
+    setOnboardingOpen,
+    signOutSession,
+  } = useAppState();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -432,6 +438,19 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
           >
             Masuk / Beli paket
           </TransitionLink>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+              signOutSession();
+              router.push("/masuk");
+            }}
+            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-red-700)] hover:bg-[var(--fk-red-50)]"
+          >
+            Keluar akun
+          </button>
         </div>
       ) : null}
     </div>
@@ -560,7 +579,7 @@ function SidebarContent({
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { setCommandOpen, setViewMode } = useAppState();
+  const { authSession, signOutSession, setCommandOpen, setViewMode } = useAppState();
 
   const leftDialogRef = useRef<HTMLDialogElement>(null);
   const leftScrollerRef = useRef<HTMLDivElement>(null);
@@ -575,8 +594,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [desktopAiOpen, setDesktopAiOpen] = useState(true);
   const [addBusinessOpen, setAddBusinessOpen] = useState(false);
+  const [adminAiOpen, setAdminAiOpen] = useState(false);
 
   const isAuthPage = pathname.startsWith("/masuk");
+  const isAdminPage = pathname.startsWith("/admin");
 
   const currentTitle =
     PAGE_TITLES[pathname] ??
@@ -796,6 +817,127 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
         <UndoToast />
       </>
+    );
+  }
+
+  /* Separate Admin Platform Portal (no company workspace sidebar mixed in) */
+  if (isAdminPage) {
+    return (
+      <div className="min-h-[100svh] bg-[var(--fk-bg-secondary)]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[10px] focus:bg-[var(--fk-blue-600)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Lewati ke isi utama
+        </a>
+
+        {adminAiOpen ? (
+          <aside
+            aria-label="Panel Asisten AI Admin"
+            className="fixed inset-y-0 right-0 z-20 hidden w-[348px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] xl:block"
+          >
+            <AiCopilotPanel
+              idPrefix="admin-copilot"
+              onClose={() => setAdminAiOpen(false)}
+            />
+          </aside>
+        ) : null}
+
+        <dialog
+          ref={rightDialogRef}
+          className="fk-drawer fk-drawer-right"
+          aria-label="Panel Asisten AI"
+        >
+          <div ref={rightScrollerRef} className="fk-drawer-scroller-right">
+            <div ref={rightSheetRef} className="fk-drawer-sheet-right">
+              <AiCopilotPanel
+                idPrefix="admin-mobile-copilot"
+                onClose={closeRightDrawer}
+                onNavigate={closeRightDrawer}
+              />
+            </div>
+          </div>
+        </dialog>
+
+        <div className={`flex min-h-[100svh] min-w-0 flex-col ${adminAiOpen ? "xl:pr-[348px]" : ""}`}>
+          <header className="fk-safe-top sticky top-0 z-10 flex min-h-[58px] items-center justify-between gap-2 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-2 backdrop-blur-sm sm:gap-3 sm:px-6">
+            <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+              <TransitionLink
+                href="/admin"
+                className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-[10px]"
+              >
+                <Image
+                  src="/brand/fk-logo-symbol-multicolor.svg"
+                  alt="Logo Flowkestra"
+                  width={28}
+                  height={28}
+                  priority
+                  className="shrink-0"
+                />
+                <span className="hidden font-display text-base font-bold tracking-[0.04em] text-[var(--fk-text-primary)] sm:inline">
+                  FLOWKESTRA
+                </span>
+              </TransitionLink>
+              <Badge tone="plan">Admin</Badge>
+              <span className="hidden truncate text-xs text-[var(--fk-text-secondary)] md:inline">
+                {authSession.modePortal === "admin"
+                  ? authSession.email
+                  : "Simulasi Admin Langganan"}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <ThemeToggle />
+
+              <button
+                ref={rightTriggerRef}
+                type="button"
+                onClick={openRightDrawer}
+                aria-expanded={rightDrawerOpen}
+                aria-label="Buka Asisten AI"
+                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] xl:hidden"
+              >
+                <IconPanelRight className="h-4 w-4 shrink-0" />
+                <span>AI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAdminAiOpen((prev) => !prev)}
+                aria-expanded={adminAiOpen}
+                className="fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] xl:inline-flex"
+              >
+                <IconPanelRight className="h-4 w-4 shrink-0" />
+                <span>{adminAiOpen ? "Tutup AI" : "Asisten AI"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  signOutSession();
+                  router.push("/masuk");
+                }}
+                aria-label="Keluar ke halaman masuk"
+                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] sm:px-3.5"
+              >
+                <span>Keluar</span>
+                <span className="hidden sm:inline">&nbsp;ke Masuk</span>
+              </button>
+            </div>
+          </header>
+
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="fk-main-canvas mx-auto w-full max-w-[1120px] min-w-0 flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8"
+          >
+            {children}
+          </main>
+        </div>
+
+        <CommandMenu onToggleAi={() => setAdminAiOpen((prev) => !prev)} />
+        <UndoToast />
+      </div>
     );
   }
 

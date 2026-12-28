@@ -77,9 +77,9 @@ export function CommandMenu({
       { id: "nav-/finance", group: "Halaman", label: "Finance", shortcut: "G F", run: () => go("/finance") },
       { id: "nav-/meeting", group: "Halaman", label: "Meeting Tim", shortcut: "G M", run: () => go("/meeting") },
       { id: "nav-/subagent", group: "Halaman", label: "Sub-Agent", shortcut: "G S", run: () => go("/subagent") },
-      { id: "nav-/admin", group: "Halaman", label: "Admin & Langganan", shortcut: "G A", run: () => go("/admin") },
-      { id: "nav-/masuk", group: "Halaman", label: "Masuk & Beli Paket", run: () => go("/masuk") },
       { id: "nav-/riwayat", group: "Halaman", label: "Riwayat", run: () => go("/riwayat") },
+      { id: "portal-/masuk", group: "Portal & Akun", label: "Halaman Masuk / Beli Paket", run: () => go("/masuk") },
+      { id: "portal-/admin", group: "Portal & Akun", label: "Beranda Admin (Langganan)", shortcut: "G A", run: () => go("/admin") },
     ];
 
     const bizItems: CommandItem[] = businesses.map((biz) => ({

@@ -100,6 +100,8 @@ interface AppState {
     email: string;
     namaPengguna?: string;
     modePortal: "workspace" | "admin";
+    role?: Role;
+    businessId?: string;
   }) => void;
   signUpPurchaseBusiness: (input: {
     namaPerusahaan: string;
@@ -448,6 +450,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       email: string;
       namaPengguna?: string;
       modePortal: "workspace" | "admin";
+      role?: Role;
+      businessId?: string;
     }) => {
       const cleanEmail = input.email.trim() || "pengguna@brand-contoh.example";
       setAuthSession({
@@ -455,19 +459,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: cleanEmail,
         namaPengguna:
           input.namaPengguna?.trim() ||
-          (input.modePortal === "admin" ? "Admin Platform" : "Pemilik Bisnis"),
+          (input.modePortal === "admin"
+            ? "Admin Platform"
+            : input.role
+              ? ROLE_META[input.role].label
+              : "Owner"),
         modePortal: input.modePortal,
       });
       if (input.modePortal === "workspace") {
-        setActiveRoleState("owner");
+        if (input.businessId && businesses.some((b) => b.id === input.businessId)) {
+          setActiveBusinessId(input.businessId);
+        }
+        setActiveRoleState(input.role ?? "owner");
       }
       pushToast(
         input.modePortal === "admin"
-          ? `Masuk ke Portal Admin (${cleanEmail}).`
-          : `Masuk ke ruang kerja (${cleanEmail}).`,
+          ? `Masuk ke Beranda Admin (${cleanEmail}).`
+          : `Masuk ke beranda perusahaan sebagai ${ROLE_META[input.role ?? "owner"].label}.`,
       );
     },
-    [pushToast],
+    [businesses, pushToast],
   );
 
   const signUpPurchaseBusiness = useCallback(
