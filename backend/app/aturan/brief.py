@@ -1,19 +1,23 @@
 from dataclasses import dataclass
 from datetime import date
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+
+BriefText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+ChannelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 
 class BriefContent(BaseModel):
-    nama_campaign: str | None = None
-    tujuan: str | None = None
-    audiens: str | None = None
-    produk: str | None = None
+    nama_campaign: BriefText | None = None
+    tujuan: BriefText | None = None
+    audiens: BriefText | None = None
+    produk: BriefText | None = None
     harga_normal: int | None = Field(default=None, gt=0)
     diskon_persen: int | None = Field(default=None, ge=0, le=100)
     diskon_sales_maks_persen: int | None = Field(default=None, ge=0, le=100)
-    kode_promo: str | None = None
-    channel: list[str] | None = None
+    kode_promo: BriefText | None = None
+    channel: list[ChannelName] | None = Field(default=None, max_length=10)
     anggaran_rupiah: int | None = Field(default=None, ge=0)
     tanggal_mulai: date | None = None
     tanggal_selesai: date | None = None

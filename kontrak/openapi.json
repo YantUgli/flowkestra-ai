@@ -75,7 +75,8 @@
         "title": "BriefCalculation",
         "type": "object"
       },
-      "BriefContent": {
+      "BriefChanges": {
+        "additionalProperties": false,
         "properties": {
           "anggaran_rupiah": {
             "anyOf": [
@@ -92,6 +93,7 @@
           "audiens": {
             "anyOf": [
               {
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -104,8 +106,11 @@
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 50,
+                  "minLength": 1,
                   "type": "string"
                 },
+                "maxItems": 10,
                 "type": "array"
               },
               {
@@ -155,6 +160,7 @@
           "kode_promo": {
             "anyOf": [
               {
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -166,6 +172,7 @@
           "nama_campaign": {
             "anyOf": [
               {
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -177,6 +184,7 @@
           "produk": {
             "anyOf": [
               {
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -248,6 +256,200 @@
           "tujuan": {
             "anyOf": [
               {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tujuan"
+          }
+        },
+        "title": "BriefChanges",
+        "type": "object"
+      },
+      "BriefContent": {
+        "properties": {
+          "anggaran_rupiah": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anggaran Rupiah"
+          },
+          "audiens": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audiens"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 50,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "diskon_persen": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diskon Persen"
+          },
+          "diskon_sales_maks_persen": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diskon Sales Maks Persen"
+          },
+          "harga_normal": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harga Normal"
+          },
+          "kode_promo": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kode Promo"
+          },
+          "nama_campaign": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nama Campaign"
+          },
+          "produk": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Produk"
+          },
+          "tanggal_mulai": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tanggal Mulai"
+          },
+          "tanggal_selesai": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tanggal Selesai"
+          },
+          "target_klik_wa": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Klik Wa"
+          },
+          "target_order": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Order"
+          },
+          "target_reach": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Reach"
+          },
+          "tujuan": {
+            "anyOf": [
+              {
+                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -342,6 +544,71 @@
           "diputuskan_pada"
         ],
         "title": "BriefResponse",
+        "type": "object"
+      },
+      "CampaignCreate": {
+        "properties": {
+          "nama": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nama"
+          }
+        },
+        "title": "CampaignCreate",
+        "type": "object"
+      },
+      "CampaignResponse": {
+        "properties": {
+          "brief_aktif": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "brief_dikerjakan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dibuat_pada": {
+            "format": "date-time",
+            "title": "Dibuat Pada",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nama",
+          "dibuat_pada",
+          "brief_aktif",
+          "brief_dikerjakan"
+        ],
+        "title": "CampaignResponse",
         "type": "object"
       },
       "CompanyInfo": {
@@ -456,6 +723,35 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "FindingResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kutipan": {
+            "title": "Kutipan",
+            "type": "string"
+          },
+          "pernyataan": {
+            "title": "Pernyataan",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pernyataan",
+          "kutipan",
+          "url"
+        ],
+        "title": "FindingResponse",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "nama": {
@@ -482,6 +778,40 @@
           "perusahaan"
         ],
         "title": "MeResponse",
+        "type": "object"
+      },
+      "MessageResponse": {
+        "properties": {
+          "dari": {
+            "enum": [
+              "pengguna",
+              "ai"
+            ],
+            "title": "Dari",
+            "type": "string"
+          },
+          "dibuat_pada": {
+            "format": "date-time",
+            "title": "Dibuat Pada",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isi": {
+            "title": "Isi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dari",
+          "isi",
+          "dibuat_pada"
+        ],
+        "title": "MessageResponse",
         "type": "object"
       },
       "ProcessFailure": {
@@ -630,6 +960,166 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/brief/{brief_id}": {
+      "get": {
+        "description": "Membaca brief milik perusahaan pengguna.",
+        "operationId": "get_brief_api_v1_brief__brief_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Brief"
+      },
+      "patch": {
+        "description": "Memperbarui isian brief (hanya saat statusnya draf atau perlu_revisi).",
+        "operationId": "update_brief_api_v1_brief__brief_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Brief"
+      }
+    },
     "/api/v1/brief/{brief_id}/ajukan": {
       "post": {
         "description": "Mengajukan brief untuk diminta persetujuan Owner.",
@@ -812,6 +1302,80 @@
         "summary": "Decide Brief"
       }
     },
+    "/api/v1/campaign": {
+      "post": {
+        "description": "Membuat campaign baru beserta brief versi pertama.",
+        "operationId": "create_campaign_api_v1_campaign_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Campaign"
+      }
+    },
     "/api/v1/campaign/{campaign_id}/brief": {
       "post": {
         "description": "Membuat versi baru brief dari versi terakhir campaign.",
@@ -896,6 +1460,156 @@
           }
         ],
         "summary": "Create Brief Version"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/pesan": {
+      "get": {
+        "description": "Membaca daftar pesan campaign sesuai ruang peran pengguna.",
+        "operationId": "list_messages_api_v1_campaign__campaign_id__pesan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessageResponse"
+                  },
+                  "title": "Response List Messages Api V1 Campaign  Campaign Id  Pesan Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Messages"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/temuan": {
+      "get": {
+        "description": "Membaca daftar temuan campaign.",
+        "operationId": "list_findings_api_v1_campaign__campaign_id__temuan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FindingResponse"
+                  },
+                  "title": "Response List Findings Api V1 Campaign  Campaign Id  Temuan Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Findings"
       }
     },
     "/api/v1/demo": {
