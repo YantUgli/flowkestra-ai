@@ -12,11 +12,12 @@ export function PenjualanView() {
     salesMessage,
     approveSalesMessage,
     markSalesMessageUsed,
+    pushToast,
     viewMode,
     setViewMode,
   } = useAppState();
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const isSales = activeRole === "sales";
   const msgMeta = ASSET_STATUS_META[salesMessage.status];
@@ -25,7 +26,7 @@ export function PenjualanView() {
     return (
       <>
         <PageHeader
-          title="Penjualan & WhatsApp (BOFU)"
+          title="CRM & Penjualan WhatsApp"
           description="Impor CSV order, tinjau pelanggan yang waktunya membeli lagi, dan setujui pesan sebelum WhatsApp dibuka."
         />
         <DataStateView
@@ -48,38 +49,35 @@ export function PenjualanView() {
     const file = event.target.files?.[0];
     if (!file) return;
     setSelectedFile(file.name);
-    setFeedback({
-      tone: "ok",
-      text: `Berkas ${file.name} dipilih (pratinjau lokal). Impor CSV sungguhan terhubung ke backend pada tugas 5.3.`,
-    });
+    setErrorText(null);
+    pushToast(`Berkas ${file.name} dipilih (pratinjau lokal).`);
   }
 
   function handleApprove() {
     const res = approveSalesMessage();
-    if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Pesan belum dapat disetujui." });
-      return;
-    }
-    setFeedback({ tone: "ok", text: "Pesan disetujui. Tautan pratinjau WhatsApp kini aktif." });
+    setErrorText(res.ok ? null : (res.error ?? "Pesan belum dapat disetujui."));
   }
 
   function handleMarkSent() {
     const res = markSalesMessageUsed();
-    if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Tidak dapat menandai dikirim." });
-      return;
-    }
-    setFeedback({ tone: "ok", text: "Pesan ditandai sudah dikirim manual oleh Sales." });
+    setErrorText(res.ok ? null : (res.error ?? "Tidak dapat menandai dikirim."));
   }
 
   const encodedMessage = encodeURIComponent(salesMessage.isi);
   const waHref = `https://wa.me/?text=${encodedMessage}`;
 
+  const stageCounts = [
+    { label: "Perlu manual", count: customers.filter((c) => c.segmen === "perlu_manusia").length },
+    { label: "Belum waktunya", count: customers.filter((c) => c.segmen === "belum_waktunya").length },
+    { label: "Waktunya beli lagi", count: customers.filter((c) => c.segmen === "waktunya_beli").length },
+    { label: "Lama tidak beli", count: customers.filter((c) => c.segmen === "lama_hilang").length },
+  ];
+
   return (
     <>
       <PageHeader
-        title="CRM & penjualan WhatsApp (BOFU)"
-        description="Segmen pelanggan dihitung kode di server, dan pesan WhatsApp selalu dikirim manual oleh Sales (FR-13, FR-14, FR-18)."
+        title="CRM & Penjualan WhatsApp"
+        description="Segmen pelanggan dihitung di server, dan pesan WhatsApp selalu dikirim manual oleh tim Sales."
       />
 
       <RoleNotice
@@ -88,26 +86,24 @@ export function PenjualanView() {
         actionLabel="mengimpor CSV order atau menyetujui pesan penjualan"
       />
 
-      <Card className="mb-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
-            Ringkasan tahap CRM pelanggan
-          </h2>
-          <Badge tone="neutral">Usulan perluasan CRM</Badge>
+      {errorText ? (
+        <div
+          role="alert"
+          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
+        >
+          {errorText}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: "Perlu manual", count: customers.filter((c) => c.segmen === "perlu_manusia").length },
-            { label: "Belum waktunya", count: customers.filter((c) => c.segmen === "belum_waktunya").length },
-            { label: "Waktunya beli lagi", count: customers.filter((c) => c.segmen === "waktunya_beli").length },
-            { label: "Lama tidak beli", count: customers.filter((c) => c.segmen === "lama_hilang").length },
-          ].map((stage) => (
-            <div
-              key={stage.label}
-              className="rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3.5 py-3"
-            >
-              <p className="text-xs text-[var(--fk-text-secondary)]">{stage.label}</p>
-              <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+      ) : null}
+
+      {/* Single flat summary strip instead of 4 boxed KPI cards */}
+      <Card flat className="mb-6 p-0 sm:p-0">
+        <div className="grid grid-cols-2 divide-y divide-[var(--fk-border-default)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          {stageCounts.map((stage) => (
+            <div key={stage.label} className="px-5 py-4">
+              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                {stage.label}
+              </p>
+              <p className="font-numeric mt-1 text-2xl font-medium text-[var(--fk-text-primary)]">
                 {stage.count}
               </p>
             </div>
@@ -115,63 +111,17 @@ export function PenjualanView() {
         </div>
       </Card>
 
-      {feedback ? (
-        <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
-
       <div className="space-y-6">
         <Card>
-          <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
-            Impor CSV riwayat order
-          </h2>
-          <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Kolom sesuai Rancangan Teknis Bagian 8.5: nomor, tanggal, nama, no HP,
-            izin dihubungi, produk, jumlah, total, kode promo, dan dikomplain.
-            Nilai izin yang kosong dianggap tidak mengizinkan.
-          </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label
-              htmlFor="csv-order-input"
-              className={`inline-flex min-h-[44px] items-center justify-center rounded-[12px] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] ${
-                isSales ? "hover:bg-[var(--fk-bg-secondary)]" : "opacity-60"
-              }`}
-            >
-              Pilih berkas CSV order
-            </label>
-            <input
-              id="csv-order-input"
-              type="file"
-              accept=".csv,text/csv"
-              disabled={!isSales}
-              onChange={handleFileChange}
-              className="sr-only"
-            />
-            <span className="text-sm text-[var(--fk-text-secondary)]">
-              {selectedFile ? `Terpilih: ${selectedFile}` : "Belum ada berkas dipilih."}
-            </span>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
                 Daftar pelanggan bersegmen
               </h2>
-              <p className="text-sm text-[var(--fk-text-secondary)]">
-                Contoh JSON dari Rancangan Teknis Bagian 8.3 (nomor asli tidak ditampilkan).
+              <p className="mt-0.5 text-sm text-[var(--fk-text-secondary)]">
+                Nomor telepon asli disembunyikan pada pratinjau ini.
               </p>
             </div>
-            <Badge tone="neutral">{customers.length} pelanggan contoh</Badge>
           </div>
 
           <div
@@ -232,26 +182,30 @@ export function PenjualanView() {
         </Card>
 
         <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-4">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
                 Pesan penjualan untuk {salesMessage.pelanggan}
               </h2>
-              <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                Diskon {salesMessage.diskon_persen}% · Acuan brief versi {salesMessage.brief_versi}
+              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                Diskon {salesMessage.diskon_persen}% · Acuan brief v{salesMessage.brief_versi}
               </p>
             </div>
             <Badge tone={msgMeta.tone}>{msgMeta.label}</Badge>
           </div>
 
-          <p className="rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-4 text-sm leading-relaxed text-[var(--fk-text-primary)]">
+          <p className="rounded-[12px] bg-[var(--fk-bg-secondary)] p-4 text-sm leading-relaxed text-[var(--fk-text-primary)]">
             {salesMessage.isi}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <Button
               variant="primary"
-              disabled={!isSales || salesMessage.status === "disetujui" || salesMessage.status === "dipakai"}
+              disabled={
+                !isSales ||
+                salesMessage.status === "disetujui" ||
+                salesMessage.status === "dipakai"
+              }
               onClick={handleApprove}
             >
               Setujui pesan
@@ -262,7 +216,7 @@ export function PenjualanView() {
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-[12px] border border-[var(--fk-green-700)] bg-[var(--fk-green-50)] px-4 text-sm font-semibold text-[var(--fk-green-700)] hover:bg-[#DCFCE7]"
+                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-green-700)] bg-[var(--fk-green-50)] px-4 text-sm font-semibold text-[var(--fk-green-700)] hover:bg-[#DCFCE7]"
               >
                 Buka pratinjau WhatsApp
               </a>
@@ -281,9 +235,40 @@ export function PenjualanView() {
             </Button>
           </div>
           <p className="mt-2.5 text-xs text-[var(--fk-text-secondary)]">
-            Pengiriman selalu dilakukan manual oleh Sales. Pada data tiruan ini nomor tujuan
-            dikosongkan agar tidak mengirim ke nomor asli.
+            Pengiriman selalu dilakukan manual oleh Sales. Nomor tujuan dikosongkan pada
+            pratinjau ini agar tidak mengirim ke nomor asli.
           </p>
+        </Card>
+
+        <Card flat>
+          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+            Impor CSV riwayat order
+          </h2>
+          <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
+            Kolom wajib: nomor, tanggal, nama, no HP, izin dihubungi, produk, jumlah, total,
+            kode promo, dan dikomplain. Nilai izin kosong dianggap tidak mengizinkan.
+          </p>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <label
+              htmlFor="csv-order-input"
+              className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] ${
+                isSales ? "cursor-pointer hover:bg-[var(--fk-bg-secondary)]" : "opacity-60"
+              }`}
+            >
+              Pilih berkas CSV order
+            </label>
+            <input
+              id="csv-order-input"
+              type="file"
+              accept=".csv,text/csv"
+              disabled={!isSales}
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+            <span className="text-sm text-[var(--fk-text-secondary)]">
+              {selectedFile ? `Terpilih: ${selectedFile}` : "Belum ada berkas dipilih."}
+            </span>
+          </div>
         </Card>
       </div>
     </>

@@ -1,8 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -15,6 +14,7 @@ import { ROLE_META } from "@/api/mock";
 import type { Role, ViewMode } from "@/api/types";
 import { AiCopilotPanel } from "./AiCopilotPanel";
 import { useAppState } from "./AppContext";
+import { CommandMenu } from "./CommandMenu";
 import {
   IconBrief,
   IconBuilding,
@@ -22,7 +22,6 @@ import {
   IconChart,
   IconCheckShield,
   IconClose,
-  IconCompass,
   IconHistory,
   IconHome,
   IconLayers,
@@ -34,73 +33,82 @@ import {
   IconWallet,
 } from "./icons";
 import { OnboardingWizard } from "./OnboardingWizard";
+import { isPointInSafeTriangle } from "./safeTriangle";
+import { TransitionLink } from "./TransitionLink";
+import { UndoToast } from "./UndoToast";
 
 interface NavItem {
   href: string;
   label: string;
-  dotColor: string;
   icon: ComponentType<{ className?: string }>;
-  usulan?: boolean;
 }
 
 const WORKSPACE_ITEMS: NavItem[] = [
-  { href: "/", label: "Dashboard", dotColor: "#3B82F6", icon: IconHome },
-  { href: "/profil", label: "Memori & Setup AI", dotColor: "#8B5CF6", icon: IconBuilding },
+  { href: "/", label: "Dashboard", icon: IconHome },
+  { href: "/profil", label: "Profil Bisnis", icon: IconBuilding },
 ];
 
 const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   owner: [
-    { href: "/persetujuan", label: "Persetujuan Brief", dotColor: "#22C55E", icon: IconCheckShield },
-    { href: "/evaluasi", label: "Evaluasi & Omzet", dotColor: "#3B82F6", icon: IconChart },
-    { href: "/finance", label: "Finance", dotColor: "#22C55E", icon: IconWallet, usulan: true },
-    { href: "/riwayat", label: "Riwayat", dotColor: "#94A3B8", icon: IconHistory },
+    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
+    { href: "/finance", label: "Finance", icon: IconWallet },
+    { href: "/riwayat", label: "Riwayat", icon: IconHistory },
   ],
   kreatif: [
-    { href: "/brief", label: "Brief & Kreatif", dotColor: "#8B5CF6", icon: IconBrief },
-    { href: "/persetujuan", label: "Persetujuan", dotColor: "#22C55E", icon: IconCheckShield },
-    { href: "/tugas", label: "Tugas & Chat", dotColor: "#3B82F6", icon: IconTasks },
+    { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
+    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   marketing: [
-    { href: "/caption", label: "Caption", dotColor: "#F04444", icon: IconCaption },
-    { href: "/evaluasi", label: "Tautan & Evaluasi", dotColor: "#3B82F6", icon: IconChart },
-    { href: "/tugas", label: "Tugas Marketing", dotColor: "#3B82F6", icon: IconTasks },
+    { href: "/caption", label: "Caption", icon: IconCaption },
+    { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
+    { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   sales: [
-    { href: "/penjualan", label: "CRM & Penjualan", dotColor: "#22C55E", icon: IconMessage },
-    { href: "/tugas", label: "Tugas Sales", dotColor: "#3B82F6", icon: IconTasks },
-    { href: "/brief", label: "Brief & Kreatif", dotColor: "#8B5CF6", icon: IconBrief },
+    { href: "/penjualan", label: "Penjualan", icon: IconMessage },
+    { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
+    { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
   ],
   finance: [
-    { href: "/finance", label: "Finance", dotColor: "#22C55E", icon: IconWallet, usulan: true },
-    { href: "/evaluasi", label: "Evaluasi & Omzet", dotColor: "#3B82F6", icon: IconChart },
-    { href: "/persetujuan", label: "Persetujuan Brief", dotColor: "#22C55E", icon: IconCheckShield },
+    { href: "/finance", label: "Finance", icon: IconWallet },
+    { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
+    { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
   ],
 };
 
 const ALL_ROUTE_ITEMS: NavItem[] = [
-  { href: "/brief", label: "Brief & Kreatif", dotColor: "#8B5CF6", icon: IconBrief },
-  { href: "/persetujuan", label: "Persetujuan", dotColor: "#22C55E", icon: IconCheckShield },
-  { href: "/tugas", label: "Tugas & Chat", dotColor: "#3B82F6", icon: IconTasks },
-  { href: "/caption", label: "Caption", dotColor: "#F04444", icon: IconCaption },
-  { href: "/penjualan", label: "CRM & Penjualan", dotColor: "#22C55E", icon: IconMessage },
-  { href: "/finance", label: "Finance", dotColor: "#22C55E", icon: IconWallet, usulan: true },
-  { href: "/evaluasi", label: "Tautan & Evaluasi", dotColor: "#3B82F6", icon: IconChart },
-  { href: "/riwayat", label: "Riwayat", dotColor: "#94A3B8", icon: IconHistory },
+  { href: "/brief", label: "Brief & Kreatif", icon: IconBrief },
+  { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+  { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
+  { href: "/caption", label: "Caption", icon: IconCaption },
+  { href: "/penjualan", label: "Penjualan", icon: IconMessage },
+  { href: "/finance", label: "Finance", icon: IconWallet },
+  { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
+  { href: "/riwayat", label: "Riwayat", icon: IconHistory },
 ];
 
-const AGENT_COLLAB_ITEMS: NavItem[] = [
-  { href: "/meeting", label: "Meeting Tim", dotColor: "#3B82F6", icon: IconUsers, usulan: true },
-  { href: "/subagent", label: "Sub-Agent", dotColor: "#8B5CF6", icon: IconLayers, usulan: true },
+const COLLAB_ITEMS: NavItem[] = [
+  { href: "/meeting", label: "Meeting Tim", icon: IconUsers },
+  { href: "/subagent", label: "Sub-Agent", icon: IconLayers },
 ];
 
-const VIEW_MODES: { value: ViewMode; label: string }[] = [
-  { value: "normal", label: "Normal" },
-  { value: "loading", label: "Memuat" },
-  { value: "empty", label: "Kosong" },
-  { value: "error", label: "Gagal" },
-];
+const PAGE_TITLES: Record<string, string> = {
+  "/": "Dashboard",
+  "/profil": "Profil Bisnis",
+  "/brief": "Brief & Kreatif",
+  "/persetujuan": "Persetujuan",
+  "/tugas": "Tugas & Chat",
+  "/caption": "Caption",
+  "/penjualan": "Penjualan",
+  "/evaluasi": "Evaluasi",
+  "/finance": "Finance",
+  "/meeting": "Meeting Tim",
+  "/subagent": "Sub-Agent",
+  "/riwayat": "Riwayat",
+};
 
-function NavLinkRow({
+function NavRow({
   item,
   pathname,
   onNavigate,
@@ -113,35 +121,174 @@ function NavLinkRow({
   const Icon = item.icon;
   return (
     <li>
-      <Link
+      <TransitionLink
         href={item.href}
         onClick={onNavigate}
         aria-current={isActive ? "page" : undefined}
-        className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[12px] px-3 text-sm font-medium transition-colors ${
+        className={`fk-interactive relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 text-sm ${
           isActive
-            ? "bg-[var(--fk-deep-ink-elevated)] text-white ring-1 ring-[#334155]"
-            : "text-[#E2E8F0] hover:bg-[#111930] hover:text-white"
+            ? "bg-[var(--fk-deep-ink-elevated)] font-semibold text-white"
+            : "font-medium text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
         }`}
       >
-        <span className="flex min-w-0 items-center gap-2.5">
+        {isActive ? (
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{
-              backgroundColor: isActive ? item.dotColor : "transparent",
-              border: isActive ? "none" : `1.5px solid ${item.dotColor}`,
-            }}
+            className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-full bg-[#60A5FA]"
           />
-          <Icon className="h-[18px] w-[18px] shrink-0 text-[#CBD5E1]" />
-          <span className="truncate">{item.label}</span>
-        </span>
-        {item.usulan ? (
-          <span className="shrink-0 rounded-full border border-[#475569] px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1]">
-            PRD
-          </span>
         ) : null}
-      </Link>
+        <Icon className="h-[18px] w-[18px] shrink-0" />
+        <span className="truncate">{item.label}</span>
+      </TransitionLink>
     </li>
+  );
+}
+
+function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
+  const { accounts, activeRole, setActiveRole, companyName, setOnboardingOpen } =
+    useAppState();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const exitPointRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerMove = (event: PointerEvent) => {
+      const origin = exitPointRef.current;
+      const menu = menuRef.current;
+      const trigger = triggerRef.current;
+      if (!origin || !menu || !trigger) return;
+      const target = event.target as Node | null;
+      if (menu.contains(target) || trigger.contains(target)) {
+        exitPointRef.current = { x: event.clientX, y: event.clientY };
+        return;
+      }
+      const rect = menu.getBoundingClientRect();
+      if (
+        !isPointInSafeTriangle(
+          { x: event.clientX, y: event.clientY },
+          origin,
+          rect,
+        )
+      ) {
+        setOpen(false);
+        exitPointRef.current = null;
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(target)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointermove", handlePointerMove);
+    document.addEventListener("keydown", handleKey);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("keydown", handleKey);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [open]);
+
+  return (
+    <div
+      className="relative"
+      onPointerLeave={(event) => {
+        if (open) {
+          exitPointRef.current = { x: event.clientX, y: event.clientY };
+        }
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((prev) => !prev)}
+        className="fk-interactive flex min-h-[48px] w-full items-center gap-3 rounded-[12px] px-2.5 py-2 text-left hover:bg-[var(--fk-deep-ink-2)]"
+      >
+        <span
+          aria-hidden="true"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--fk-purple-600)] text-xs font-bold text-white"
+        >
+          {ROLE_META[activeRole].singkat}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-white">
+            {ROLE_META[activeRole].label}
+          </span>
+          <span className="block truncate text-xs text-[var(--fk-deep-ink-muted)]">
+            {companyName}
+          </span>
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label="Pilih peran aktif"
+          className="fk-squircle absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[14px] border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink-2)] p-1.5 shadow-[var(--fk-shadow-float)]"
+        >
+          <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-deep-ink-muted)]">
+            Ganti peran
+          </p>
+          {accounts.map((acc) => {
+            const selected = acc.peran === activeRole;
+            return (
+              <button
+                key={acc.peran}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                onClick={() => {
+                  setActiveRole(acc.peran);
+                  setOpen(false);
+                }}
+                className={`fk-interactive flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
+                  selected
+                    ? "bg-[var(--fk-deep-ink-3)] font-semibold text-white"
+                    : "text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-3)] hover:text-white"
+                }`}
+              >
+                <span className="truncate">{ROLE_META[acc.peran].label}</span>
+                {selected ? (
+                  <span aria-hidden="true" className="text-xs text-[#86EFAC]">
+                    ✓
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+          <div className="my-1 border-t border-[var(--fk-deep-ink-border)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+              setOnboardingOpen(true);
+            }}
+            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-3)] hover:text-white"
+          >
+            Setup profil bisnis
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -153,77 +300,64 @@ function SidebarContent({
   onClose?: () => void;
 }) {
   const pathname = usePathname();
-  const { accounts, activeRole, setActiveRole, companyName, sisaProsesAi } = useAppState();
-  const [showAllMenus, setShowAllMenus] = useState(false);
+  const { activeRole } = useAppState();
+  const [showOther, setShowOther] = useState(false);
 
   const roleItems = ROLE_NAV_ITEMS[activeRole];
-  const activeRoleHrefs = new Set(roleItems.map((i) => i.href));
-  const extraItems = ALL_ROUTE_ITEMS.filter((i) => !activeRoleHrefs.has(i.href));
+  const roleHrefs = new Set(roleItems.map((item) => item.href));
+  const extraItems = ALL_ROUTE_ITEMS.filter((item) => !roleHrefs.has(item.href));
 
   return (
-    <div className="flex h-full flex-col px-3.5 py-4 text-white" data-surface="dark">
-      <div className="mb-4 flex items-center justify-between gap-2 px-1.5">
-        <Link
+    <div
+      className="fk-sidebar-eased flex h-full flex-col px-3.5 py-4 text-white"
+      data-surface="dark"
+    >
+      <div className="mb-6 flex items-center justify-between gap-2 px-2">
+        <TransitionLink
           href="/"
           onClick={onNavigate}
-          className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] pr-1"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-[10px]"
         >
           <Image
             src="/brand/fk-logo-symbol-multicolor.svg"
-            alt="Simbol Flowkestra"
-            width={32}
-            height={32}
+            alt="Logo Flowkestra"
+            width={30}
+            height={30}
             priority
             className="shrink-0"
           />
-          <span className="leading-none">
-            <span className="block font-display text-[16px] font-bold tracking-[0.06em] text-white">
-              FLOWKESTRA
-            </span>
-            <span className="mt-1 block text-[10px] font-medium tracking-[0.08em] text-[var(--fk-deep-ink-muted)] uppercase">
-              Ruang Agentic
-            </span>
+          <span className="font-display text-[17px] font-bold tracking-[0.04em] text-white">
+            FLOWKESTRA
           </span>
-        </Link>
+        </TransitionLink>
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup menu navigasi"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--fk-deep-ink-border)] text-white hover:bg-[var(--fk-deep-ink-elevated)]"
+            aria-label="Tutup menu"
+            className="fk-hit-slop inline-flex h-10 w-10 items-center justify-center rounded-[10px] text-[var(--fk-deep-ink-text)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
           >
             <IconClose className="h-5 w-5" />
           </button>
         ) : null}
       </div>
 
-      <nav
-        aria-label="Menu utama"
-        className="fk-dark-scroll flex-1 space-y-3.5 overflow-y-auto pr-0.5"
-      >
-        <div>
-          <p className="mb-1 px-3 text-[11px] font-semibold tracking-[0.06em] text-[var(--fk-deep-ink-muted)] uppercase">
-            Workspace
-          </p>
-          <ul className="space-y-0.5">
-            {WORKSPACE_ITEMS.map((item) => (
-              <NavLinkRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </ul>
-        </div>
+      <nav aria-label="Navigasi utama" className="fk-dark-scroll flex-1 space-y-6 overflow-y-auto">
+        <ul className="space-y-0.5">
+          {WORKSPACE_ITEMS.map((item) => (
+            <NavRow
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
 
         <div>
-          <p className="mb-1 px-3 text-[11px] font-semibold tracking-[0.06em] text-[var(--fk-deep-ink-muted)] uppercase">
-            Menu {ROLE_META[activeRole].label}
-          </p>
           <ul className="space-y-0.5">
             {roleItems.map((item) => (
-              <NavLinkRow
+              <NavRow
                 key={item.href}
                 item={item}
                 pathname={pathname}
@@ -231,20 +365,19 @@ function SidebarContent({
               />
             ))}
           </ul>
-
           <button
             type="button"
-            aria-expanded={showAllMenus}
-            onClick={() => setShowAllMenus((prev) => !prev)}
-            className="mt-1 flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 text-xs font-semibold text-[var(--fk-deep-ink-muted)] hover:bg-[#111930] hover:text-white"
+            aria-expanded={showOther}
+            onClick={() => setShowOther((prev) => !prev)}
+            className="fk-interactive mt-1 flex min-h-[40px] w-full items-center justify-between rounded-[10px] px-3 text-xs font-medium text-[var(--fk-deep-ink-muted)] hover:bg-[var(--fk-deep-ink-2)] hover:text-white"
           >
-            <span>{showAllMenus ? "Sembunyikan menu lain" : "Semua menu peran"}</span>
-            <span aria-hidden="true">{showAllMenus ? "−" : "+"}</span>
+            <span>{showOther ? "Tutup menu lain" : "Menu lain"}</span>
+            <span aria-hidden="true">{showOther ? "−" : "+"}</span>
           </button>
-          {showAllMenus ? (
-            <ul className="mt-1 space-y-0.5 border-l border-[var(--fk-deep-ink-border)] pl-2">
+          {showOther ? (
+            <ul className="mt-1 space-y-0.5">
               {extraItems.map((item) => (
-                <NavLinkRow
+                <NavRow
                   key={item.href}
                   item={item}
                   pathname={pathname}
@@ -255,69 +388,30 @@ function SidebarContent({
           ) : null}
         </div>
 
-        <div>
-          <p className="mb-1 px-3 text-[11px] font-semibold tracking-[0.06em] text-[var(--fk-deep-ink-muted)] uppercase">
-            Kolaborasi &amp; Agent
-          </p>
-          <ul className="space-y-0.5">
-            {AGENT_COLLAB_ITEMS.map((item) => (
-              <NavLinkRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </ul>
-        </div>
+        <ul className="space-y-0.5">
+          {COLLAB_ITEMS.map((item) => (
+            <NavRow
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
       </nav>
 
-      <div className="mt-3 space-y-2.5 border-t border-[var(--fk-deep-ink-border)] pt-3">
-        <div className="rounded-[12px] border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink-elevated)] px-3 py-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--fk-deep-ink-muted)]">Kuota AI</p>
-            <p className="font-numeric text-sm font-medium text-white">
-              {sisaProsesAi} tersisa
-            </p>
-          </div>
-          <p className="mt-0.5 truncate text-[11px] text-[var(--fk-deep-ink-muted)]">
-            {companyName} (data tiruan)
-          </p>
-        </div>
-
-        <div>
-          <label
-            htmlFor={onClose ? "role-select-mobile" : "role-select-desktop"}
-            className="mb-1.5 flex items-center gap-2 px-1 text-xs font-medium text-[var(--fk-deep-ink-muted)]"
-          >
-            <span
-              aria-hidden="true"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--fk-purple-600)] text-[11px] font-bold text-white"
-            >
-              {ROLE_META[activeRole].singkat}
-            </span>
-            <span>Peran aktif</span>
-          </label>
-          <select
-            id={onClose ? "role-select-mobile" : "role-select-desktop"}
-            value={activeRole}
-            onChange={(event) => setActiveRole(event.target.value as Role)}
-            className="min-h-[44px] w-full rounded-[12px] border border-[#334155] bg-[var(--fk-deep-ink-elevated)] px-3 text-sm font-medium text-white"
-          >
-            {accounts.map((account) => (
-              <option key={account.peran} value={account.peran}>
-                {account.nama}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="mt-4 border-t border-[var(--fk-deep-ink-border)] pt-3">
+        <RoleFlyout onNavigate={onNavigate} />
       </div>
     </div>
   );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { activeRole, viewMode, setViewMode, resetDemo, setOnboardingOpen } = useAppState();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { setCommandOpen, setViewMode } = useAppState();
+
   const leftDialogRef = useRef<HTMLDialogElement>(null);
   const leftScrollerRef = useRef<HTMLDivElement>(null);
   const leftSheetRef = useRef<HTMLDivElement>(null);
@@ -331,6 +425,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [desktopAiOpen, setDesktopAiOpen] = useState(true);
 
+  const currentTitle =
+    PAGE_TITLES[pathname] ??
+    Object.entries(PAGE_TITLES).find(
+      ([path]) => path !== "/" && pathname.startsWith(path),
+    )?.[1] ??
+    "Flowkestra";
+
+  /* Support QA preview via URL query ?state=loading|empty|error without cluttering UI */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = new URLSearchParams(window.location.search).get("state");
+    if (raw === "loading" || raw === "empty" || raw === "error" || raw === "normal") {
+      setViewMode(raw as ViewMode);
+    } else {
+      setViewMode("normal");
+    }
+  }, [pathname, setViewMode]);
+
   const openLeftDrawer = useCallback(async () => {
     const dialog = leftDialogRef.current;
     const scroller = leftScrollerRef.current;
@@ -338,9 +450,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!dialog.open) dialog.showModal();
     if (!CSS.supports("scroll-initial-target", "nearest")) {
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: "instant" });
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }
     scroller.scrollTo({ left: 0, behavior: "auto" });
   }, []);
@@ -359,9 +469,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!dialog.open) dialog.showModal();
     if (!CSS.supports("scroll-initial-target", "nearest")) {
       scroller.scrollTo({ left: 0, behavior: "instant" });
-      await new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }
     scroller.scrollTo({ left: scroller.scrollWidth, behavior: "auto" });
   }, []);
@@ -372,6 +480,78 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!dialog || !scroller || !dialog.open) return;
     scroller.scrollTo({ left: 0, behavior: "auto" });
   }, []);
+
+  const toggleAiAny = useCallback(() => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
+      setDesktopAiOpen((prev) => !prev);
+      return;
+    }
+    if (rightDrawerOpen) closeRightDrawer();
+    else openRightDrawer();
+  }, [closeRightDrawer, openRightDrawer, rightDrawerOpen]);
+
+  /* Global keyboard shortcuts (Ctrl+K, Ctrl+I, and G+<key> sequences) */
+  useEffect(() => {
+    let pendingG = false;
+    let gTimer = 0;
+
+    const handleKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "i") {
+        event.preventDefault();
+        toggleAiAny();
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isTyping || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "g" && !pendingG) {
+        pendingG = true;
+        window.clearTimeout(gTimer);
+        gTimer = window.setTimeout(() => {
+          pendingG = false;
+        }, 900);
+        return;
+      }
+
+      if (pendingG) {
+        pendingG = false;
+        window.clearTimeout(gTimer);
+        const map: Record<string, string> = {
+          d: "/",
+          b: "/brief",
+          c: "/caption",
+          p: "/penjualan",
+          e: "/evaluasi",
+          f: "/finance",
+          m: "/meeting",
+          s: "/subagent",
+        };
+        if (map[key]) {
+          event.preventDefault();
+          router.push(map[key]);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      window.clearTimeout(gTimer);
+    };
+  }, [router, setCommandOpen, toggleAiAny]);
 
   useEffect(() => {
     const dialog = leftDialogRef.current;
@@ -393,24 +573,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       { root: dialog, threshold: [threshold, 1] },
     );
     observer.observe(sheet);
-
-    const handleCancel = (event: Event) => {
+    const onCancel = (event: Event) => {
       if (event.cancelable) {
         event.preventDefault();
         closeLeftDrawer();
       }
     };
-    const handleBackdrop = (event: MouseEvent) => {
-      if (event.target instanceof Node && !sheet.contains(event.target)) {
-        closeLeftDrawer();
-      }
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Node && !sheet.contains(event.target)) closeLeftDrawer();
     };
-    dialog.addEventListener("cancel", handleCancel);
-    dialog.addEventListener("click", handleBackdrop);
+    dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("click", onClick);
     return () => {
       observer.disconnect();
-      dialog.removeEventListener("cancel", handleCancel);
-      dialog.removeEventListener("click", handleBackdrop);
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("click", onClick);
     };
   }, [closeLeftDrawer]);
 
@@ -434,38 +611,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       { root: dialog, threshold: [threshold, 1] },
     );
     observer.observe(sheet);
-
-    const handleCancel = (event: Event) => {
+    const onCancel = (event: Event) => {
       if (event.cancelable) {
         event.preventDefault();
         closeRightDrawer();
       }
     };
-    const handleBackdrop = (event: MouseEvent) => {
-      if (event.target instanceof Node && !sheet.contains(event.target)) {
-        closeRightDrawer();
-      }
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Node && !sheet.contains(event.target)) closeRightDrawer();
     };
-    dialog.addEventListener("cancel", handleCancel);
-    dialog.addEventListener("click", handleBackdrop);
+    dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("click", onClick);
     return () => {
       observer.disconnect();
-      dialog.removeEventListener("cancel", handleCancel);
-      dialog.removeEventListener("click", handleBackdrop);
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("click", onClick);
     };
   }, [closeRightDrawer]);
-
-  function handleAiToggle() {
-    if (typeof window !== "undefined" && window.innerWidth >= 1280) {
-      setDesktopAiOpen((prev) => !prev);
-      return;
-    }
-    if (rightDrawerOpen) {
-      closeRightDrawer();
-    } else {
-      openRightDrawer();
-    }
-  }
 
   return (
     <div className="min-h-[100svh] bg-[var(--fk-bg-secondary)]">
@@ -476,13 +638,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      {/* Left persistent sidebar (desktop >= 1024px) */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[252px] border-r border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] lg:block">
         <SidebarContent />
       </aside>
 
-      {/* Left navigation drawer (mobile / tablet < 1024px) */}
-      <dialog ref={leftDialogRef} className="fk-drawer" aria-label="Menu navigasi Flowkestra">
+      <dialog ref={leftDialogRef} className="fk-drawer" aria-label="Menu navigasi">
         <div ref={leftScrollerRef} className="fk-drawer-scroller">
           <div ref={leftSheetRef} className="fk-drawer-sheet">
             <SidebarContent onNavigate={closeLeftDrawer} onClose={closeLeftDrawer} />
@@ -490,11 +650,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </dialog>
 
-      {/* Right persistent AI Copilot panel (desktop >= 1280px) */}
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[328px] border-l border-[var(--fk-border-default)] bg-white xl:block"
+          className="fixed inset-y-0 right-0 z-20 hidden w-[332px] border-l border-[var(--fk-border-default)] bg-white xl:block"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"
@@ -503,11 +662,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
 
-      {/* Right AI Copilot drawer (mobile / tablet < 1280px) */}
       <dialog
         ref={rightDialogRef}
         className="fk-drawer fk-drawer-right"
-        aria-label="Panel chat Asisten AI"
+        aria-label="Panel Asisten AI"
       >
         <div ref={rightScrollerRef} className="fk-drawer-scroller-right">
           <div ref={rightSheetRef} className="fk-drawer-sheet-right">
@@ -520,116 +678,92 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </dialog>
 
-      {/* Center workspace canvas */}
       <div
-        className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[252px] ${
-          desktopAiOpen ? "xl:pr-[328px]" : ""
+        className={`flex min-h-[100svh] min-w-0 flex-col lg:pl-[248px] ${
+          desktopAiOpen ? "xl:pr-[332px]" : ""
         }`}
       >
-        <header className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-primary)] px-4 py-2.5 sm:sticky sm:top-0 sm:z-10 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                ref={leftTriggerRef}
-                type="button"
-                onClick={openLeftDrawer}
-                aria-expanded={leftDrawerOpen}
-                aria-label="Buka menu navigasi"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)] lg:hidden"
-              >
-                <IconMenu className="h-5 w-5" />
-                <span>Menu</span>
-              </button>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--fk-text-primary)]">
-                  Data tiruan (§8.3)
-                </p>
-                <p className="truncate text-xs text-[var(--fk-text-secondary)]">
-                  Peran: {ROLE_META[activeRole].label}
-                </p>
-              </div>
-            </div>
+        <header className="fk-safe-top sticky top-0 z-10 flex min-h-[56px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-white/95 px-4 pb-2 backdrop-blur-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              ref={leftTriggerRef}
+              type="button"
+              onClick={openLeftDrawer}
+              aria-expanded={leftDrawerOpen}
+              aria-label="Buka menu navigasi"
+              className="fk-interactive inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)] lg:hidden"
+            >
+              <IconMenu className="h-5 w-5" />
+              <span className="hidden sm:inline">Menu</span>
+            </button>
+            <p className="truncate text-sm font-semibold text-[var(--fk-text-primary)]">
+              {currentTitle}
+            </p>
+          </div>
 
-            <div className="flex items-center gap-2 sm:order-3">
-              <button
-                type="button"
-                onClick={() => setOnboardingOpen(true)}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[#DDD6FE] bg-[var(--fk-purple-50)] px-3 text-xs font-semibold text-[var(--fk-purple-600)] hover:bg-[#EDE9FE]"
-              >
-                <IconCompass className="h-4 w-4 shrink-0" />
-                <span>Setup AI</span>
-              </button>
-              <button
-                type="button"
-                onClick={resetDemo}
-                className="min-h-[44px] shrink-0 whitespace-nowrap rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-xs font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-              >
-                Ulang
-              </button>
-              <button
-                ref={rightTriggerRef}
-                type="button"
-                onClick={openRightDrawer}
-                aria-expanded={rightDrawerOpen}
-                aria-label="Buka panel chat AI"
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] px-3 text-xs font-semibold text-white hover:bg-[#5B21B6] xl:hidden"
-              >
-                <IconPanelRight className="h-4 w-4 shrink-0" />
-                <span>Chat AI</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleAiToggle}
-                aria-expanded={desktopAiOpen}
-                aria-label="Buka atau tutup panel chat AI"
-                className={`hidden min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[12px] border px-3 text-xs font-semibold xl:inline-flex ${
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Buka pencarian cepat (Ctrl K)"
+              className="fk-interactive inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
+            >
+              <span>Cari...</span>
+              <kbd className="font-numeric hidden rounded-[6px] border border-[var(--fk-border-default)] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[var(--fk-text-secondary)] sm:inline">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <button
+              ref={rightTriggerRef}
+              type="button"
+              onClick={openRightDrawer}
+              aria-expanded={rightDrawerOpen}
+              aria-label="Buka Asisten AI"
+              className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--fk-purple-600)] px-3 text-sm font-semibold text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] xl:hidden"
+            >
+              <IconPanelRight className="h-4 w-4 shrink-0" />
+              <span>AI</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDesktopAiOpen((prev) => !prev)}
+              aria-expanded={desktopAiOpen}
+              aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
+              className={`fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold xl:inline-flex ${
+                desktopAiOpen
+                  ? "border-[var(--fk-border-default)] bg-white text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  : "border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)]"
+              }`}
+            >
+              <IconPanelRight className="h-4 w-4 shrink-0" />
+              <span>{desktopAiOpen ? "Tutup AI" : "Asisten AI"}</span>
+              <kbd
+                className={`font-numeric rounded-[6px] px-1.5 py-0.5 text-[11px] font-medium ${
                   desktopAiOpen
-                    ? "border-[var(--fk-border-default)] bg-white text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-                    : "border-[var(--fk-purple-600)] bg-[var(--fk-purple-600)] text-white hover:bg-[#5B21B6]"
+                    ? "border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]"
+                    : "bg-white/20 text-white"
                 }`}
               >
-                <IconPanelRight className="h-4 w-4 shrink-0" />
-                <span>{desktopAiOpen ? "Tutup AI" : "Chat AI"}</span>
-              </button>
-            </div>
-
-            <div
-              role="group"
-              aria-label="Simulasi tampilan data"
-              className="flex w-full items-center justify-between rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-1 sm:order-2 sm:w-auto sm:justify-start"
-            >
-              {VIEW_MODES.map((item) => {
-                const active = viewMode === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setViewMode(item.value)}
-                    aria-pressed={active}
-                    className={`min-h-[44px] flex-1 rounded-[8px] px-2 text-xs font-semibold transition-colors sm:flex-none sm:px-2.5 ${
-                      active
-                        ? "bg-white text-[var(--fk-text-primary)] ring-1 ring-[var(--fk-border-default)]"
-                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+                Ctrl I
+              </kbd>
+            </button>
           </div>
         </header>
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1040px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-7"
+          className="fk-main-canvas mx-auto w-full max-w-[1000px] min-w-0 flex-1 px-4 py-6 outline-none sm:px-7 sm:py-8"
         >
           {children}
         </main>
       </div>
 
+      <CommandMenu onToggleAi={toggleAiAny} />
       <OnboardingWizard />
+      <UndoToast />
     </div>
   );
 }

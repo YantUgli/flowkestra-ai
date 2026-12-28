@@ -42,7 +42,7 @@ function CaptionEditorForm({
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value)}
           disabled={!isMarketing}
-          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white disabled:opacity-70"
         />
       </div>
 
@@ -58,10 +58,11 @@ function CaptionEditorForm({
           type="number"
           min={0}
           max={100}
+          step={1}
           value={discountDraft}
           onChange={(event) => setDiscountDraft(event.target.value)}
           disabled={!isMarketing}
-          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
         />
       </div>
 
@@ -92,6 +93,25 @@ function CaptionEditorForm({
   );
 }
 
+const CAPTION_STEPS = [
+  { code: "ditahan", label: "Ditahan", desc: "Melanggar minimal satu aturan brief." },
+  {
+    code: "lolos",
+    label: "Lolos pemeriksaan",
+    desc: "Sesuai brief, menunggu persetujuan Marketing.",
+  },
+  {
+    code: "disetujui",
+    label: "Disetujui",
+    desc: "Siap diunggah manual ke media sosial.",
+  },
+  {
+    code: "dipakai",
+    label: "Sudah dipakai",
+    desc: "Sudah dicatat diunggah oleh tim.",
+  },
+] as const;
+
 export function CaptionView() {
   const {
     activeRole,
@@ -101,7 +121,7 @@ export function CaptionView() {
     viewMode,
     setViewMode,
   } = useAppState();
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const isMarketing = activeRole === "marketing";
   const statusMeta = ASSET_STATUS_META[captionAsset.status];
@@ -131,40 +151,29 @@ export function CaptionView() {
 
   function handleCheck(isi: string, parsedDiscount: number) {
     if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 100) {
-      setFeedback({ tone: "err", text: "Masukkan angka diskon antara 0 sampai 100." });
+      setErrorText("Masukkan angka diskon antara 0 sampai 100.");
       return { ok: false, error: "Diskon tidak valid." };
     }
+    setErrorText(null);
     updateCaption(isi, parsedDiscount);
-    setFeedback({
-      tone: "ok",
-      text: "Pemeriksaan simulasi dijalankan. Pada versi tersambung API, pemeriksaan selalu dilakukan di backend.",
-    });
     return { ok: true };
   }
 
   function handleApprove() {
     const res = advanceCaptionStatus("disetujui");
-    if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Caption belum dapat disetujui." });
-      return;
-    }
-    setFeedback({ tone: "ok", text: "Caption disetujui dan siap diunggah manual." });
+    setErrorText(res.ok ? null : (res.error ?? "Caption belum dapat disetujui."));
   }
 
   function handleMarkUsed() {
     const res = advanceCaptionStatus("dipakai");
-    if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Caption belum dapat ditandai dipakai." });
-      return;
-    }
-    setFeedback({ tone: "ok", text: "Caption ditandai sudah diunggah manual." });
+    setErrorText(res.ok ? null : (res.error ?? "Caption belum dapat ditandai dipakai."));
   }
 
   return (
     <>
       <PageHeader
         title="Caption konten (TOFU)"
-        description="Aset yang melanggar aturan diskon, harga, kode promo, tanggal, atau kata terlarang ditahan sampai diperbaiki (FR-11, FR-15)."
+        description="Aset yang melanggar diskon, harga, kode promo, tanggal, atau kata terlarang ditahan sampai diperbaiki."
       />
 
       <RoleNotice
@@ -173,28 +182,24 @@ export function CaptionView() {
         actionLabel="mengubah atau menyetujui caption"
       />
 
-      {feedback ? (
+      {errorText ? (
         <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
+          role="alert"
+          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
         >
-          {feedback.text}
+          {errorText}
         </div>
       ) : null}
 
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.8fr)]">
         <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-4">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
                 Caption Serum Januari
               </h2>
-              <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                ID {captionAsset.id} · Acuan brief versi {captionAsset.brief_versi}
+              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                {captionAsset.id} · Acuan brief v{captionAsset.brief_versi}
               </p>
             </div>
             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
@@ -203,9 +208,9 @@ export function CaptionView() {
           {captionAsset.pelanggaran.length > 0 ? (
             <div
               role="alert"
-              className="mb-5 rounded-[12px] border border-[#FECACA] bg-[var(--fk-red-50)] p-4 text-sm text-[var(--fk-red-700)]"
+              className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] p-4 text-sm text-[var(--fk-red-700)]"
             >
-              <p className="font-semibold">Alasan caption ditahan:</p>
+              <p className="font-semibold">Alasan caption ditahan</p>
               <ul className="mt-1.5 list-disc space-y-1 pl-5">
                 {captionAsset.pelanggaran.map((violation) => (
                   <li key={violation.aturan}>
@@ -227,45 +232,42 @@ export function CaptionView() {
           />
         </Card>
 
-        <Card>
-          <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
+        <Card flat>
+          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
             Alur status aset
           </h2>
           <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Ubah teks ke 10% atau minta Asisten AI di panel kanan memperbaikinya untuk
-            melihat status berpindah dari ditahan ke lolos pemeriksaan.
+            Sesuaikan diskon ke 10% atau minta Asisten AI memperbaikinya di panel kanan.
           </p>
-          <ol className="mt-4 space-y-2.5 text-sm">
-            {[
-              { code: "ditahan", label: "Ditahan", desc: "Melanggar minimal satu aturan brief." },
-              {
-                code: "lolos",
-                label: "Lolos pemeriksaan",
-                desc: "Sesuai brief, menunggu persetujuan Marketing.",
-              },
-              {
-                code: "disetujui",
-                label: "Disetujui",
-                desc: "Siap diunggah manual ke media sosial.",
-              },
-              {
-                code: "dipakai",
-                label: "Sudah dipakai",
-                desc: "Sudah dicatat diunggah oleh tim.",
-              },
-            ].map((step) => {
+          <ol className="mt-4 divide-y divide-[var(--fk-border-default)] text-sm">
+            {CAPTION_STEPS.map((step, index) => {
               const current = captionAsset.status === step.code;
               return (
                 <li
                   key={step.code}
-                  className={`rounded-[12px] border p-3 ${
-                    current
-                      ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)]"
-                      : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)]"
+                  className={`flex gap-3 py-3 first:pt-1 last:pb-1 ${
+                    current ? "text-[var(--fk-text-primary)]" : "text-[var(--fk-text-secondary)]"
                   }`}
                 >
-                  <p className="font-semibold text-[var(--fk-text-primary)]">{step.label}</p>
-                  <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">{step.desc}</p>
+                  <span
+                    className={`font-numeric mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      current
+                        ? "bg-[var(--fk-blue-600)] text-white"
+                        : "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]"
+                    }`}
+                  >
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className={`font-semibold ${
+                        current ? "text-[var(--fk-blue-700)]" : "text-[var(--fk-text-primary)]"
+                      }`}
+                    >
+                      {step.label}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">{step.desc}</p>
+                  </div>
                 </li>
               );
             })}

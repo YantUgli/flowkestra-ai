@@ -58,7 +58,7 @@ export function FinanceView() {
     <>
       <PageHeader
         title="Anggaran & Finance"
-        description="Modul ini merupakan usulan perluasan PRD (keputusan/2026-12-28-ruang-kerja-agentic.md). Angka acuan diambil dari contoh §8.3 tanpa mengarang biaya."
+        description="Modul usulan perluasan PRD (keputusan/2026-12-28-ruang-kerja-agentic.md). Angka acuan diambil langsung dari brief aktif dan evaluasi Desember."
         actions={
           <Button
             variant="ai"
@@ -74,55 +74,69 @@ export function FinanceView() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Badge tone="neutral">Usulan PRD</Badge>
-        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-      </div>
-
       <RoleNotice
         activeRole={activeRole}
         allowedRoles={["finance", "owner"]}
         actionLabel="mengubah tinjauan Finance"
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-4 sm:p-4">
-          <p className="text-xs text-[var(--fk-text-secondary)]">Anggaran brief aktif</p>
-          <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
-            {formatRupiah(currentBrief.isi.anggaran_rupiah)}
-          </p>
+      {/* Unified hairline strip + dark omzet focus card (avoids 4 identical KPI boxes) */}
+      <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+        <Card flat className="flex items-center p-0 sm:p-0">
+          <div className="grid w-full grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-4">
+              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                Anggaran brief aktif
+              </p>
+              <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
+                {formatRupiah(currentBrief.isi.anggaran_rupiah)}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                Normal / promo
+              </p>
+              <p className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
+                {formatRupiah(currentBrief.isi.harga_normal)} /{" "}
+                {formatRupiah(currentBrief.hitungan.harga_promo)}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                Batas diskon
+              </p>
+              <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
+                {currentBrief.hitungan.batas_diskon_persen}%
+              </p>
+            </div>
+          </div>
         </Card>
-        <Card className="p-4 sm:p-4">
-          <p className="text-xs text-[var(--fk-text-secondary)]">Harga normal / promo</p>
-          <p className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
-            {formatRupiah(currentBrief.isi.harga_normal)} /{" "}
-            {formatRupiah(currentBrief.hitungan.harga_promo)}
+
+        <Card dark className="flex flex-col justify-center p-5 sm:p-5">
+          <p className="text-xs font-semibold tracking-[0.05em] text-[var(--fk-deep-ink-muted)] uppercase">
+            Omzet Desember
           </p>
-        </Card>
-        <Card className="p-4 sm:p-4">
-          <p className="text-xs text-[var(--fk-text-secondary)]">Batas diskon perusahaan</p>
-          <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
-            {currentBrief.hitungan.batas_diskon_persen}%
-          </p>
-        </Card>
-        <Card dark className="p-4 sm:p-4">
-          <p className="text-xs text-[var(--fk-deep-ink-muted)]">Omzet Desember (§8.3)</p>
-          <p className="font-numeric mt-1 text-lg font-medium text-white">
+          <p className="font-numeric mt-1 text-xl font-medium text-white">
             {formatRupiah(evaluation.omzet)}
           </p>
         </Card>
       </div>
 
       <Card>
-        <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
-          Kanvas tinjauan anggaran &amp; unit economics
-        </h2>
-        <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-          Perhitungan margin kotor memerlukan biaya produksi asli dari perusahaan. Isi
-          hanya angka yang benar atau biarkan kosong.
-        </p>
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
+              Kanvas tinjauan anggaran &amp; unit economics
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--fk-text-secondary)]">
+              Margin kotor membutuhkan biaya produksi asli. Biarkan kosong jika data belum
+              tersedia.
+            </p>
+          </div>
+          <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+        </div>
 
-        <div className="mt-5 space-y-4">
+        <div className="space-y-4">
           <div>
             <label
               htmlFor="finance-cogs"
@@ -138,7 +152,7 @@ export function FinanceView() {
               onChange={(event) =>
                 updateFinanceNote({ biayaProduksiPerUnit: event.target.value })
               }
-              className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
           </div>
 
@@ -157,7 +171,7 @@ export function FinanceView() {
               onChange={(event) =>
                 updateFinanceNote({ catatanAnggaran: event.target.value })
               }
-              className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm leading-relaxed text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white disabled:opacity-70"
             />
           </div>
 

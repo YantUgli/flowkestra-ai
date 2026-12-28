@@ -1,46 +1,63 @@
-/* Flowkestra Brand Identity System v3.0 tokens (Figma: Google-Tech-League) */
+/* Flowkestra Brand Identity System v3.0 tokens (single-hue cool ink-slate neutrals) */
 :root {
-  /* Brand */
+  /* Brand & semantic accents */
   --fk-blue-50: #eff6ff;
+  --fk-blue-200: #bfdbfe;
   --fk-blue-500: #3b82f6;
   --fk-blue-600: #2563eb;
   --fk-blue-700: #1d4ed8;
 
   --fk-purple-50: #f5f3ff;
+  --fk-purple-200: #ddd6fe;
   --fk-purple-500: #8b5cf6;
   --fk-purple-600: #6d28d9;
+  --fk-purple-700: #5b21b6;
 
   --fk-red-50: #fef2f2;
+  --fk-red-200: #fecaca;
   --fk-red-500: #f04444;
   --fk-red-600: #dc2626;
   --fk-red-700: #b91c1c;
 
   --fk-green-50: #f0fdf4;
+  --fk-green-200: #bbf7d0;
+  --fk-green-300: #86efac;
   --fk-green-500: #22c55e;
   --fk-green-700: #15803d;
   --fk-green-800: #166534;
 
-  /* Neutrals & Surfaces */
+  /* Neutrals (all aligned to cool slate-ink hue) */
   --fk-deep-ink: #0b1020;
-  --fk-deep-ink-elevated: #141b33;
-  --fk-deep-ink-border: #232c4b;
+  --fk-deep-ink-2: #12192e;
+  --fk-deep-ink-3: #1b2542;
+  --fk-deep-ink-elevated: #162038;
+  --fk-deep-ink-border: #24304f;
   --fk-deep-ink-muted: #94a3b8;
+  --fk-deep-ink-text: #cbd5e1;
   --fk-focus-on-dark: #93c5fd;
 
   --fk-bg-primary: #ffffff;
-  --fk-bg-secondary: #f8fafc;
+  --fk-bg-secondary: #f6f8fc;
+  --fk-bg-subtle: #eef2f8;
   --fk-bg-card: #ffffff;
-  --fk-text-primary: #111827;
-  --fk-text-secondary: #667085;
-  --fk-border-default: #e4e7ec;
+  --fk-text-primary: #0f172a;
+  --fk-text-secondary: #475569;
+  --fk-border-default: #e2e8f0;
+  --fk-border-strong: #cbd5e1;
 
-  /* Shape & spacing */
+  /* Concentric shape tokens: inner = outer - padding */
+  --fk-radius-outer: 16px;
+  --fk-pad-frame: 6px;
+  --fk-radius-inner: calc(var(--fk-radius-outer) - var(--fk-pad-frame));
+  --fk-radius-card: 16px;
+  --fk-radius-modal: 20px;
+  --fk-radius-control: 10px;
   --fk-radius-sm: 8px;
   --fk-radius-md: 12px;
-  --fk-radius-card: 16px;
   --fk-radius-lg: 20px;
   --fk-radius-pill: 9999px;
 
+  /* Spacing rhythm */
   --fk-space-xs: 4px;
   --fk-space-sm: 8px;
   --fk-space-md: 16px;
@@ -48,12 +65,16 @@
   --fk-space-xl: 32px;
 
   /* Motion */
-  --fk-dur-instant: 100ms;
-  --fk-dur-fast: 180ms;
-  --fk-dur-standard: 280ms;
+  --fk-dur-instant: 110ms;
+  --fk-dur-fast: 160ms;
+  --fk-dur-standard: 220ms;
   --fk-ease-flow: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Elevation (used selectively for floating drawers/popovers only) */
-  --fk-shadow-elevated: 0 12px 28px rgba(11, 16, 32, 0.08);
-  --fk-shadow-overlay: 0 24px 48px rgba(11, 16, 32, 0.16);
+  /* Color-tinted elevation shadows */
+  --fk-shadow-card: 0 1px 2px rgba(11, 16, 32, 0.04), 0 8px 24px -12px rgba(11, 16, 32, 0.08);
+  --fk-shadow-cta: 0 4px 14px -4px rgba(21, 128, 61, 0.34);
+  --fk-shadow-ai: 0 4px 14px -4px rgba(109, 40, 217, 0.3);
+  --fk-shadow-float: 0 20px 44px -12px rgba(11, 16, 32, 0.24), 0 2px 6px rgba(11, 16, 32, 0.08);
+  --fk-shadow-elevated: var(--fk-shadow-card);
+  --fk-shadow-overlay: var(--fk-shadow-float);
 }

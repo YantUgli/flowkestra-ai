@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { AppProvider } from "@/komponen/AppContext";
 import { AppShell } from "@/komponen/AppShell";
@@ -25,13 +25,31 @@ const jetBrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0B1020",
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Flowkestra | Ruang Kerja Campaign",
     template: "%s | Flowkestra",
   },
+  applicationName: "Flowkestra",
   description:
-    "Ruang kerja campaign untuk satu perusahaan: profil, brief, persetujuan Owner, tugas per peran, pemeriksaan aset, dan evaluasi.",
+    "Ruang kerja campaign untuk satu perusahaan: profil bisnis, brief bersama AI, persetujuan Owner, tugas per peran, pemeriksaan aset, dan evaluasi.",
+  icons: {
+    icon: "/brand/fk-logo-symbol-multicolor.svg",
+  },
+  openGraph: {
+    title: "Flowkestra",
+    description:
+      "Ruang kerja campaign terpadu untuk Tim Kreatif, Owner, Marketing, dan Sales.",
+    type: "website",
+    locale: "id_ID",
+  },
 };
 
 export default function RootLayout({

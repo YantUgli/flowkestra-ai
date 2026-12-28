@@ -6,14 +6,14 @@ import { IconAlert } from "./icons";
 export type BadgeTone = "plan" | "ai" | "alert" | "growth" | "neutral";
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
-  plan: "bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)] border border-[#BFDBFE]",
-  ai: "bg-[var(--fk-purple-50)] text-[var(--fk-purple-600)] border border-[#DDD6FE]",
-  alert: "bg-[var(--fk-red-50)] text-[var(--fk-red-700)] border border-[#FECACA]",
-  growth: "bg-[var(--fk-green-50)] text-[var(--fk-green-700)] border border-[#BBF7D0]",
-  neutral: "bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)] border border-[var(--fk-border-default)]",
+  plan: "bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
+  ai: "bg-[var(--fk-purple-50)] text-[var(--fk-purple-600)]",
+  alert: "bg-[var(--fk-red-50)] text-[var(--fk-red-700)]",
+  growth: "bg-[var(--fk-green-50)] text-[var(--fk-green-700)]",
+  neutral: "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]",
 };
 
-const BADGE_SYMBOL: Record<BadgeTone, string> = {
+const BADGE_MARK: Record<BadgeTone, string> = {
   plan: "●",
   ai: "◆",
   alert: "!",
@@ -30,10 +30,10 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${BADGE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${BADGE_CLASSES[tone]}`}
     >
       <span aria-hidden="true" className="text-[11px] leading-none">
-        {BADGE_SYMBOL[tone]}
+        {BADGE_MARK[tone]}
       </span>
       <span>{children}</span>
     </span>
@@ -44,19 +44,30 @@ export function Card({
   children,
   className = "",
   dark = false,
+  flat = false,
 }: {
   children: ReactNode;
   className?: string;
   dark?: boolean;
+  flat?: boolean;
 }) {
+  if (dark) {
+    return (
+      <section
+        data-surface="dark"
+        className={`fk-squircle rounded-[var(--fk-radius-card)] border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] p-5 text-white sm:p-6 ${className}`}
+      >
+        {children}
+      </section>
+    );
+  }
   return (
     <section
-      data-surface={dark ? "dark" : undefined}
-      className={
-        dark
-          ? `rounded-2xl border border-[var(--fk-deep-ink-border)] bg-[var(--fk-deep-ink)] p-5 text-white sm:p-6 ${className}`
-          : `rounded-2xl border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-5 sm:p-6 ${className}`
-      }
+      className={`fk-squircle rounded-[var(--fk-radius-card)] bg-[var(--fk-bg-card)] p-5 sm:p-6 ${
+        flat
+          ? "border border-[var(--fk-border-default)]"
+          : "border border-[var(--fk-border-default)] shadow-[var(--fk-shadow-card)]"
+      } ${className}`}
     >
       {children}
     </section>
@@ -67,14 +78,14 @@ type ButtonVariant = "primary" | "secondary" | "ai" | "danger" | "ghost";
 
 const BUTTON_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--fk-green-700)] text-white hover:bg-[var(--fk-green-800)] active:bg-[#14532D] disabled:bg-[#E4E7EC] disabled:text-[#667085]",
+    "bg-[var(--fk-green-700)] text-white shadow-[var(--fk-shadow-cta)] hover:bg-[var(--fk-green-800)] active:translate-y-[0.5px] active:bg-[#14532D] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
   secondary:
-    "bg-white text-[var(--fk-text-primary)] border border-[var(--fk-border-default)] hover:bg-[var(--fk-bg-secondary)] active:bg-[#E4E7EC] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[#667085]",
-  ai: "bg-[var(--fk-purple-600)] text-white hover:bg-[#5B21B6] active:bg-[#4C1D95] disabled:bg-[#E4E7EC] disabled:text-[#667085]",
+    "bg-white text-[var(--fk-text-primary)] border border-[var(--fk-border-default)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
+  ai: "bg-[var(--fk-purple-600)] text-white shadow-[var(--fk-shadow-ai)] hover:bg-[var(--fk-purple-700)] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)] disabled:shadow-none",
   danger:
-    "bg-[var(--fk-red-700)] text-white hover:bg-[#991B1B] active:bg-[#7F1D1D] disabled:bg-[#E4E7EC] disabled:text-[#667085]",
+    "bg-[var(--fk-red-700)] text-white hover:bg-[#991B1B] active:translate-y-[0.5px] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   ghost:
-    "bg-transparent text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)] active:bg-[#E4E7EC] disabled:text-[#667085]",
+    "bg-transparent text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] active:bg-[#E2E8F0] disabled:text-[var(--fk-text-secondary)]",
 };
 
 export function Button({
@@ -86,7 +97,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-4 py-2 text-sm font-semibold transition-colors ${BUTTON_CLASSES[variant]} ${className}`}
+      className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--fk-radius-control)] px-4 py-2 text-sm font-semibold ${BUTTON_CLASSES[variant]} ${className}`}
       {...props}
     />
   );
@@ -102,12 +113,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--fk-text-primary)] sm:text-[28px] sm:leading-tight">
+        <h1
+          tabIndex={-1}
+          className="text-2xl font-bold tracking-tight text-[var(--fk-text-primary)] outline-none sm:text-[28px] sm:leading-[1.18]"
+        >
           {title}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--fk-text-secondary)]">
+        <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[var(--fk-text-secondary)]">
           {description}
         </p>
       </div>
@@ -130,14 +144,38 @@ export function RoleNotice({
   return (
     <div
       role="status"
-      className="mb-5 flex items-start gap-3 rounded-[12px] border border-[#BFDBFE] bg-[var(--fk-blue-50)] px-4 py-3 text-sm text-[var(--fk-blue-700)]"
+      className="mb-6 flex items-start gap-2.5 rounded-[var(--fk-radius-control)] bg-[var(--fk-bg-subtle)] px-4 py-3 text-sm text-[var(--fk-text-secondary)]"
     >
-      <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+      <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fk-text-primary)]" />
       <p>
-        Peran aktif Anda adalah <strong>{ROLE_META[activeRole].label}</strong>.{" "}
-        Tindakan {actionLabel} hanya boleh dilakukan oleh{" "}
-        <strong>{names}</strong>. Hak akses tetap diperiksa ulang oleh server.
+        Anda sedang melihat sebagai{" "}
+        <strong className="font-semibold text-[var(--fk-text-primary)]">
+          {ROLE_META[activeRole].label}
+        </strong>
+        . Tindakan {actionLabel} hanya tersedia untuk{" "}
+        <strong className="font-semibold text-[var(--fk-text-primary)]">{names}</strong>.
       </p>
+    </div>
+  );
+}
+
+export function CanvasSkeleton({ label }: { label: string }) {
+  return (
+    <div className="space-y-5" role="status" aria-label={`Memuat ${label}`}>
+      <span className="sr-only">Memuat {label}...</span>
+      <div className="flex gap-2">
+        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
+        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
+        <div className="h-11 w-28 animate-pulse rounded-[10px] bg-[var(--fk-bg-subtle)]" />
+      </div>
+      <div className="rounded-[16px] border border-[var(--fk-border-default)] bg-white p-6">
+        <div className="h-5 w-52 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
+        <div className="mt-2.5 h-4 w-3/4 animate-pulse rounded-[8px] bg-[#EEF2F8]" />
+        <div className="mt-6 space-y-3">
+          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[#EEF2F8]" />
+          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[#EEF2F8]" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -166,34 +204,19 @@ export function DataStateView({
   onRetry: () => void;
 }) {
   if (mode === "loading") {
-    return (
-      <Card>
-        <p className="mb-4 text-sm font-medium text-[var(--fk-text-secondary)]" role="status">
-          Memuat {loadingLabel}...
-        </p>
-        <div className="space-y-3" aria-hidden="true">
-          <div className="h-6 w-48 animate-pulse rounded-[8px] bg-[#E4E7EC]" />
-          <div className="h-4 w-full animate-pulse rounded-[8px] bg-[#EEF2F6]" />
-          <div className="h-24 w-full animate-pulse rounded-[12px] bg-[#EEF2F6]" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="h-20 animate-pulse rounded-[12px] bg-[#EEF2F6]" />
-            <div className="h-20 animate-pulse rounded-[12px] bg-[#EEF2F6]" />
-          </div>
-        </div>
-      </Card>
-    );
+    return <CanvasSkeleton label={loadingLabel} />;
   }
 
   if (mode === "empty") {
     return (
-      <Card>
-        <div className="max-w-lg space-y-3 py-4">
+      <Card flat>
+        <div className="max-w-lg space-y-3 py-6">
           <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">{emptyTitle}</h2>
           <p className="text-sm leading-relaxed text-[var(--fk-text-secondary)]">
             {emptyDescription}
           </p>
           {emptyActionLabel && onEmptyAction ? (
-            <div className="pt-1">
+            <div className="pt-2">
               <Button variant="primary" onClick={onEmptyAction}>
                 {emptyActionLabel}
               </Button>
@@ -205,8 +228,8 @@ export function DataStateView({
   }
 
   return (
-    <Card>
-      <div className="max-w-lg space-y-3 py-4" role="alert">
+    <Card flat>
+      <div className="max-w-lg space-y-3 py-6" role="alert">
         <div className="flex items-center gap-2 text-[var(--fk-red-700)]">
           <IconAlert className="h-5 w-5 shrink-0" />
           <h2 className="text-lg font-semibold">Gagal memuat {title}</h2>
@@ -215,11 +238,11 @@ export function DataStateView({
           {errorMessage}
         </p>
         <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-          Kode gangguan: {errorCode}
+          Kode: {errorCode}
         </p>
-        <div className="pt-1">
+        <div className="pt-2">
           <Button variant="secondary" onClick={onRetry}>
-            Muat ulang tampilan
+            Muat ulang
           </Button>
         </div>
       </div>

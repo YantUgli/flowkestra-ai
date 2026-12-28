@@ -22,7 +22,7 @@ export function PersetujuanView() {
     setViewMode,
   } = useAppState();
   const [note, setNote] = useState("");
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
   const isOwner = activeRole === "owner";
@@ -34,15 +34,15 @@ export function PersetujuanView() {
       <>
         <PageHeader
           title="Persetujuan brief"
-          description="Owner memeriksa target, diskon, dan periode campaign sebelum menyetujui brief."
+          description="Owner memeriksa target dan diskon sebelum brief dijalankan tim lain."
         />
         <DataStateView
           mode={viewMode}
-          title="data persetujuan"
+          title="persetujuan brief"
           loadingLabel="versi brief"
-          emptyTitle="Belum ada brief yang menunggu keputusan"
-          emptyDescription="Brief muncul di sini setelah Tim Kreatif melengkapi seluruh bagian wajib dan mengajukannya."
-          emptyActionLabel="Kembali ke data contoh"
+          emptyTitle="Belum ada brief menunggu keputusan"
+          emptyDescription="Brief muncul di sini setelah Tim Kreatif melengkapi seluruh isian wajib dan mengajukannya."
+          emptyActionLabel="Kembali"
           onEmptyAction={() => setViewMode("normal")}
           errorCode={MOCK_ERROR_SAMPLE.error.kode}
           errorMessage={MOCK_ERROR_SAMPLE.error.pesan}
@@ -55,39 +55,29 @@ export function PersetujuanView() {
   function handleDecision(decision: "setujui" | "revisi" | "tolak") {
     const res = decideBrief(decision, note);
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Keputusan gagal diproses." });
+      setErrorText(res.error ?? "Keputusan gagal diproses.");
       return;
     }
+    setErrorText(null);
     setNote("");
-    const text =
-      decision === "setujui"
-        ? `Brief versi ${brief.versi} disetujui (simulasi lokal).`
-        : decision === "revisi"
-          ? `Permintaan revisi dikirim untuk versi ${brief.versi} (simulasi lokal).`
-          : `Brief versi ${brief.versi} ditolak (simulasi lokal).`;
-    setFeedback({ tone: "ok", text });
   }
 
   function handleNewVersion() {
     const res = createNewBriefVersion();
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Tidak dapat membuat versi baru." });
+      setErrorText(res.error ?? "Tidak dapat membuat versi baru.");
       return;
     }
-    setFeedback({ tone: "ok", text: "Versi brief baru dibuat sebagai draf." });
+    setErrorText(null);
   }
 
   return (
     <>
       <PageHeader
         title="Persetujuan brief"
-        description="Perubahan pada brief yang sudah disetujui selalu menjadi versi baru dan wajib disetujui ulang (FR-06, FR-07)."
+        description="Perubahan setelah disetujui selalu menjadi versi baru dan wajib ditinjau ulang."
         actions={
-          <Button
-            variant="secondary"
-            disabled={!isKreatif}
-            onClick={handleNewVersion}
-          >
+          <Button variant="secondary" disabled={!isKreatif} onClick={handleNewVersion}>
             Buat versi baru
           </Button>
         }
@@ -99,20 +89,20 @@ export function PersetujuanView() {
         actionLabel="menyetujui, meminta revisi, atau menolak brief"
       />
 
-      {feedback ? (
+      {errorText ? (
         <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
+          role="alert"
+          className="mb-5 rounded-[12px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
         >
-          {feedback.text}
+          {errorText}
         </div>
       ) : null}
 
-      <div className="mb-5 flex flex-wrap items-center gap-2" role="tablist" aria-label="Versi brief">
+      <div
+        className="fk-frame-outer mb-6 inline-flex flex-wrap gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+        role="tablist"
+        aria-label="Versi brief"
+      >
         {briefs.map((item, index) => {
           const active = index === activeBriefIndex;
           return (
@@ -122,10 +112,10 @@ export function PersetujuanView() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveBriefIndex(index)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-[12px] border px-3.5 text-sm font-semibold ${
+              className={`fk-frame-inner fk-interactive inline-flex min-h-[40px] items-center gap-2 px-3.5 text-sm font-semibold ${
                 active
-                  ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
-                  : "border-[var(--fk-border-default)] bg-white text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
               <span className="font-numeric">v{item.versi}</span>
@@ -135,78 +125,77 @@ export function PersetujuanView() {
         })}
       </div>
 
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="space-y-6">
         <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-xl font-bold text-[var(--fk-text-primary)]">
                 {brief.isi.nama_campaign ?? "Draf brief"}
               </h2>
               <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                Versi {brief.versi} · ID {brief.id}
+                Versi {brief.versi} · {brief.id}
               </p>
             </div>
             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
           </div>
 
-          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+          <dl className="grid gap-5 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-[var(--fk-text-secondary)]">Harga promo</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
+              <dd className="font-numeric mt-1 text-lg font-semibold text-[var(--fk-text-primary)]">
                 {formatRupiah(brief.hitungan.harga_promo)}
               </dd>
             </div>
             <div>
               <dt className="text-[var(--fk-text-secondary)]">Anggaran</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
+              <dd className="font-numeric mt-1 text-lg font-semibold text-[var(--fk-text-primary)]">
                 {formatRupiah(brief.isi.anggaran_rupiah)}
               </dd>
             </div>
             <div>
-              <dt className="text-[var(--fk-text-secondary)]">Target jangkauan</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
-                {formatNumberId(brief.isi.target_reach)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--fk-text-secondary)]">Target klik WhatsApp</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
-                {formatNumberId(brief.isi.target_klik_wa)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--fk-text-secondary)]">Target pesanan</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
-                {formatNumberId(brief.isi.target_order)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[var(--fk-text-secondary)]">Diskon maksimal Sales</dt>
-              <dd className="font-numeric mt-0.5 text-base font-semibold text-[var(--fk-text-primary)]">
+              <dt className="text-[var(--fk-text-secondary)]">Batas diskon Sales</dt>
+              <dd className="font-numeric mt-1 text-lg font-semibold text-[var(--fk-text-primary)]">
                 {brief.isi.diskon_sales_maks_persen !== null
                   ? `${brief.isi.diskon_sales_maks_persen}%`
                   : "Belum diisi"}
               </dd>
             </div>
+            <div>
+              <dt className="text-[var(--fk-text-secondary)]">Target jangkauan</dt>
+              <dd className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
+                {formatNumberId(brief.isi.target_reach)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[var(--fk-text-secondary)]">Target klik WA</dt>
+              <dd className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
+                {formatNumberId(brief.isi.target_klik_wa)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[var(--fk-text-secondary)]">Target pesanan</dt>
+              <dd className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
+                {formatNumberId(brief.isi.target_order)}
+              </dd>
+            </div>
           </dl>
 
           {brief.catatan || brief.diputuskan_oleh ? (
-            <div className="mt-5 rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm">
-              <p className="font-semibold text-[var(--fk-text-primary)]">Keputusan terakhir</p>
+            <div className="mt-5 border-t border-[var(--fk-border-default)] pt-4 text-sm">
               {brief.catatan ? (
-                <p className="mt-1 text-[var(--fk-text-primary)]">{brief.catatan}</p>
+                <p className="text-[var(--fk-text-primary)]">{brief.catatan}</p>
               ) : null}
               {brief.diputuskan_oleh ? (
-                <p className="font-numeric mt-1.5 text-xs text-[var(--fk-text-secondary)]">
-                  Diputuskan oleh ID pengguna: {brief.diputuskan_oleh}
+                <p className="font-numeric mt-1 text-xs text-[var(--fk-text-secondary)]">
+                  Oleh ID: {brief.diputuskan_oleh}
                 </p>
               ) : null}
             </div>
           ) : null}
         </Card>
 
-        <Card>
-          <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+        <Card flat>
+          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
             Keputusan Owner
           </h2>
           <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
@@ -217,23 +206,23 @@ export function PersetujuanView() {
             htmlFor="owner-note"
             className="mt-4 block text-sm font-semibold text-[var(--fk-text-primary)]"
           >
-            Catatan keputusan
+            Catatan
           </label>
           <textarea
             id="owner-note"
-            rows={4}
+            rows={3}
             maxLength={1000}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             disabled={!isOwner}
-            placeholder="Contoh: Target order terlalu tinggi, turunkan ke 40"
-            className="mt-2 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+            placeholder="Contoh: Target order diturunkan ke 40"
+            className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
           />
           <p className="font-numeric mt-1 text-right text-xs text-[var(--fk-text-secondary)]">
-            {note.length} / 1.000 karakter
+            {note.length} / 1.000
           </p>
 
-          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+          <div className="mt-4 flex flex-wrap gap-2.5">
             <Button
               variant="primary"
               disabled={!isOwner}
@@ -256,13 +245,6 @@ export function PersetujuanView() {
               Tolak brief
             </Button>
           </div>
-
-          {brief.status === "draf" ? (
-            <p className="mt-3 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
-              Brief ini masih berstatus draf. Untuk menguji keputusan Owner, pindah ke Tim
-              Kreatif, isi anggaran di Brief &amp; Chat, lalu ajukan brief.
-            </p>
-          ) : null}
         </Card>
       </div>
     </>

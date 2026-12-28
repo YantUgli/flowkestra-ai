@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ASSET_STATUS_META,
   BRIEF_STATUS_META,
@@ -9,11 +8,12 @@ import {
   formatNumberId,
   formatRupiah,
   MOCK_ERROR_SAMPLE,
-  ROLE_META,
   STRATEGY_STAGE_META,
 } from "@/api/mock";
+import { sharedSwrStore } from "@/api/swr";
 import type { StrategyStageKey } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
+import { TransitionLink } from "@/komponen/TransitionLink";
 import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
 
 const STAGE_ORDER: StrategyStageKey[] = ["audit", "focus", "execute", "measure"];
@@ -21,7 +21,6 @@ const STAGE_ORDER: StrategyStageKey[] = ["audit", "focus", "execute", "measure"]
 export function BerandaView() {
   const {
     companyName,
-    activeRole,
     activeStrategyStage,
     setActiveStrategyStage,
     strategyBlocks,
@@ -31,12 +30,10 @@ export function BerandaView() {
     activeBriefIndex,
     captionAsset,
     evaluation,
-    logs,
     onboardingDone,
     setOnboardingOpen,
     profile,
     salesMessage,
-    sisaProsesAi,
     runCopilotPrompt,
     viewMode,
     setViewMode,
@@ -45,6 +42,20 @@ export function BerandaView() {
   const [newTitle, setNewTitle] = useState("");
   const [newFramework, setNewFramework] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+
+  /* Stale-while-revalidate snapshot warm-up for fast repeat visits */
+  useEffect(() => {
+    sharedSwrStore.set("dashboard:summary", {
+      briefId: briefs[activeBriefIndex]?.id,
+      captionStatus: captionAsset.status,
+      omzet: evaluation.omzet,
+    });
+    void sharedSwrStore.revalidate("dashboard:summary", async () => ({
+      briefId: briefs[activeBriefIndex]?.id,
+      captionStatus: captionAsset.status,
+      omzet: evaluation.omzet,
+    }));
+  }, [activeBriefIndex, briefs, captionAsset.status, evaluation.omzet]);
 
   const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
   const briefMeta = BRIEF_STATUS_META[currentBrief.status];
@@ -59,16 +70,19 @@ export function BerandaView() {
       <>
         <PageHeader
           title="Dashboard campaign"
-          description="Kerja bareng AI dalam 4 tahap strategi: Audit, Focus, Execute, dan Measure & Iterate."
+          description="Pilih tahap kerja di bawah untuk menyusun strategi, brief, dan evaluasi bersama AI."
         />
         <DataStateView
           mode={viewMode}
           title="dashboard campaign"
-          loadingLabel="dashboard dan kanvas strategi"
+          loadingLabel="dashboard campaign"
           emptyTitle="Belum ada dokumen kanvas"
-          emptyDescription="Mulai setup bisnis bersama Automate AI atau tambahkan blok kanvas pertama."
-          emptyActionLabel="Kembali ke data contoh"
-          onEmptyAction={() => setViewMode("normal")}
+          emptyDescription="Mulai setup profil bisnis agar AI mengenal produk dan batas diskon Anda."
+          emptyActionLabel="Setup bisnis"
+          onEmptyAction={() => {
+            setViewMode("normal");
+            setOnboardingOpen(true);
+          }}
           errorCode={MOCK_ERROR_SAMPLE.error.kode}
           errorMessage={MOCK_ERROR_SAMPLE.error.pesan}
           onRetry={() => setViewMode("normal")}
@@ -84,7 +98,7 @@ export function BerandaView() {
       activeStrategyStage,
       newFramework || activeMeta.kerangka,
       newTitle,
-      "Belum diisi. Sunting langsung di sini atau minta AI di panel kanan mengisi drafnya.",
+      "Belum diisi. Sunting langsung di sini atau minta AI di panel kanan.",
       "pengguna",
     );
     setNewTitle("");
@@ -92,114 +106,124 @@ export function BerandaView() {
     setShowAddForm(false);
   }
 
-  const demoFlowStages = [
+  const urgentItems = [
+    currentBrief.hitungan.bagian_kosong.length > 0
+      ? {
+          id: "u-budget",
+          title: "Anggaran campaign belum diisi",
+          meta: `Brief ${currentBrief.isi.nama_campaign ?? "aktif"} versi ${currentBrief.versi}`,
+          cta: "Lengkapi",
+          href: "/brief",
+          tone: "alert" as const,
+        }
+      : null,
+    captionAsset.status === "ditahan"
+      ? {
+          id: "u-caption",
+          title: "Caption ditahan karena diskon tidak sesuai",
+          meta: captionAsset.pelanggaran[0]?.pesan ?? "Perlu diperbaiki",
+          cta: "Perbaiki",
+          href: "/caption",
+          tone: "alert" as const,
+        }
+      : null,
+    tofu && tofu.status === "tidak_tercapai"
+      ? {
+          id: "u-reach",
+          title: "Jangkauan campaign Desember belum mencapai target",
+          meta: `${formatNumberId(tofu.hasil)} dari ${formatNumberId(tofu.target)} orang`,
+          cta: "Lihat evaluasi",
+          href: "/evaluasi",
+          tone: "plan" as const,
+        }
+      : null,
+  ].filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const flowRows = [
     {
-      step: "1",
-      title: "Profil perusahaan",
-      detail: `${profile.bagian.filter((b) => !b.nilai.startsWith("Belum diisi")).length} dari ${profile.bagian.length} informasi terisi (acuan contoh §8.3)`,
-      statusLabel: profile.status === "dikonfirmasi" ? "Dikonfirmasi" : "Draf",
+      label: "Profil bisnis",
+      detail: `${profile.bagian.filter((b) => !b.nilai.startsWith("Belum diisi")).length} dari ${profile.bagian.length} terisi`,
+      status: profile.status === "dikonfirmasi" ? "Terkonfirmasi" : "Draf",
       tone: profile.status === "dikonfirmasi" ? ("growth" as const) : ("neutral" as const),
       href: "/profil",
-      cta: "Profil",
     },
     {
-      step: "2",
-      title: `Brief: ${currentBrief.isi.nama_campaign ?? "Tanpa nama"} (v${currentBrief.versi})`,
-      detail:
-        currentBrief.hitungan.bagian_kosong.length > 0
-          ? "Anggaran belum diisi sehingga belum bisa diajukan ke Owner."
-          : `Anggaran ${formatRupiah(currentBrief.isi.anggaran_rupiah)}, harga promo ${formatRupiah(currentBrief.hitungan.harga_promo)}.`,
-      statusLabel: briefMeta.label,
+      label: `Brief ${currentBrief.isi.nama_campaign ?? "aktif"}`,
+      detail: `Versi ${currentBrief.versi} · ${formatRupiah(currentBrief.hitungan.harga_promo)}`,
+      status: briefMeta.label,
       tone: briefMeta.tone,
       href: "/brief",
-      cta: "Brief",
     },
     {
-      step: "3",
-      title: "Persetujuan Owner",
+      label: "Persetujuan Owner",
       detail:
         currentBrief.status === "disetujui"
-          ? `Brief versi ${currentBrief.versi} sudah disetujui.`
-          : "Tim Marketing dan Sales menunggu brief berstatus disetujui.",
-      statusLabel: currentBrief.status === "diajukan" ? "Perlu keputusan" : briefMeta.label,
+          ? "Siap dijalankan Marketing & Sales"
+          : "Menunggu pengajuan dan keputusan",
+      status: currentBrief.status === "diajukan" ? "Perlu keputusan" : briefMeta.label,
       tone: currentBrief.status === "diajukan" ? ("plan" as const) : briefMeta.tone,
       href: "/persetujuan",
-      cta: "Tinjau",
     },
     {
-      step: "4",
-      title: "Caption konten (TOFU)",
-      detail:
-        captionAsset.status === "ditahan"
-          ? captionAsset.pelanggaran[0]?.pesan ?? "Ada pelanggaran aturan brief."
-          : "Caption sudah sesuai aturan diskon campaign.",
-      statusLabel: captionMeta.label,
+      label: "Caption (TOFU)",
+      detail: captionAsset.pelanggaran[0]?.pesan ?? `Diskon ${captionAsset.diskon_persen}%`,
+      status: captionMeta.label,
       tone: captionMeta.tone,
       href: "/caption",
-      cta: "Caption",
     },
     {
-      step: "5",
-      title: "Pesan penjualan (BOFU)",
-      detail: `Pesan untuk ${salesMessage.pelanggan ?? "pelanggan"} dengan diskon ${salesMessage.diskon_persen}%.`,
-      statusLabel: salesMeta.label,
+      label: "Pesan penjualan (BOFU)",
+      detail: `Untuk ${salesMessage.pelanggan ?? "pelanggan"}`,
+      status: salesMeta.label,
       tone: salesMeta.tone,
       href: "/penjualan",
-      cta: "Sales",
     },
     {
-      step: "6",
-      title: "Evaluasi campaign Desember",
-      detail: tofu
-        ? `Jangkauan ${formatNumberId(tofu.hasil)} / ${formatNumberId(tofu.target)}. Omzet ${formatRupiah(evaluation.omzet)}.`
-        : `Omzet ${formatRupiah(evaluation.omzet)}.`,
-      statusLabel: tofu ? EVALUATION_STATUS_META[tofu.status].label : "Selesai",
+      label: "Evaluasi Desember",
+      detail: `Omzet ${formatRupiah(evaluation.omzet)}`,
+      status: tofu ? EVALUATION_STATUS_META[tofu.status].label : "Selesai",
       tone: tofu ? EVALUATION_STATUS_META[tofu.status].tone : ("neutral" as const),
       href: "/evaluasi",
-      cta: "Evaluasi",
     },
   ];
 
   return (
     <>
       <PageHeader
-        title="Dashboard campaign"
-        description={`Kanvas kerja bersama AI untuk ${companyName}. Pilih tahap strategi di bawah atau minta Asisten AI di panel kanan mengisi drafnya.`}
+        title={`Campaign ${companyName}`}
+        description="Empat tahap strategi terhubung ke kanvas kerja dan Asisten AI di panel kanan."
         actions={
-          <Link
-            href={ROLE_META[activeRole].berandaUtama}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] bg-[var(--fk-green-700)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--fk-green-800)]"
+          <Button
+            variant="primary"
+            onClick={() =>
+              runCopilotPrompt(
+                "/",
+                `Susun draf analisis tahap ${activeMeta.judul} di kanvas tengah`,
+              )
+            }
           >
-            Buka ruang {ROLE_META[activeRole].label}
-          </Link>
+            Isi draf {activeMeta.judul}
+          </Button>
         }
       />
 
+      {/* Quiet single-row setup reminder */}
       {!onboardingDone ? (
-        <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-[#DDD6FE] bg-[var(--fk-purple-50)] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-bold text-[var(--fk-purple-600)]">
-                Setup Automate AI belum dijalankan
-              </p>
-              <Badge tone="ai">Langkah awal</Badge>
-            </div>
-            <p className="mt-1 text-sm text-[var(--fk-text-primary)]">
-              Lengkapi nama perusahaan, tautan landing page (jika ada), produk, dan batas
-              diskon agar AI menyimpan memori bisnis di semua menu.
-            </p>
-          </div>
-          <Button variant="ai" onClick={() => setOnboardingOpen(true)}>
-            Mulai setup AI
+        <div className="mb-6 flex flex-col gap-3 rounded-[14px] border border-[var(--fk-border-default)] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--fk-text-primary)]">
+            Lengkapi profil bisnis agar AI mengenal produk dan batas diskon Anda.
+          </p>
+          <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
+            Setup bisnis
           </Button>
         </div>
       ) : null}
 
-      {/* 4 Strategy Stage Selector */}
+      {/* Concentric 4-stage tab strip (outer 16px, pad 6px, inner 10px) */}
       <div
         role="tablist"
         aria-label="Tahap strategi campaign"
-        className="mb-6 grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-4"
+        className="fk-frame-outer mb-6 grid grid-cols-2 gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] sm:grid-cols-4"
       >
         {STAGE_ORDER.map((stageKey) => {
           const meta = STRATEGY_STAGE_META[stageKey];
@@ -211,86 +235,60 @@ export function BerandaView() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveStrategyStage(stageKey)}
-              className={`min-h-[76px] rounded-[14px] border p-3.5 text-left transition-colors ${
+              className={`fk-frame-inner fk-interactive min-h-[48px] px-3 py-2 text-left ${
                 isActive
-                  ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)]"
-                  : "border-[var(--fk-border-default)] bg-white hover:bg-[var(--fk-bg-secondary)]"
+                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-numeric text-xs font-semibold text-[var(--fk-blue-700)]">
-                  Tahap {meta.nomor}
-                </span>
-                {stageKey !== "execute" && stageKey !== "measure" ? (
-                  <span className="rounded-full border border-[var(--fk-border-default)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--fk-text-secondary)]">
-                    Usulan PRD
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-1 font-display text-base font-bold text-[var(--fk-text-primary)]">
-                {meta.judul}
-              </p>
-              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">{meta.kerangka}</p>
+              <span className="font-numeric block text-xs font-medium text-[var(--fk-text-secondary)]">
+                0{meta.nomor}
+              </span>
+              <span className="block text-sm font-semibold">{meta.judul}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Active Strategy Canvas */}
-      <Card className="mb-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
-                {activeMeta.nomor}. {activeMeta.judul}: {activeMeta.kerangka}
-              </h2>
-              <Badge tone="neutral">Usulan PRD</Badge>
-            </div>
+      {/* Main enlarged canvas (single clean surface separated by spacing & thin rules) */}
+      <Card className="mb-8">
+        <div className="mb-5 flex flex-col gap-3 border-b border-[var(--fk-border-default)] pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-[var(--fk-text-primary)]">
+              {activeMeta.nomor}. {activeMeta.judul}
+            </h2>
             <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-              {activeMeta.deskripsi}
+              {activeMeta.kerangka}. {activeMeta.deskripsi}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="ai"
-              onClick={() =>
-                runCopilotPrompt(
-                  "/",
-                  `Susun draf analisis tahap ${activeMeta.judul} di kanvas tengah`,
-                )
-              }
-            >
-              Isi draf dengan AI
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => setShowAddForm((prev) => !prev)}
-            >
-              {showAddForm ? "Tutup form" : "Tambah dokumen"}
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            onClick={() => setShowAddForm((prev) => !prev)}
+          >
+            {showAddForm ? "Tutup form" : "Tambah catatan"}
+          </Button>
         </div>
 
         {showAddForm ? (
           <form
             onSubmit={handleAddBlock}
-            className="mb-5 grid gap-3 rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-4 sm:grid-cols-2"
+            className="mb-6 grid gap-3 border-b border-[var(--fk-border-default)] pb-5 sm:grid-cols-2"
           >
             <div>
-              <label htmlFor="new-block-title" className="block text-xs font-semibold">
-                Judul dokumen kanvas
+              <label htmlFor="new-block-title" className="block text-sm font-semibold">
+                Judul catatan
               </label>
               <input
                 id="new-block-title"
                 type="text"
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
-                placeholder="Contoh: Analisis pesaing lokal"
-                className="mt-1 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                placeholder="Misalnya: Analisis pesaing lokal"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
               />
             </div>
             <div>
-              <label htmlFor="new-block-fw" className="block text-xs font-semibold">
+              <label htmlFor="new-block-fw" className="block text-sm font-semibold">
                 Kerangka (opsional)
               </label>
               <input
@@ -299,182 +297,122 @@ export function BerandaView() {
                 value={newFramework}
                 onChange={(event) => setNewFramework(event.target.value)}
                 placeholder={activeMeta.kerangka}
-                className="mt-1 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
               />
             </div>
             <div className="sm:col-span-2">
               <Button type="submit" variant="primary">
-                Tambahkan ke kanvas
+                Simpan catatan
               </Button>
             </div>
           </form>
         ) : null}
 
-        <div className="space-y-4">
+        <div className="divide-y divide-[var(--fk-border-default)]">
           {stageBlocks.map((block) => (
-            <div
-              key={block.id}
-              className="rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-4"
-            >
+            <div key={block.id} className="py-5 first:pt-1 last:pb-1">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-[var(--fk-text-secondary)]">
-                    {block.kerangka}
-                  </p>
-                  <label
-                    htmlFor={`block-${block.id}`}
-                    className="text-sm font-bold text-[var(--fk-text-primary)]"
-                  >
-                    {block.judul}
-                  </label>
-                </div>
-                <Badge
-                  tone={
-                    block.diubahOleh === "ai"
-                      ? "ai"
-                      : block.diubahOleh === "pengguna"
-                        ? "plan"
-                        : "neutral"
-                  }
+                <label
+                  htmlFor={`block-${block.id}`}
+                  className="text-sm font-bold text-[var(--fk-text-primary)]"
                 >
+                  {block.judul}
+                </label>
+                <span className="text-xs font-medium text-[var(--fk-text-secondary)]">
                   {block.diubahOleh === "ai"
-                    ? "Diubah AI"
+                    ? "Disusun AI"
                     : block.diubahOleh === "pengguna"
-                      ? "Diubah Anda"
-                      : "Data contoh"}
-                </Badge>
+                      ? "Diedit"
+                      : block.kerangka}
+                </span>
               </div>
               <textarea
                 id={`block-${block.id}`}
-                rows={3}
+                rows={4}
                 value={block.isi}
                 onChange={(event) => updateStrategyBlock(block.id, event.target.value, "pengguna")}
-                className="w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white p-3 text-sm leading-relaxed text-[var(--fk-text-primary)]"
+                className="w-full rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-sm leading-relaxed text-[var(--fk-text-primary)] focus:bg-white"
               />
             </div>
           ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--fk-border-default)] pt-4 text-sm">
-          <p className="text-[var(--fk-text-secondary)]">
-            Lanjutkan eksekusi teknis tahap ini di halaman terkait:
-          </p>
-          <Link
+        <div className="mt-5 flex items-center justify-end border-t border-[var(--fk-border-default)] pt-4">
+          <TransitionLink
             href={activeMeta.tujuanRoute}
-            className="inline-flex min-h-[44px] items-center rounded-[12px] border border-[var(--fk-border-default)] bg-white px-4 font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+            className="fk-interactive inline-flex min-h-[44px] items-center rounded-[10px] px-3 text-sm font-semibold text-[var(--fk-blue-600)] hover:bg-[var(--fk-blue-50)]"
           >
-            Buka {activeMeta.tujuanRoute.replace("/", "") || "halaman"}
-          </Link>
+            Lanjutkan ke {activeMeta.tujuanRoute.replace("/", "")}
+          </TransitionLink>
         </div>
       </Card>
 
-      {/* Core MVP Flow + Active Role Summary */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <Card className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
-                Alur demo inti Flowkestra (PRD Lampiran A)
-              </h2>
-              <p className="text-xs text-[var(--fk-text-secondary)]">
-                Keenam tahap wajib di bawah ini sudah selaras dengan rancangan backend.
-              </p>
-            </div>
-            <Badge tone="plan">6 tahap MVP</Badge>
-          </div>
-          <ol className="divide-y divide-[var(--fk-border-default)]">
-            {demoFlowStages.map((item) => (
-              <li
-                key={item.step}
-                className="flex flex-col gap-2 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
+      {/* What needs attention right now (highlight sticks out) */}
+      {urgentItems.length > 0 ? (
+        <section aria-labelledby="perlu-tindakan-heading" className="mb-8">
+          <h2
+            id="perlu-tindakan-heading"
+            className="mb-3 text-base font-bold text-[var(--fk-text-primary)]"
+          >
+            Perlu tindakan
+          </h2>
+          <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-white">
+            {urgentItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="font-numeric mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-xs font-medium"
-                  >
-                    {item.step}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-sans text-sm font-semibold text-[var(--fk-text-primary)]">
-                        {item.title}
-                      </h3>
-                      <Badge tone={item.tone}>{item.statusLabel}</Badge>
-                    </div>
-                    <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                      {item.detail}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                      {item.title}
                     </p>
+                    <Badge tone={item.tone}>
+                      {item.tone === "alert" ? "Segera" : "Tindak lanjut"}
+                    </Badge>
                   </div>
+                  <p className="mt-0.5 text-sm text-[var(--fk-text-secondary)]">
+                    {item.meta}
+                  </p>
                 </div>
-                <Link
+                <TransitionLink
                   href={item.href}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-xs font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
                 >
                   {item.cta}
-                </Link>
-              </li>
+                </TransitionLink>
+              </div>
             ))}
-          </ol>
-        </Card>
+          </div>
+        </section>
+      ) : null}
 
-        <div className="min-w-0 space-y-6">
-          <Card dark>
-            <p className="text-xs font-semibold tracking-[0.06em] text-[var(--fk-deep-ink-muted)] uppercase">
-              Peran aktif
-            </p>
-            <h2 className="mt-1.5 text-xl font-bold text-white">
-              {ROLE_META[activeRole].label}
-            </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#CBD5E1]">
-              {ROLE_META[activeRole].ringkasan}
-            </p>
-            <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--fk-deep-ink-border)] pt-3">
-              <div>
-                <dt className="text-xs text-[var(--fk-deep-ink-muted)]">Kuota AI</dt>
-                <dd className="font-numeric mt-0.5 text-lg font-medium text-white">
-                  {sisaProsesAi}
-                </dd>
+      {/* Clean campaign status list (fewer boxes, calm alignment) */}
+      <section aria-labelledby="ringkasan-alur-heading">
+        <h2
+          id="ringkasan-alur-heading"
+          className="mb-3 text-base font-bold text-[var(--fk-text-primary)]"
+        >
+          Status alur campaign
+        </h2>
+        <div className="divide-y divide-[var(--fk-border-default)] rounded-[16px] border border-[var(--fk-border-default)] bg-white">
+          {flowRows.map((row) => (
+            <TransitionLink
+              key={row.label}
+              href={row.href}
+              className="fk-interactive flex flex-col gap-2 px-5 py-3.5 hover:bg-[var(--fk-bg-secondary)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  {row.label}
+                </p>
+                <p className="text-sm text-[var(--fk-text-secondary)]">{row.detail}</p>
               </div>
-              <div>
-                <dt className="text-xs text-[var(--fk-deep-ink-muted)]">Harga promo</dt>
-                <dd className="font-numeric mt-0.5 text-lg font-medium text-white">
-                  {formatRupiah(currentBrief.hitungan.harga_promo)}
-                </dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card>
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-[var(--fk-text-primary)]">
-                Aktivitas terbaru
-              </h2>
-              <Link
-                href="/riwayat"
-                className="text-xs font-semibold text-[var(--fk-blue-600)] hover:underline"
-              >
-                Semua
-              </Link>
-            </div>
-            <ul className="space-y-2.5">
-              {logs.slice(0, 3).map((entry) => (
-                <li
-                  key={entry.id}
-                  className="border-b border-[var(--fk-border-default)] pb-2.5 last:border-0 last:pb-0"
-                >
-                  <p className="text-xs leading-relaxed text-[var(--fk-text-primary)]">
-                    {entry.aksi}
-                  </p>
-                  <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-                    {entry.pelaku} · {entry.waktu}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Card>
+              <Badge tone={row.tone}>{row.status}</Badge>
+            </TransitionLink>
+          ))}
         </div>
-      </div>
+      </section>
     </>
   );
 }

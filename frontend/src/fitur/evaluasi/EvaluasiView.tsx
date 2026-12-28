@@ -22,7 +22,7 @@ export function EvaluasiView() {
     setViewMode,
   } = useAppState();
   const [kanalDraft, setKanalDraft] = useState("");
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const isMarketing = activeRole === "marketing";
   const isOwner = activeRole === "owner";
@@ -31,7 +31,7 @@ export function EvaluasiView() {
     return (
       <>
         <PageHeader
-          title="Tautan & evaluasi campaign"
+          title="Tautan & Evaluasi"
           description="Pantau tautan per kanal serta bandingkan target dengan hasil setiap tahap."
         />
         <DataStateView
@@ -54,18 +54,18 @@ export function EvaluasiView() {
     event.preventDefault();
     const res = addLink(kanalDraft, "whatsapp");
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Gagal membuat tautan." });
+      setErrorText(res.error ?? "Gagal membuat tautan.");
       return;
     }
+    setErrorText(null);
     setKanalDraft("");
-    setFeedback({ tone: "ok", text: "Tautan campaign ditambahkan (simulasi lokal)." });
   }
 
   return (
     <>
       <PageHeader
-        title="Tautan & evaluasi campaign"
-        description="Evaluasi campaign Desember yang sudah selesai memakai contoh JSON Rancangan Teknis Bagian 8.3 (FR-12, FR-17, FR-20)."
+        title="Tautan & Evaluasi"
+        description="Perbandingan target dengan hasil campaign Desember serta daftar tautan pelacakan per kanal."
         actions={
           <Button
             variant="ai"
@@ -77,35 +77,28 @@ export function EvaluasiView() {
         }
       />
 
-      {feedback ? (
+      {errorText ? (
         <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
+          role="alert"
+          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
         >
-          {feedback.text}
+          {errorText}
         </div>
       ) : null}
 
       <div className="space-y-6">
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
           <Card>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
-                  Target vs hasil campaign Desember
-                </h2>
-                <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                  Campaign {evaluation.campaign_id} · Status: Selesai
-                </p>
-              </div>
-              <Badge tone="neutral">Status dihitung kode</Badge>
+            <div className="mb-4 border-b border-[var(--fk-border-default)] pb-4">
+              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
+                Target vs hasil campaign Desember
+              </h2>
+              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                {evaluation.campaign_id} · Status: Selesai
+              </p>
             </div>
 
-            <div className="space-y-5">
+            <div className="divide-y divide-[var(--fk-border-default)]">
               {evaluation.tahap.map((item) => {
                 const meta = EVALUATION_STATUS_META[item.status];
                 const info = EVALUATION_STAGE_LABELS[item.ukuran];
@@ -121,13 +114,10 @@ export function EvaluasiView() {
                       : "var(--fk-blue-600)";
 
                 return (
-                  <div
-                    key={item.tahap}
-                    className="rounded-[12px] border border-[var(--fk-border-default)] p-4"
-                  >
+                  <div key={item.tahap} className="py-4 first:pt-1 last:pb-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold tracking-[0.06em] text-[var(--fk-text-secondary)] uppercase">
+                        <p className="text-xs font-semibold tracking-[0.05em] text-[var(--fk-text-secondary)] uppercase">
                           {item.tahap}
                         </p>
                         <h3 className="font-sans text-base font-semibold text-[var(--fk-text-primary)]">
@@ -137,21 +127,21 @@ export function EvaluasiView() {
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-sm">
                       <span className="font-numeric text-lg font-medium text-[var(--fk-text-primary)]">
                         {formatNumberId(item.hasil)} {info.satuan}
                       </span>
                       <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                        Target: {formatNumberId(item.target)} {info.satuan}
+                        Target {formatNumberId(item.target)} {info.satuan}
                       </span>
                     </div>
 
                     <div
                       aria-hidden="true"
-                      className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E4E7EC]"
+                      className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--fk-bg-subtle)]"
                     >
                       <div
-                        className="h-full rounded-full"
+                        className="h-full rounded-full transition-[width] duration-300 ease-out"
                         style={{ width: `${widthPercent}%`, backgroundColor: barColor }}
                       />
                     </div>
@@ -170,14 +160,13 @@ export function EvaluasiView() {
                 {formatRupiah(evaluation.omzet)}
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[var(--fk-deep-ink-muted)]">
-                Berasal dari order berkode promo pada contoh evaluasi Rancangan Teknis
-                Bagian 8.3.
+                Dari order berkode promo pada laporan evaluasi Desember.
               </p>
             </Card>
 
-            <Card>
-              <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-                Penjelasan evaluasi
+            <Card flat>
+              <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+                Ringkasan evaluasi
               </h2>
               {evaluation.penjelasan ? (
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-primary)]">
@@ -185,7 +174,9 @@ export function EvaluasiView() {
                 </p>
               ) : (
                 <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-secondary)]">
-                  Belum ada ringkasan. {isOwner ? "Klik Buat ringkasan AI di atas untuk melihat simulasi penjelasan." : "Ganti peran ke Owner untuk membuat ringkasan AI."}
+                  {isOwner
+                    ? "Klik Buat ringkasan AI di atas untuk menyusun penjelasan dari angka evaluasi."
+                    : "Ganti peran ke Owner untuk membuat ringkasan AI."}
                 </p>
               )}
             </Card>
@@ -193,17 +184,18 @@ export function EvaluasiView() {
         </div>
 
         <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
                 Tautan campaign (MOFU)
               </h2>
-              <p className="text-sm text-[var(--fk-text-secondary)]">
-                Kunjungan dicatat di server lewat jalur /t/kode sebelum pengunjung diarahkan
-                ke WhatsApp.
+              <p className="mt-0.5 text-sm text-[var(--fk-text-secondary)]">
+                Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke WhatsApp.
               </p>
             </div>
-            <Badge tone="plan">{links.length} tautan</Badge>
+            <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
+              {links.length} tautan
+            </span>
           </div>
 
           <div
@@ -277,7 +269,7 @@ export function EvaluasiView() {
               onChange={(event) => setKanalDraft(event.target.value)}
               disabled={!isMarketing}
               placeholder="Contoh: YouTube Shorts"
-              className="min-h-[44px] min-w-0 flex-1 rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
             />
             <Button type="submit" variant="secondary" disabled={!isMarketing}>
               Buat tautan

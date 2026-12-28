@@ -29,13 +29,13 @@ export function SubAgentView() {
   const [peranSasaran, setPeranSasaran] = useState<Role | "semua">("kreatif");
   const [ringkasan, setRingkasan] = useState("");
   const [aturan, setAturan] = useState("");
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   if (viewMode !== "normal") {
     return (
       <>
         <PageHeader
-          title="Sub-Agent kustom"
+          title="Sub-Agent Kustom"
           description="Buat asisten khusus dengan aturan kerja sendiri untuk dipakai di panel chat AI."
         />
         <DataStateView
@@ -64,107 +64,92 @@ export function SubAgentView() {
       langsungPakai: true,
     });
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Sub-agent gagal dibuat." });
+      setErrorText(res.error ?? "Sub-agent gagal dibuat.");
       return;
     }
+    setErrorText(null);
     setNama("");
     setRingkasan("");
     setAturan("");
-    setFeedback({
-      tone: "ok",
-      text: "Sub-agent baru ditambahkan dan langsung aktif di dropdown panel Asisten AI.",
-    });
   }
 
   function handleDelete(id: string) {
     const res = deleteSubAgent(id);
-    if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Sub-agent gagal dihapus." });
-      return;
-    }
-    setFeedback({ tone: "ok", text: "Sub-agent dihapus (simulasi lokal)." });
+    setErrorText(res.ok ? null : (res.error ?? "Sub-agent gagal dihapus."));
   }
 
   return (
     <>
       <PageHeader
-        title="Sub-Agent kustom"
-        description="Buat agent spesialis dengan aturan sendiri (misalnya Agent Designer), lalu pilih di dropdown panel Asisten AI kanan."
+        title="Sub-Agent Kustom"
+        description="Buat asisten spesialis dengan aturan sendiri, lalu pilih langsung dari panel Asisten AI di sebelah kanan."
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Badge tone="neutral">Usulan PRD</Badge>
-        <Badge tone="ai">{subAgents.length} agent tersedia</Badge>
-      </div>
-
-      {feedback ? (
+      {errorText ? (
         <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
+          role="alert"
+          className="mb-5 rounded-[12px] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
         >
-          {feedback.text}
+          {errorText}
         </div>
       ) : null}
 
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)]">
-        <div className="space-y-4">
-          {subAgents.map((agent) => {
-            const isActive = agent.id === activeAgentId;
-            return (
-              <Card key={agent.id}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
-                        {agent.nama}
-                      </h2>
-                      {isActive ? <Badge tone="ai">Aktif di Chat AI</Badge> : null}
-                      <Badge tone="neutral">
+        <Card className="p-0 sm:p-0">
+          <div className="divide-y divide-[var(--fk-border-default)]">
+            {subAgents.map((agent) => {
+              const isActive = agent.id === activeAgentId;
+              return (
+                <div key={agent.id} className="p-5 sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+                          {agent.nama}
+                        </h2>
+                        {isActive ? <Badge tone="ai">Aktif</Badge> : null}
+                      </div>
+                      <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
+                        {agent.ringkasan} ·{" "}
                         {agent.peranSasaran === "semua"
                           ? "Semua peran"
                           : ROLE_META[agent.peranSasaran].label}
-                      </Badge>
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-                      {agent.ringkasan}
-                    </p>
+                  </div>
+
+                  <p className="mt-3 rounded-[10px] bg-[var(--fk-bg-secondary)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--fk-text-primary)]">
+                    <span className="font-semibold text-[var(--fk-text-secondary)]">
+                      Aturan:{" "}
+                    </span>
+                    {agent.aturan}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      variant={isActive ? "secondary" : "ai"}
+                      onClick={() => setActiveAgentId(agent.id)}
+                    >
+                      {isActive ? "Sedang aktif" : "Pakai di Chat AI"}
+                    </Button>
+                    {!agent.bawaan ? (
+                      <Button variant="secondary" onClick={() => handleDelete(agent.id)}>
+                        Hapus
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </Card>
 
-                <div className="mt-3 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3 text-xs leading-relaxed text-[var(--fk-text-primary)]">
-                  <p className="font-semibold text-[var(--fk-text-secondary)]">Aturan kerja</p>
-                  <p className="mt-1">{agent.aturan}</p>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button
-                    variant={isActive ? "secondary" : "ai"}
-                    onClick={() => setActiveAgentId(agent.id)}
-                  >
-                    {isActive ? "Sedang aktif" : "Pakai di Chat AI"}
-                  </Button>
-                  {!agent.bawaan ? (
-                    <Button variant="secondary" onClick={() => handleDelete(agent.id)}>
-                      Hapus
-                    </Button>
-                  ) : null}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-
-        <Card>
-          <h2 className="text-lg font-bold text-[var(--fk-text-primary)]">
+        <Card flat>
+          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
             Buat sub-agent baru
           </h2>
           <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Aturan yang Anda tulis akan dibaca panel Asisten AI kanan saat agent ini
-            dipilih.
+            Aturan kerja di bawah dibaca oleh panel Asisten AI kanan saat agent ini aktif.
           </p>
 
           <form onSubmit={handleCreate} className="mt-4 space-y-4">
@@ -178,7 +163,7 @@ export function SubAgentView() {
                 value={nama}
                 onChange={(event) => setNama(event.target.value)}
                 placeholder="Contoh: Agent Visual Skincare"
-                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
               />
             </div>
 
@@ -190,7 +175,7 @@ export function SubAgentView() {
                 id="sa-role"
                 value={peranSasaran}
                 onChange={(event) => setPeranSasaran(event.target.value as Role | "semua")}
-                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
               >
                 {TARGET_ROLES.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -210,7 +195,7 @@ export function SubAgentView() {
                 value={ringkasan}
                 onChange={(event) => setRingkasan(event.target.value)}
                 placeholder="Contoh: Menyusun arahan layout dan warna carousel"
-                className="mt-1.5 min-h-[44px] w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm"
               />
             </div>
 
@@ -224,7 +209,7 @@ export function SubAgentView() {
                 value={aturan}
                 onChange={(event) => setAturan(event.target.value)}
                 placeholder="Contoh: Selalu pakai kontras teks minimal 4.5:1, satu pesan utama per slide, dan jangan ubah harga promo."
-                className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm leading-relaxed"
+                className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3.5 text-sm leading-relaxed"
               />
             </div>
 

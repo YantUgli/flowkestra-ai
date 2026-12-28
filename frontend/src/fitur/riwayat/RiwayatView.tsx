@@ -38,8 +38,8 @@ export function RiwayatView() {
     return (
       <>
         <PageHeader
-          title="Riwayat aktivitas"
-          description="Jejak pelaku dan waktu setiap persetujuan serta perubahan di ruang campaign (NFR-02)."
+          title="Riwayat Aktivitas"
+          description="Jejak pelaku dan waktu setiap persetujuan serta perubahan di ruang campaign."
         />
         <DataStateView
           mode={viewMode}
@@ -63,11 +63,15 @@ export function RiwayatView() {
   return (
     <>
       <PageHeader
-        title="Riwayat aktivitas"
-        description="Semua perubahan penting selama simulasi tercatat langsung di daftar ini (NFR-02)."
+        title="Riwayat Aktivitas"
+        description="Semua perubahan penting selama sesi kerja tercatat langsung di daftar ini."
       />
 
-      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Saring kategori riwayat">
+      <div
+        className="fk-frame-outer mb-6 flex flex-wrap gap-1 border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)]"
+        role="group"
+        aria-label="Saring kategori riwayat"
+      >
         {CATEGORIES.map((item) => {
           const active = filter === item.value;
           return (
@@ -76,10 +80,10 @@ export function RiwayatView() {
               type="button"
               onClick={() => setFilter(item.value)}
               aria-pressed={active}
-              className={`min-h-[44px] rounded-[12px] border px-3.5 text-sm font-semibold ${
+              className={`fk-frame-inner fk-interactive min-h-[40px] whitespace-nowrap px-3.5 text-sm font-semibold ${
                 active
-                  ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
-                  : "border-[var(--fk-border-default)] bg-white text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  ? "bg-white text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-card)]"
+                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
               }`}
             >
               {item.label}
@@ -90,14 +94,14 @@ export function RiwayatView() {
 
       <Card>
         {visibleLogs.length === 0 ? (
-          <div className="space-y-2 py-4">
+          <div className="space-y-3 py-4">
             <p className="text-sm font-semibold text-[var(--fk-text-primary)]">
               Tidak ada aktivitas pada kategori ini.
             </p>
             <button
               type="button"
               onClick={() => setFilter("semua")}
-              className="min-h-[44px] rounded-[12px] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+              className="fk-interactive min-h-[44px] whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-white px-4 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
             >
               Tampilkan semua kategori
             </button>

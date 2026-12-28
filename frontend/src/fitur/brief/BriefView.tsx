@@ -24,7 +24,7 @@ export function BriefView() {
     setViewMode,
   } = useAppState();
   const [budgetInput, setBudgetInput] = useState("");
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
   const isKreatif = activeRole === "kreatif";
@@ -34,16 +34,16 @@ export function BriefView() {
     return (
       <>
         <PageHeader
-          title="Brief & chat Kreatif"
-          description="Diskusikan ide campaign, pantau langkah AI, dan lengkapi brief sebelum diajukan ke Owner."
+          title="Brief & Kreatif"
+          description="Lengkapi detail campaign bersama AI sebelum diajukan ke Owner."
         />
         <DataStateView
           mode={viewMode}
           title="brief campaign"
-          loadingLabel="brief dan langkah AI"
+          loadingLabel="brief campaign"
           emptyTitle="Belum ada draf brief"
-          emptyDescription="Tim Kreatif dapat memulai percakapan untuk menyusun brief versi pertama."
-          emptyActionLabel="Kembali ke data contoh"
+          emptyDescription="Tim Kreatif dapat menyusun brief versi pertama dari percakapan."
+          emptyActionLabel="Kembali ke brief"
           onEmptyAction={() => setViewMode("normal")}
           errorCode={MOCK_ERROR_BRIEF_INCOMPLETE.error.kode}
           errorMessage={MOCK_ERROR_BRIEF_INCOMPLETE.error.pesan}
@@ -58,20 +58,20 @@ export function BriefView() {
     const numeric = Number(budgetInput.replace(/[^\d]/g, ""));
     const res = fillBriefBudget(numeric);
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Gagal menyimpan anggaran." });
+      setErrorText(res.error ?? "Gagal menyimpan anggaran.");
       return;
     }
+    setErrorText(null);
     setBudgetInput("");
-    setFeedback({ tone: "ok", text: "Anggaran tersimpan (simulasi lokal). Brief siap diajukan." });
   }
 
   function handleSubmitBrief() {
     const res = submitBrief();
     if (!res.ok) {
-      setFeedback({ tone: "err", text: res.error ?? "Brief belum dapat diajukan." });
+      setErrorText(res.error ?? "Brief belum dapat diajukan.");
       return;
     }
-    setFeedback({ tone: "ok", text: `Brief versi ${brief.versi} diajukan ke Owner.` });
+    setErrorText(null);
   }
 
   const rows = [
@@ -84,22 +84,13 @@ export function BriefView() {
       value: brief.isi.diskon_persen !== null ? `${brief.isi.diskon_persen}%` : "Belum diisi",
       mono: true,
     },
+    { label: "Harga promo", value: formatRupiah(brief.hitungan.harga_promo), mono: true },
     {
-      label: "Harga promo (dari kode)",
-      value: formatRupiah(brief.hitungan.harga_promo),
-      mono: true,
-    },
-    {
-      label: "Total diskon maks. Sales",
+      label: "Diskon maks. Sales",
       value:
         brief.isi.diskon_sales_maks_persen !== null
           ? `${brief.isi.diskon_sales_maks_persen}%`
           : "Belum diisi",
-      mono: true,
-    },
-    {
-      label: "Batas diskon perusahaan",
-      value: `${brief.hitungan.batas_diskon_persen}%`,
       mono: true,
     },
     { label: "Kode promo", value: brief.isi.kode_promo ?? "Belum diisi", mono: true },
@@ -114,21 +105,17 @@ export function BriefView() {
     },
     { label: "Anggaran", value: formatRupiah(brief.isi.anggaran_rupiah), mono: true },
     { label: "Target jangkauan", value: formatNumberId(brief.isi.target_reach), mono: true },
-    { label: "Target klik WhatsApp", value: formatNumberId(brief.isi.target_klik_wa), mono: true },
+    { label: "Target klik WA", value: formatNumberId(brief.isi.target_klik_wa), mono: true },
     { label: "Target pesanan", value: formatNumberId(brief.isi.target_order), mono: true },
   ];
 
   return (
     <>
       <PageHeader
-        title="Brief & chat Kreatif"
-        description="Contoh percakapan, progres langkah AI, dan draf brief Serum Januari (Rancangan Teknis Bagian 8.3 dan 8.4)."
+        title="Brief & Kreatif"
+        description="Periksa angka dan target sebelum mengajukan brief ke Owner untuk disetujui."
         actions={
-          <Button
-            variant="primary"
-            disabled={!isKreatif}
-            onClick={handleSubmitBrief}
-          >
+          <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
             Ajukan ke Owner
           </Button>
         }
@@ -140,114 +127,40 @@ export function BriefView() {
         actionLabel="mengubah atau mengajukan brief"
       />
 
-      {feedback ? (
+      {errorText ? (
         <div
-          role={feedback.tone === "err" ? "alert" : "status"}
-          className={`mb-5 rounded-[12px] border px-4 py-3 text-sm ${
-            feedback.tone === "err"
-              ? "border-[#FECACA] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-              : "border-[#BBF7D0] bg-[var(--fk-green-50)] text-[var(--fk-green-700)]"
-          }`}
+          role="alert"
+          className="mb-5 rounded-[12px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-3 text-sm text-[var(--fk-red-700)]"
         >
-          {feedback.text}
+          {errorText}
         </div>
       ) : null}
 
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        {/* Left: Chat & AI step timeline */}
-        <div className="min-w-0 space-y-6">
-          <Card>
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
-                Langkah proses AI
-              </h2>
-              <Badge tone="ai">Urutan langkah</Badge>
-            </div>
-            <ol className="space-y-3">
-              {streamSteps.map((step) => (
-                <li
-                  key={step.urutan}
-                  className="flex items-start gap-3 rounded-[12px] border border-[#DDD6FE] bg-[var(--fk-purple-50)] p-3.5"
-                >
-                  <span className="font-numeric inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--fk-purple-600)] text-xs font-medium text-white">
-                    {step.urutan}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--fk-purple-600)]">
-                      {step.nama === "cari_web" ? "Riset web" : "Pemeriksaan kutipan"}
-                    </p>
-                    <p className="mt-0.5 text-sm text-[var(--fk-text-primary)]">
-                      {step.ringkasan}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-3 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
-              Contoh progres langkah kerja AI dari skenario demo (data tiruan).
-            </p>
-          </Card>
-
-          <Card>
-            <h2 className="mb-4 text-lg font-semibold text-[var(--fk-text-primary)]">
-              Percakapan penyusunan brief
-            </h2>
-            <div className="space-y-3">
-              {briefChat.map((message) => (
-                <div
-                  key={message.id}
-                  className={`rounded-[12px] border p-3.5 ${
-                    message.pengirim === "ai"
-                      ? "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)]"
-                      : "border-[#BFDBFE] bg-[var(--fk-blue-50)]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[var(--fk-text-primary)]">
-                      {message.nama}
-                    </span>
-                    <span className="font-numeric text-[var(--fk-text-secondary)]">
-                      {message.waktu}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--fk-text-primary)]">
-                    {message.teks}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        {/* Right: Structured Brief */}
-        <Card className="min-w-0">
+      <div className="space-y-6">
+        <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-xl font-bold text-[var(--fk-text-primary)]">
                 {brief.isi.nama_campaign ?? "Draf brief"}
               </h2>
               <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                Versi {brief.versi} · ID {brief.id}
+                Versi {brief.versi} · {brief.id}
               </p>
             </div>
             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
           </div>
 
           {brief.hitungan.bagian_kosong.length > 0 ? (
-            <div className="mb-4 rounded-[12px] border border-[#FECACA] bg-[var(--fk-red-50)] p-3.5 text-sm text-[var(--fk-red-700)]">
-              <p className="font-semibold">Bagian wajib belum lengkap:</p>
-              <p className="mt-1">
-                {brief.hitungan.bagian_kosong.map(getFieldLabel).join(", ")}.
-                Lengkapi terlebih dahulu sebelum mengajukan ke Owner.
-              </p>
-            </div>
+            <p className="mb-4 rounded-[10px] bg-[var(--fk-red-50)] px-3.5 py-2.5 text-sm font-medium text-[var(--fk-red-700)]">
+              Belum lengkap: {brief.hitungan.bagian_kosong.map(getFieldLabel).join(", ")}.
+            </p>
           ) : null}
 
           <dl className="divide-y divide-[var(--fk-border-default)] text-sm">
             {rows.map((row) => (
               <div
                 key={row.label}
-                className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+                className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
               >
                 <dt className="text-[var(--fk-text-secondary)]">{row.label}</dt>
                 <dd
@@ -267,18 +180,15 @@ export function BriefView() {
 
           <form
             onSubmit={handleSaveBudget}
-            className="mt-5 border-t border-[var(--fk-border-default)] pt-4"
+            className="mt-5 border-t border-[var(--fk-border-default)] pt-5"
           >
             <label
               htmlFor="brief-budget-input"
               className="block text-sm font-semibold text-[var(--fk-text-primary)]"
             >
-              Lengkapi anggaran (rupiah)
+              Anggaran campaign (rupiah)
             </label>
-            <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
-              Simulasi lokal untuk membuka tombol pengajuan ke Owner.
-            </p>
-            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
               <input
                 id="brief-budget-input"
                 type="number"
@@ -289,13 +199,39 @@ export function BriefView() {
                 onChange={(event) => setBudgetInput(event.target.value)}
                 disabled={!isKreatif}
                 placeholder="Contoh: 2500000"
-                className="font-numeric min-h-[44px] min-w-0 flex-1 rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+                className="font-numeric min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
               />
               <Button type="submit" variant="secondary" disabled={!isKreatif}>
                 Simpan anggaran
               </Button>
             </div>
           </form>
+        </Card>
+
+        <Card flat>
+          <h2 className="mb-3 text-base font-bold text-[var(--fk-text-primary)]">
+            Riwayat penyusunan brief
+          </h2>
+          <ol className="mb-4 space-y-1.5 text-sm text-[var(--fk-purple-600)]">
+            {streamSteps.map((step) => (
+              <li key={step.urutan}>
+                <span className="font-numeric font-semibold">{step.urutan}.</span>{" "}
+                {step.ringkasan}
+              </li>
+            ))}
+          </ol>
+          <div className="space-y-3 border-t border-[var(--fk-border-default)] pt-4">
+            {briefChat.map((message) => (
+              <div key={message.id} className="space-y-1">
+                <p className="text-xs font-semibold text-[var(--fk-text-primary)]">
+                  {message.nama}
+                </p>
+                <p className="rounded-[12px] bg-[var(--fk-bg-secondary)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--fk-text-primary)]">
+                  {message.teks}
+                </p>
+              </div>
+            ))}
+          </div>
         </Card>
       </div>
     </>
