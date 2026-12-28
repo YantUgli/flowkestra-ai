@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.brief import router as brief_router
 from app.api.demo import router as demo_router
 from app.api.errors import ApiError, handle_api_error, handle_validation_error
+from app.api.proses import router as proses_router
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
@@ -25,6 +26,7 @@ app.add_middleware(
 
 app.include_router(demo_router, prefix="/api/v1")
 app.include_router(brief_router, prefix="/api/v1")
+app.include_router(proses_router, prefix="/api/v1")
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 
