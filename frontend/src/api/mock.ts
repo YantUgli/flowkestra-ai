@@ -11,16 +11,22 @@ import type {
   DemoResponse,
   EvaluationResponse,
   EvaluationStatus,
+  FinanceNote,
   LogItem,
+  MeetingMessage,
   ProfileMock,
   Role,
+  StrategyBlock,
+  StrategyStageKey,
   StreamStep,
+  SubAgentItem,
   TaskItem,
 } from "./types.ts";
 
 /**
- * Data tiruan berasal dari contoh JSON Rancangan Teknis Bagian 8.3 dan 8.4.
- * Tidak ada perhitungan harga, diskon, segmen, atau status target di frontend.
+ * Data tiruan inti berasal dari contoh JSON Rancangan Teknis Bagian 8.3 dan 8.4.
+ * Modul usulan (Strategi 4 tahap, Finance, Meeting, Sub-Agent) ditandai jelas
+ * dan mengacu pada keputusan/2026-12-28-ruang-kerja-agentic.md (status: usulan).
  */
 
 export const MOCK_DEMO: DemoResponse = {
@@ -33,34 +39,191 @@ export const MOCK_DEMO: DemoResponse = {
     { peran: "kreatif", nama: "Tim Kreatif", token: "mock-token-kreatif" },
     { peran: "marketing", nama: "Tim Marketing", token: "mock-token-marketing" },
     { peran: "sales", nama: "Tim Sales", token: "mock-token-sales" },
+    {
+      peran: "finance",
+      nama: "Tim Finance (Usulan PRD)",
+      token: "mock-token-finance",
+      usulan: true,
+    },
   ],
   sisa_proses_ai: 40,
 };
 
 export const ROLE_META: Record<
   Role,
-  { label: string; singkat: string; ringkasan: string }
+  { label: string; singkat: string; ringkasan: string; berandaUtama: string; usulan?: boolean }
 > = {
   owner: {
     label: "Owner",
     singkat: "OW",
-    ringkasan: "Mengonfirmasi profil perusahaan dan memutuskan brief campaign.",
+    ringkasan: "Mengonfirmasi memori bisnis, memantau 4 tahap strategi, dan memutuskan brief.",
+    berandaUtama: "/persetujuan",
   },
   kreatif: {
     label: "Tim Kreatif",
     singkat: "KR",
-    ringkasan: "Menyusun dan mengajukan brief campaign bersama AI.",
+    ringkasan: "Menyusun konsep, brief campaign, dan materi kreatif bersama AI di kanvas.",
+    berandaUtama: "/brief",
   },
   marketing: {
     label: "Tim Marketing",
     singkat: "MK",
-    ringkasan: "Mengelola caption, tautan campaign, dan laporan reach.",
+    ringkasan: "Mengelola kanal, caption, tautan campaign, dan evaluasi jangkauan.",
+    berandaUtama: "/caption",
   },
   sales: {
     label: "Tim Sales",
     singkat: "SL",
-    ringkasan: "Mengimpor order CSV, meninjau segmen, dan menyetujui pesan WhatsApp.",
+    ringkasan: "Mengelola daftar pelanggan CRM, impor order CSV, dan pesan WhatsApp.",
+    berandaUtama: "/penjualan",
   },
+  finance: {
+    label: "Tim Finance",
+    singkat: "FN",
+    ringkasan: "Meninjau anggaran campaign, batas diskon, omzet, dan unit economics (usulan PRD).",
+    berandaUtama: "/finance",
+    usulan: true,
+  },
+};
+
+export const STRATEGY_STAGE_META: Record<
+  StrategyStageKey,
+  { nomor: string; judul: string; kerangka: string; deskripsi: string; tujuanRoute: string }
+> = {
+  audit: {
+    nomor: "1",
+    judul: "Audit",
+    kerangka: "SWOT, 3C, Five Forces",
+    deskripsi: "Cek permintaan pasar, pesaing, dan batasan bisnis sebelum menyusun penawaran.",
+    tujuanRoute: "/profil",
+  },
+  focus: {
+    nomor: "2",
+    judul: "Focus",
+    kerangka: "STP (Segmenting, Targeting, Positioning)",
+    deskripsi: "Kunci siapa pembeli utama dan alasan mereka memilih produk ini.",
+    tujuanRoute: "/brief",
+  },
+  execute: {
+    nomor: "3",
+    judul: "Execute",
+    kerangka: "4Ps/7Ps + RACE / AIDA",
+    deskripsi: "Padukan penawaran, diskon, dan materi campaign ke kanal yang tepat.",
+    tujuanRoute: "/caption",
+  },
+  measure: {
+    nomor: "4",
+    judul: "Measure & Iterate",
+    kerangka: "Pipeline, Conversion, Retention, Unit Economics",
+    deskripsi: "Pantau hasil tiap tahap, bandingkan dengan target, lalu tentukan perbaikan.",
+    tujuanRoute: "/evaluasi",
+  },
+};
+
+export const INITIAL_STRATEGY_BLOCKS: StrategyBlock[] = [
+  {
+    id: "str_audit_1",
+    tahap: "audit",
+    kerangka: "SWOT",
+    judul: "Kekuatan & batasan dari memori perusahaan",
+    isi: "Produk utama: Serum Contoh 30 ml (Rp129.000). Batas diskon perusahaan 15%. Data pesaing dan biaya produksi belum diisi, gunakan panel AI kanan untuk menyusun draf audit.",
+    diubahOleh: "contoh",
+  },
+  {
+    id: "str_audit_2",
+    tahap: "audit",
+    kerangka: "3C & Five Forces",
+    judul: "Permintaan pasar & kompetitor",
+    isi: "Belum ada catatan kompetitor. Minta AI di panel kanan atau sunting langsung di kanvas untuk mengisi analisis 3C / Five Forces.",
+    diubahOleh: "contoh",
+  },
+  {
+    id: "str_focus_1",
+    tahap: "focus",
+    kerangka: "STP",
+    judul: "Target pembeli & posisi penawaran",
+    isi: "Audiens brief aktif: perempuan 20-30 tahun dengan kulit kusam. Tujuan: pelanggan lama membeli lagi dan mendapat pembeli baru.",
+    diubahOleh: "contoh",
+  },
+  {
+    id: "str_execute_1",
+    tahap: "execute",
+    kerangka: "4Ps + AIDA / RACE",
+    judul: "Penawaran & kanal campaign Serum Januari",
+    isi: "Produk: Serum Contoh 30 ml. Harga promo Rp116.100 (diskon campaign 10%, maksimal Sales 15%). Kode promo GLOW10 di Instagram, TikTok, dan WhatsApp (2027-01-18 s.d. 2027-01-25).",
+    diubahOleh: "contoh",
+  },
+  {
+    id: "str_measure_1",
+    tahap: "measure",
+    kerangka: "Pipeline, Retention & Unit Economics",
+    judul: "Hasil campaign Desember (acuan §8.3)",
+    isi: "TOFU Reach: 14.200 / 20.000 (tidak tercapai). MOFU Klik WA: 318 / 300 (tercapai). BOFU Order: 64 / 60 (tercapai). Omzet: Rp7.430.400. Retensi contoh: Dewi biasanya membeli ulang tiap 32 hari. Biaya produksi (unit economics) belum diisi.",
+    diubahOleh: "contoh",
+  },
+];
+
+export const INITIAL_SUBAGENTS: SubAgentItem[] = [
+  {
+    id: "agent_utama",
+    nama: "Flowkestra Utama",
+    peranSasaran: "semua",
+    ringkasan: "Orkestrator umum yang membaca memori bisnis dan konteks menu aktif.",
+    aturan:
+      "Selalu patuhi batas diskon perusahaan, jangan mengubah angka hitungan server, dan serahkan persetujuan akhir ke manusia.",
+    bawaan: true,
+  },
+  {
+    id: "agent_designer",
+    nama: "Agent Designer",
+    peranSasaran: "kreatif",
+    ringkasan: "Membantu arahan visual, struktur hook konten, dan konsistensi brand (contoh usulan).",
+    aturan:
+      "Gunakan bahasa visual tenang dan ringkas. Satu pesan utama per konten, hindari klaim di luar manfaat profil, dan cek kesesuaian kode promo.",
+  },
+  {
+    id: "agent_crm_sales",
+    nama: "Agent CRM Sales",
+    peranSasaran: "sales",
+    ringkasan: "Menyusun pesan follow-up pelanggan sesuai segmen dan batas diskon Sales (contoh usulan).",
+    aturan:
+      "Jangan pernah hubungi pelanggan tanpa izin. Tawarkan maksimal 10% untuk waktunya beli lagi dan maksimal 15% untuk pelanggan lama hilang.",
+  },
+];
+
+export const INITIAL_MEETING_MESSAGES: MeetingMessage[] = [
+  {
+    id: "mt_1",
+    pelaku: "Owner",
+    peran: "owner",
+    teks: "Agenda rapat singkat: cek persiapan Serum Januari sebelum diajukan dan evaluasi jangkauan Desember.",
+    waktu: "Contoh",
+  },
+  {
+    id: "mt_2",
+    pelaku: "Tim Kreatif",
+    peran: "kreatif",
+    teks: "Draf brief versi 1 sudah tersusun dengan harga promo Rp116.100, tinggal menunggu angka anggaran.",
+    waktu: "Contoh",
+  },
+  {
+    id: "mt_3",
+    pelaku: "Tim Marketing",
+    peran: "marketing",
+    teks: "Siap. Mohon konfirmasi batas diskon agar caption tidak tertahan saat pemeriksaan.",
+    waktu: "Contoh",
+  },
+];
+
+export const INITIAL_MEETING_NOTES =
+  "1. Lengkapi anggaran campaign Serum Januari sebelum diajukan ke Owner.\n2. Pastikan semua caption memakai diskon 10% dan kode GLOW10.\n3. Evaluasi Desember menunjukkan reach (14.200/20.000) perlu dinaikkan, sementara klik WA (318/300) dan order (64/60) sudah tercapai.";
+
+export const INITIAL_FINANCE_NOTE: FinanceNote = {
+  catatanAnggaran:
+    "Anggaran campaign Serum Januari masih kosong di draf brief versi 1. Batas diskon perusahaan terkunci di 15%.",
+  biayaProduksiPerUnit: "Belum diisi (isi untuk menghitung margin kotor)",
+  targetBatasDiskon: "15% (dari profil perusahaan)",
+  statusTinjauan: "menunggu",
 };
 
 export const FIELD_LABELS: Record<string, string> = {
@@ -280,6 +443,7 @@ export const MOCK_PROFILE: ProfileMock = {
   status: "dikonfirmasi",
   versi: 1,
   diperbarui_oleh: "Owner",
+  url_halaman: "",
   bagian: [
     {
       kunci: "nama",
@@ -312,29 +476,29 @@ export const MOCK_PROFILE: ProfileMock = {
     {
       kunci: "gaya_bahasa",
       label: "Gaya bahasa",
-      nilai: "Belum diisi (menunggu data brand contoh tugas 2.3)",
-      sumber: "Menunggu 2.3",
+      nilai: "Belum diisi (lengkapi lewat Automate AI atau tugas 2.3)",
+      sumber: "Menunggu input",
       wajib: false,
     },
     {
       kunci: "manfaat_boleh_diklaim",
       label: "Manfaat produk yang boleh diklaim",
-      nilai: "Belum diisi (menunggu data brand contoh tugas 2.3)",
-      sumber: "Menunggu 2.3",
+      nilai: "Belum diisi (lengkapi lewat Automate AI atau tugas 2.3)",
+      sumber: "Menunggu input",
       wajib: true,
     },
     {
       kunci: "kata_terlarang",
       label: "Kata terlarang",
-      nilai: "Belum diisi (menunggu data brand contoh tugas 2.3)",
-      sumber: "Menunggu 2.3",
+      nilai: "Belum diisi (lengkapi lewat Automate AI atau tugas 2.3)",
+      sumber: "Menunggu input",
       wajib: true,
     },
     {
       kunci: "no_wa",
       label: "Nomor WhatsApp bisnis",
       nilai: "Belum diisi (hanya nomor sintetis untuk demo)",
-      sumber: "Menunggu 2.3",
+      sumber: "Menunggu input",
       wajib: true,
     },
   ],
@@ -451,7 +615,7 @@ export const MOCK_LOGS: LogItem[] = [
     kategori: "profil",
     pelaku: "Owner",
     peran: "owner",
-    aksi: "Ruang demo contoh memuat 4 akun siap pakai dan sisa 40 proses AI.",
+    aksi: "Ruang demo contoh memuat akun siap pakai dan sisa 40 proses AI.",
     waktu: "Data contoh §8.3",
   },
 ];

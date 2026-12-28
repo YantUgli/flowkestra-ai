@@ -116,3 +116,50 @@ export function IconAlert({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function IconWallet({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M16 12h5M3 9h14" />
+    </svg>
+  );
+}
+
+export function IconUsers({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M16 14.2c2.5.4 4.5 2 5 4.8" />
+    </svg>
+  );
+}
+
+export function IconLayers({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M12 3l9 5-9 5-9-5 9-5z" />
+      <path d="M3 13l9 5 9-5M3 17l9 5 9-5" />
+    </svg>
+  );
+}
+
+export function IconPanelRight({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16" />
+    </svg>
+  );
+}
+
+export function IconCompass({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" />
+    </svg>
+  );
+}

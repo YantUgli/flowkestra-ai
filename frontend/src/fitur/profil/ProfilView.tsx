@@ -5,7 +5,14 @@ import { useAppState } from "@/komponen/AppContext";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function ProfilView() {
-  const { activeRole, profile, toggleProfileConfirm, viewMode, setViewMode } = useAppState();
+  const {
+    activeRole,
+    profile,
+    toggleProfileConfirm,
+    setOnboardingOpen,
+    viewMode,
+    setViewMode,
+  } = useAppState();
   const isOwner = activeRole === "owner";
 
   if (viewMode !== "normal") {
@@ -34,18 +41,23 @@ export function ProfilView() {
   return (
     <>
       <PageHeader
-        title="Profil perusahaan"
-        description="Setiap informasi menyertakan sumbernya. Profil yang belum dikonfirmasi tidak dipakai AI (FR-04)."
+        title="Memori & profil perusahaan"
+        description="Setiap informasi menyertakan sumbernya dan dipakai sebagai memori AI di seluruh menu. Profil yang belum dikonfirmasi tidak dipakai AI (FR-04)."
         actions={
-          <Button
-            variant={profile.status === "dikonfirmasi" ? "secondary" : "primary"}
-            disabled={!isOwner}
-            onClick={toggleProfileConfirm}
-          >
-            {profile.status === "dikonfirmasi"
-              ? "Kembalikan ke draf"
-              : "Konfirmasi profil"}
-          </Button>
+          <>
+            <Button variant="ai" onClick={() => setOnboardingOpen(true)}>
+              Jalankan Setup Automate AI
+            </Button>
+            <Button
+              variant={profile.status === "dikonfirmasi" ? "secondary" : "primary"}
+              disabled={!isOwner}
+              onClick={toggleProfileConfirm}
+            >
+              {profile.status === "dikonfirmasi"
+                ? "Kembalikan ke draf"
+                : "Konfirmasi profil"}
+            </Button>
+          </>
         }
       />
 
@@ -63,6 +75,11 @@ export function ProfilView() {
           Versi {profile.versi}
           {profile.diperbarui_oleh ? ` · Oleh ${profile.diperbarui_oleh}` : ""}
         </span>
+        {profile.url_halaman ? (
+          <span className="text-xs text-[var(--fk-text-secondary)]">
+            Landing page: {profile.url_halaman}
+          </span>
+        ) : null}
       </div>
 
       <Card>

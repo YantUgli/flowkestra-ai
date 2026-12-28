@@ -78,8 +78,8 @@ export function PenjualanView() {
   return (
     <>
       <PageHeader
-        title="Penjualan & WhatsApp (BOFU)"
-        description="Segmen dihitung oleh kode di server, dan pesan WhatsApp selalu dikirim manual oleh Sales (FR-13, FR-14, FR-18)."
+        title="CRM & penjualan WhatsApp (BOFU)"
+        description="Segmen pelanggan dihitung kode di server, dan pesan WhatsApp selalu dikirim manual oleh Sales (FR-13, FR-14, FR-18)."
       />
 
       <RoleNotice
@@ -87,6 +87,33 @@ export function PenjualanView() {
         allowedRoles={["sales"]}
         actionLabel="mengimpor CSV order atau menyetujui pesan penjualan"
       />
+
+      <Card className="mb-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+            Ringkasan tahap CRM pelanggan
+          </h2>
+          <Badge tone="neutral">Usulan perluasan CRM</Badge>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: "Perlu manual", count: customers.filter((c) => c.segmen === "perlu_manusia").length },
+            { label: "Belum waktunya", count: customers.filter((c) => c.segmen === "belum_waktunya").length },
+            { label: "Waktunya beli lagi", count: customers.filter((c) => c.segmen === "waktunya_beli").length },
+            { label: "Lama tidak beli", count: customers.filter((c) => c.segmen === "lama_hilang").length },
+          ].map((stage) => (
+            <div
+              key={stage.label}
+              className="rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3.5 py-3"
+            >
+              <p className="text-xs text-[var(--fk-text-secondary)]">{stage.label}</p>
+              <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
+                {stage.count}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       {feedback ? (
         <div

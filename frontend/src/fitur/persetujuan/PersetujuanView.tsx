@@ -135,7 +135,7 @@ export function PersetujuanView() {
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>

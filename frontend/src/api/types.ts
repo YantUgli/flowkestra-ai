@@ -1,4 +1,4 @@
-export type Role = "owner" | "kreatif" | "marketing" | "sales";
+export type Role = "owner" | "kreatif" | "marketing" | "sales" | "finance";
 
 export type ViewMode = "normal" | "loading" | "empty" | "error";
 
@@ -11,6 +11,7 @@ export interface AccountInfo {
   peran: Role;
   nama: string;
   token: string;
+  usulan?: boolean;
 }
 
 export interface DemoResponse {
@@ -62,11 +63,6 @@ export interface BriefResponse {
   catatan: string | null;
   diputuskan_oleh: string | null;
   diputuskan_pada: string | null;
-}
-
-export interface BriefDecisionRequest {
-  keputusan: "setujui" | "revisi" | "tolak";
-  catatan?: string;
 }
 
 export interface AssetViolation {
@@ -147,6 +143,7 @@ export interface ProfileMock {
   status: "draf" | "dikonfirmasi";
   versi: number;
   diperbarui_oleh: string | null;
+  url_halaman: string;
   bagian: ProfileFieldView[];
 }
 
@@ -175,11 +172,76 @@ export interface CampaignLinkItem {
 
 export interface LogItem {
   id: string;
-  kategori: "profil" | "brief" | "aset" | "sistem";
+  kategori:
+    | "profil"
+    | "brief"
+    | "aset"
+    | "sistem"
+    | "strategi"
+    | "meeting"
+    | "subagent"
+    | "finance";
   pelaku: string;
   peran: string;
   aksi: string;
   waktu: string;
+}
+
+export type StrategyStageKey = "audit" | "focus" | "execute" | "measure";
+
+export interface StrategyBlock {
+  id: string;
+  tahap: StrategyStageKey;
+  kerangka: string;
+  judul: string;
+  isi: string;
+  diubahOleh: "pengguna" | "ai" | "contoh";
+}
+
+export interface SubAgentItem {
+  id: string;
+  nama: string;
+  peranSasaran: Role | "semua";
+  ringkasan: string;
+  aturan: string;
+  bawaan?: boolean;
+}
+
+export interface MeetingMessage {
+  id: string;
+  pelaku: string;
+  peran: Role | "ai";
+  teks: string;
+  waktu: string;
+}
+
+export interface FinanceNote {
+  catatanAnggaran: string;
+  biayaProduksiPerUnit: string;
+  targetBatasDiskon: string;
+  statusTinjauan: "menunggu" | "sesuai_batas" | "perlu_penyesuaian";
+}
+
+export interface CopilotMessage {
+  id: string;
+  pengirim: "pengguna" | "ai";
+  agentNama: string;
+  konteksRoute: string;
+  teks: string;
+  langkahTool?: string[];
+  waktu: string;
+}
+
+export interface OnboardingInput {
+  namaPerusahaan: string;
+  punyaLandingPage: boolean;
+  urlHalaman: string;
+  produkUtama: string;
+  pembeliUtama: string;
+  batasDiskonPersen: string;
+  manfaatBolehDiklaim: string;
+  kataTerlarang: string;
+  gayaBahasa: string;
 }
 
 export interface ApiErrorBody {

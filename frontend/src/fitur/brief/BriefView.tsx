@@ -153,7 +153,7 @@ export function BriefView() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         {/* Left: Chat & AI step timeline */}
         <div className="min-w-0 space-y-6">
           <Card>

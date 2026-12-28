@@ -2,8 +2,95 @@
 
 import { useState, type FormEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE } from "@/api/mock";
+import type { AssetItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+
+function CaptionEditorForm({
+  captionAsset,
+  isMarketing,
+  onCheck,
+  onApprove,
+  onMarkUsed,
+}: {
+  captionAsset: AssetItem;
+  isMarketing: boolean;
+  onCheck: (isi: string, diskon: number) => { ok: boolean; error?: string };
+  onApprove: () => void;
+  onMarkUsed: () => void;
+}) {
+  const [textDraft, setTextDraft] = useState(captionAsset.isi);
+  const [discountDraft, setDiscountDraft] = useState(String(captionAsset.diskon_persen));
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    onCheck(textDraft, Number(discountDraft));
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label
+          htmlFor="caption-text"
+          className="block text-sm font-semibold text-[var(--fk-text-primary)]"
+        >
+          Teks caption
+        </label>
+        <textarea
+          id="caption-text"
+          rows={4}
+          value={textDraft}
+          onChange={(event) => setTextDraft(event.target.value)}
+          disabled={!isMarketing}
+          className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="caption-discount"
+          className="block text-sm font-semibold text-[var(--fk-text-primary)]"
+        >
+          Diskon yang ditulis di caption (%)
+        </label>
+        <input
+          id="caption-discount"
+          type="number"
+          min={0}
+          max={100}
+          value={discountDraft}
+          onChange={(event) => setDiscountDraft(event.target.value)}
+          disabled={!isMarketing}
+          className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-2.5 pt-1">
+        <Button type="submit" variant="secondary" disabled={!isMarketing}>
+          Simpan dan periksa ulang
+        </Button>
+        <Button
+          variant="primary"
+          disabled={
+            !isMarketing ||
+            captionAsset.status === "ditahan" ||
+            captionAsset.status === "dipakai"
+          }
+          onClick={onApprove}
+        >
+          Setujui caption
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!isMarketing || captionAsset.status !== "disetujui"}
+          onClick={onMarkUsed}
+        >
+          Tandai sudah diunggah
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 export function CaptionView() {
   const {
@@ -14,8 +101,6 @@ export function CaptionView() {
     viewMode,
     setViewMode,
   } = useAppState();
-  const [textDraft, setTextDraft] = useState(captionAsset.isi);
-  const [discountDraft, setDiscountDraft] = useState(String(captionAsset.diskon_persen));
   const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   const isMarketing = activeRole === "marketing";
@@ -44,18 +129,17 @@ export function CaptionView() {
     );
   }
 
-  function handleCheck(event: FormEvent) {
-    event.preventDefault();
-    const parsedDiscount = Number(discountDraft);
+  function handleCheck(isi: string, parsedDiscount: number) {
     if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 100) {
       setFeedback({ tone: "err", text: "Masukkan angka diskon antara 0 sampai 100." });
-      return;
+      return { ok: false, error: "Diskon tidak valid." };
     }
-    updateCaption(textDraft, parsedDiscount);
+    updateCaption(isi, parsedDiscount);
     setFeedback({
       tone: "ok",
       text: "Pemeriksaan simulasi dijalankan. Pada versi tersambung API, pemeriksaan selalu dilakukan di backend.",
     });
+    return { ok: true };
   }
 
   function handleApprove() {
@@ -102,7 +186,7 @@ export function CaptionView() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
         <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -133,63 +217,14 @@ export function CaptionView() {
             </div>
           ) : null}
 
-          <form onSubmit={handleCheck} className="space-y-4">
-            <div>
-              <label
-                htmlFor="caption-text"
-                className="block text-sm font-semibold text-[var(--fk-text-primary)]"
-              >
-                Teks caption
-              </label>
-              <textarea
-                id="caption-text"
-                rows={4}
-                value={textDraft}
-                onChange={(event) => setTextDraft(event.target.value)}
-                disabled={!isMarketing}
-                className="mt-1.5 w-full rounded-[12px] border border-[var(--fk-border-default)] bg-white p-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="caption-discount"
-                className="block text-sm font-semibold text-[var(--fk-text-primary)]"
-              >
-                Diskon yang ditulis di caption (%)
-              </label>
-              <input
-                id="caption-discount"
-                type="number"
-                min={0}
-                max={100}
-                value={discountDraft}
-                onChange={(event) => setDiscountDraft(event.target.value)}
-                disabled={!isMarketing}
-                className="font-numeric mt-1.5 min-h-[44px] w-full max-w-[160px] rounded-[12px] border border-[var(--fk-border-default)] bg-white px-3 text-sm text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2.5 pt-1">
-              <Button type="submit" variant="secondary" disabled={!isMarketing}>
-                Simpan dan periksa ulang
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!isMarketing || captionAsset.status === "ditahan" || captionAsset.status === "dipakai"}
-                onClick={handleApprove}
-              >
-                Setujui caption
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={!isMarketing || captionAsset.status !== "disetujui"}
-                onClick={handleMarkUsed}
-              >
-                Tandai sudah diunggah
-              </Button>
-            </div>
-          </form>
+          <CaptionEditorForm
+            key={`${captionAsset.isi}|${captionAsset.diskon_persen}`}
+            captionAsset={captionAsset}
+            isMarketing={isMarketing}
+            onCheck={handleCheck}
+            onApprove={handleApprove}
+            onMarkUsed={handleMarkUsed}
+          />
         </Card>
 
         <Card>
@@ -197,15 +232,27 @@ export function CaptionView() {
             Alur status aset
           </h2>
           <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
-            Ubah teks ke 10% lalu periksa ulang untuk melihat status berpindah dari
-            ditahan ke lolos pemeriksaan (simulasi tampilan).
+            Ubah teks ke 10% atau minta Asisten AI di panel kanan memperbaikinya untuk
+            melihat status berpindah dari ditahan ke lolos pemeriksaan.
           </p>
           <ol className="mt-4 space-y-2.5 text-sm">
             {[
               { code: "ditahan", label: "Ditahan", desc: "Melanggar minimal satu aturan brief." },
-              { code: "lolos", label: "Lolos pemeriksaan", desc: "Sesuai brief, menunggu persetujuan Marketing." },
-              { code: "disetujui", label: "Disetujui", desc: "Siap diunggah manual ke media sosial." },
-              { code: "dipakai", label: "Sudah dipakai", desc: "Sudah dicatat diunggah oleh tim." },
+              {
+                code: "lolos",
+                label: "Lolos pemeriksaan",
+                desc: "Sesuai brief, menunggu persetujuan Marketing.",
+              },
+              {
+                code: "disetujui",
+                label: "Disetujui",
+                desc: "Siap diunggah manual ke media sosial.",
+              },
+              {
+                code: "dipakai",
+                label: "Sudah dipakai",
+                desc: "Sudah dicatat diunggah oleh tim.",
+              },
             ].map((step) => {
               const current = captionAsset.status === step.code;
               return (

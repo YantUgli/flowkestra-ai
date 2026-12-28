@@ -10,6 +10,10 @@ const CATEGORIES = [
   { value: "profil", label: "Profil" },
   { value: "brief", label: "Brief" },
   { value: "aset", label: "Aset" },
+  { value: "strategi", label: "Strategi" },
+  { value: "finance", label: "Finance" },
+  { value: "meeting", label: "Meeting" },
+  { value: "subagent", label: "Sub-Agent" },
   { value: "sistem", label: "Sistem" },
 ] as const;
 
@@ -19,6 +23,10 @@ const CATEGORY_TONE = {
   profil: "plan",
   brief: "ai",
   aset: "growth",
+  strategi: "plan",
+  finance: "growth",
+  meeting: "plan",
+  subagent: "ai",
   sistem: "neutral",
 } as const;
 

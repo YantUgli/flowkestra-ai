@@ -133,9 +133,48 @@
 .fk-drawer-sheet {
   height: 100svh;
   background-color: var(--fk-deep-ink);
-  color: #ffffff;
+  color: #fff;
   overflow-y: auto;
   scroll-snap-align: start;
+  box-shadow: var(--fk-shadow-overlay);
+}
+
+/* Right-side AI Copilot drawer (< 1280px). */
+.fk-drawer-right {
+  --drawer-width: min(360px, 90dvw, 100dvw - 24px);
+}
+
+.fk-drawer-scroller-right {
+  position: relative;
+  display: grid;
+  grid-template-columns: 100% var(--drawer-width);
+  overflow-x: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.fk-drawer-scroller-right::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fk-drawer-scroller-right {
+    scroll-behavior: smooth;
+  }
+}
+
+.fk-drawer-scroller-right::before {
+  content: "";
+  scroll-snap-align: start;
+}
+
+.fk-drawer-sheet-right {
+  height: 100svh;
+  background-color: #ffffff;
+  color: var(--fk-text-primary);
+  overflow-y: auto;
+  scroll-snap-align: end;
   box-shadow: var(--fk-shadow-overlay);
 }
 

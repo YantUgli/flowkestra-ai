@@ -91,7 +91,7 @@ export function EvaluasiView() {
       ) : null}
 
       <div className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
           <Card>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
