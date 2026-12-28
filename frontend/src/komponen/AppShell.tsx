@@ -14,6 +14,7 @@ import { ROLE_META } from "@/api/mock";
 import type { Role, ViewMode } from "@/api/types";
 import { AiCopilotPanel } from "./AiCopilotPanel";
 import { useAppState } from "./AppContext";
+import { BusinessSwitcherModal } from "./BusinessSwitcherModal";
 import { CommandMenu } from "./CommandMenu";
 import {
   IconBrief,
@@ -21,14 +22,17 @@ import {
   IconCaption,
   IconChart,
   IconCheckShield,
+  IconChevronDown,
   IconClose,
   IconCompass,
+  IconCreditCard,
   IconHistory,
   IconHome,
   IconLayers,
   IconMenu,
   IconMessage,
   IconPanelRight,
+  IconPlus,
   IconTasks,
   IconUsers,
   IconWallet,
@@ -94,6 +98,7 @@ const ALL_ROUTE_ITEMS: NavItem[] = [
 const COLLAB_ITEMS: NavItem[] = [
   { href: "/meeting", label: "Meeting Tim", icon: IconUsers },
   { href: "/subagent", label: "Sub-Agent", icon: IconLayers },
+  { href: "/admin", label: "Admin & Langganan", icon: IconCreditCard },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -109,6 +114,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/finance": "Finance",
   "/meeting": "Meeting Tim",
   "/subagent": "Sub-Agent",
+  "/admin": "Admin & Langganan",
+  "/masuk": "Masuk & Daftar",
   "/riwayat": "Riwayat",
 };
 
@@ -145,6 +152,130 @@ function NavRow({
         <span className="truncate">{item.label}</span>
       </TransitionLink>
     </li>
+  );
+}
+
+function BusinessSwitcher({
+  onOpenAddBusiness,
+  onNavigate,
+}: {
+  onOpenAddBusiness: () => void;
+  onNavigate?: () => void;
+}) {
+  const { businesses, activeBusiness, switchBusiness } = useAppState();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const handleOutside = (event: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node | null)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKey);
+    document.addEventListener("mousedown", handleOutside);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      document.removeEventListener("mousedown", handleOutside);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative mb-4">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Ganti perusahaan aktif"
+        onClick={() => setOpen((prev) => !prev)}
+        className="fk-interactive flex min-h-[46px] w-full items-center justify-between gap-2.5 rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 py-2 text-left hover:border-[var(--fk-border-strong)]"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="font-numeric inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--fk-blue-600)] text-xs font-bold text-white"
+          >
+            {activeBusiness.inisial}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-[var(--fk-text-primary)]">
+              {activeBusiness.nama}
+            </span>
+            <span className="block truncate text-[11px] text-[var(--fk-text-secondary)]">
+              {businesses.length} perusahaan
+            </span>
+          </span>
+        </div>
+        <IconChevronDown
+          className={`h-4 w-4 shrink-0 text-[var(--fk-text-secondary)] transition-transform duration-150 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Daftar perusahaan"
+          className="fk-squircle absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
+        >
+          <p className="px-2.5 pb-1 pt-1 text-[11px] font-semibold text-[var(--fk-text-secondary)]">
+            Ganti perusahaan
+          </p>
+          {businesses.map((biz) => {
+            const selected = biz.id === activeBusiness.id;
+            return (
+              <button
+                key={biz.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                onClick={() => {
+                  switchBusiness(biz.id);
+                  setOpen(false);
+                  onNavigate?.();
+                }}
+                className={`fk-interactive flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
+                  selected
+                    ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="font-numeric inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--fk-bg-subtle)] text-[10px] font-bold text-[var(--fk-text-secondary)]">
+                    {biz.inisial}
+                  </span>
+                  <span className="truncate">{biz.nama}</span>
+                </span>
+                {selected ? (
+                  <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
+                    ✓
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+          <div className="my-1 border-t border-[var(--fk-border-default)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+              onOpenAddBusiness();
+            }}
+            className="fk-interactive flex min-h-[40px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm font-semibold text-[var(--fk-blue-600)] hover:bg-[var(--fk-blue-50)]"
+          >
+            <IconPlus className="h-4 w-4 shrink-0" />
+            <span>Tambah perusahaan</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -290,6 +421,17 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
           >
             Setup profil bisnis
           </button>
+          <TransitionLink
+            href="/masuk"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+            }}
+            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+          >
+            Masuk / Beli paket
+          </TransitionLink>
         </div>
       ) : null}
     </div>
@@ -299,9 +441,11 @@ function RoleFlyout({ onNavigate }: { onNavigate?: () => void }) {
 function SidebarContent({
   onNavigate,
   onClose,
+  onOpenAddBusiness,
 }: {
   onNavigate?: () => void;
   onClose?: () => void;
+  onOpenAddBusiness: () => void;
 }) {
   const pathname = usePathname();
   const { activeRole } = useAppState();
@@ -313,7 +457,7 @@ function SidebarContent({
 
   return (
     <div className="fk-sidebar-eased flex h-full flex-col px-3.5 py-4 text-[var(--fk-text-primary)]">
-      <div className="mb-6 flex items-center justify-between gap-2 px-2">
+      <div className="mb-4 flex items-center justify-between gap-2 px-2">
         <TransitionLink
           href="/"
           onClick={onNavigate}
@@ -342,6 +486,11 @@ function SidebarContent({
           </button>
         ) : null}
       </div>
+
+      <BusinessSwitcher
+        onOpenAddBusiness={onOpenAddBusiness}
+        onNavigate={onNavigate}
+      />
 
       <nav aria-label="Navigasi utama" className="fk-scroll flex-1 space-y-6 overflow-y-auto">
         <ul className="space-y-0.5">
@@ -425,6 +574,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const rightTriggerRef = useRef<HTMLButtonElement>(null);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
   const [desktopAiOpen, setDesktopAiOpen] = useState(true);
+  const [addBusinessOpen, setAddBusinessOpen] = useState(false);
+
+  const isAuthPage = pathname.startsWith("/masuk");
 
   const currentTitle =
     PAGE_TITLES[pathname] ??
@@ -540,6 +692,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           f: "/finance",
           m: "/meeting",
           s: "/subagent",
+          a: "/admin",
         };
         if (map[key]) {
           event.preventDefault();
@@ -631,6 +784,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [closeRightDrawer]);
 
+  if (isAuthPage) {
+    return (
+      <>
+        {children}
+        <CommandMenu onToggleAi={toggleAiAny} />
+        <OnboardingWizard />
+        <BusinessSwitcherModal
+          open={addBusinessOpen}
+          onClose={() => setAddBusinessOpen(false)}
+        />
+        <UndoToast />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-[100svh] bg-[var(--fk-bg-secondary)]">
       <a
@@ -641,13 +809,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] lg:block">
-        <SidebarContent />
+        <SidebarContent onOpenAddBusiness={() => setAddBusinessOpen(true)} />
       </aside>
 
       <dialog ref={leftDialogRef} className="fk-drawer" aria-label="Menu navigasi">
         <div ref={leftScrollerRef} className="fk-drawer-scroller">
           <div ref={leftSheetRef} className="fk-drawer-sheet">
-            <SidebarContent onNavigate={closeLeftDrawer} onClose={closeLeftDrawer} />
+            <SidebarContent
+              onNavigate={closeLeftDrawer}
+              onClose={closeLeftDrawer}
+              onOpenAddBusiness={() => setAddBusinessOpen(true)}
+            />
           </div>
         </div>
       </dialog>
@@ -767,6 +939,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <CommandMenu onToggleAi={toggleAiAny} />
       <OnboardingWizard />
+      <BusinessSwitcherModal
+        open={addBusinessOpen}
+        onClose={() => setAddBusinessOpen(false)}
+      />
       <UndoToast />
     </div>
   );

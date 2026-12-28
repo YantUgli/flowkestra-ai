@@ -192,6 +192,17 @@ function getContextInfo(
       ],
     };
   }
+  if (pathname.startsWith("/admin")) {
+    return {
+      label: "Admin & Langganan",
+      quickActions: [
+        {
+          label: "Ringkas tagihan AI",
+          prompt: "Ringkas status langganan dan akun mendekati kedaluwarsa",
+        },
+      ],
+    };
+  }
   if (pathname.startsWith("/riwayat")) {
     return {
       label: "Riwayat Aktivitas",

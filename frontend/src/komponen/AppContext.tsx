@@ -11,6 +11,50 @@ import {
   type ReactNode,
 } from "react";
 import { createIdempotencyGuard } from "@/api/idempotency";
+import {
+  INITIAL_BUSINESSES,
+  INITIAL_SUBSCRIPTIONS,
+  MOCK_DEMO,
+  MOCK_STREAM_STEPS,
+  ROLE_META,
+  STRATEGY_STAGE_META,
+} from "@/api/mock";
+import {
+  buildBlankBusinessWorkspace,
+  extendIsoDate,
+  makeInitials,
+  PLAN_META,
+  summarizeSubscriptions,
+} from "@/api/subscriptions";
+import type {
+  AccountInfo,
+  AssetItem,
+  AuthSession,
+  BriefResponse,
+  BusinessWorkspace,
+  CampaignLinkItem,
+  ChatMessage,
+  CopilotAudioAttachment,
+  CopilotImageAttachment,
+  CopilotMessage,
+  CustomerItem,
+  DashboardRangeKey,
+  EvaluationResponse,
+  FinanceNote,
+  LogItem,
+  MeetingMessage,
+  OnboardingInput,
+  PlanTier,
+  ProfileMock,
+  Role,
+  StrategyBlock,
+  StrategyStageKey,
+  StreamStep,
+  SubAgentItem,
+  TaskItem,
+  TenantSubscription,
+  ViewMode,
+} from "@/api/types";
 import { formatDurationSeconds } from "./copilotMedia";
 import {
   computeNextThemePreference,
@@ -26,53 +70,6 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from "./theme";
-import {
-  INITIAL_FINANCE_NOTE,
-  INITIAL_MEETING_MESSAGES,
-  INITIAL_MEETING_NOTES,
-  INITIAL_STRATEGY_BLOCKS,
-  INITIAL_SUBAGENTS,
-  MOCK_BRIEF_CHAT,
-  MOCK_BRIEF_V1,
-  MOCK_CAPTION_ASSET,
-  MOCK_CUSTOMERS,
-  MOCK_DEMO,
-  MOCK_EVALUATION_DEC,
-  MOCK_LINKS,
-  MOCK_LOGS,
-  MOCK_PROFILE,
-  MOCK_ROLE_CHAT,
-  MOCK_SALES_MESSAGE,
-  MOCK_STREAM_STEPS,
-  MOCK_TASKS,
-  ROLE_META,
-  STRATEGY_STAGE_META,
-} from "@/api/mock";
-import type {
-  AccountInfo,
-  AssetItem,
-  BriefResponse,
-  CampaignLinkItem,
-  ChatMessage,
-  CopilotAudioAttachment,
-  CopilotImageAttachment,
-  CopilotMessage,
-  CustomerItem,
-  DashboardRangeKey,
-  EvaluationResponse,
-  FinanceNote,
-  LogItem,
-  MeetingMessage,
-  OnboardingInput,
-  ProfileMock,
-  Role,
-  StrategyBlock,
-  StrategyStageKey,
-  StreamStep,
-  SubAgentItem,
-  TaskItem,
-  ViewMode,
-} from "@/api/types";
 
 export interface ToastItem {
   id: string;
@@ -82,11 +79,41 @@ export interface ToastItem {
 }
 
 interface AppState {
+  businesses: BusinessWorkspace[];
+  activeBusinessId: string;
+  activeBusiness: BusinessWorkspace;
+  switchBusiness: (businessId: string) => void;
+  createBusiness: (input: {
+    nama: string;
+    industri: string;
+    produkUtama: string;
+    hargaNormalRupiah: number;
+    batasDiskonPersen: number;
+  }) => { ok: boolean; error?: string; businessId?: string };
   companyName: string;
   accounts: AccountInfo[];
   activeRole: Role;
   setActiveRole: (role: Role) => void;
   sisaProsesAi: number;
+  authSession: AuthSession;
+  signInSession: (input: {
+    email: string;
+    namaPengguna?: string;
+    modePortal: "workspace" | "admin";
+  }) => void;
+  signUpPurchaseBusiness: (input: {
+    namaPerusahaan: string;
+    produkUtama: string;
+    hargaNormalRupiah: number;
+    batasDiskonPersen: number;
+    email: string;
+    paket: PlanTier;
+  }) => { ok: boolean; error?: string };
+  signOutSession: () => void;
+  subscriptions: TenantSubscription[];
+  confirmSubscriptionPayment: (subscriptionId: string) => void;
+  extendSubscriptionDays: (subscriptionId: string, days: number) => void;
+  markSubscriptionExpired: (subscriptionId: string) => void;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
   setThemePreference: (
@@ -191,21 +218,21 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null);
 
-function cloneInitialBriefs(): BriefResponse[] {
-  return [structuredClone(MOCK_BRIEF_V1)];
+function cloneInitialBusinesses(): BusinessWorkspace[] {
+  return structuredClone(INITIAL_BUSINESSES);
 }
 
-function createInitialCopilotMessages(): CopilotMessage[] {
-  return [
-    {
-      id: "cp_init",
-      pengirim: "ai",
-      agentNama: "Flowkestra Utama",
-      konteksRoute: "/",
-      teks: "Saya mengikuti konteks halaman yang Anda buka dan memori perusahaan aktif. Minta saya menyusun draf di kanvas. Keputusan setujui, kirim, atau unggah tetap Anda klik sendiri.",
-      waktu: "Siap",
-    },
-  ];
+function cloneInitialSubscriptions(): TenantSubscription[] {
+  return structuredClone(INITIAL_SUBSCRIPTIONS);
+}
+
+function createInitialSession(): AuthSession {
+  return {
+    sudahMasuk: true,
+    email: "owner@brand-contoh.example",
+    namaPengguna: "Pemilik Akun Contoh",
+    modePortal: "workspace",
+  };
 }
 
 function extractBudgetFromPrompt(text: string): number | null {
@@ -233,66 +260,47 @@ function getRouteContextLabel(route: string, stage: StrategyStageKey): string {
   if (route.startsWith("/finance")) return "Finance";
   if (route.startsWith("/meeting")) return "Meeting Tim";
   if (route.startsWith("/subagent")) return "Sub-Agent";
+  if (route.startsWith("/admin")) return "Admin & Langganan";
   if (route.startsWith("/riwayat")) return "Riwayat";
   return "Ruang kerja";
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [companyName, setCompanyName] = useState<string>(MOCK_DEMO.perusahaan.nama);
+  const [businesses, setBusinesses] = useState<BusinessWorkspace[]>(
+    cloneInitialBusinesses,
+  );
+  const [activeBusinessId, setActiveBusinessId] = useState<string>(
+    INITIAL_BUSINESSES[0].id,
+  );
+  const [subscriptions, setSubscriptions] = useState<TenantSubscription[]>(
+    cloneInitialSubscriptions,
+  );
+  const [authSession, setAuthSession] = useState<AuthSession>(createInitialSession);
+
   const [activeRole, setActiveRoleState] = useState<Role>("owner");
   const [viewMode, setViewMode] = useState<ViewMode>("normal");
   const [commandOpen, setCommandOpen] = useState(false);
   const [toast, setToast] = useState<ToastItem | null>(null);
-  const [sisaProsesAi, setSisaProsesAi] = useState<number>(MOCK_DEMO.sisa_proses_ai);
-  const [profile, setProfile] = useState<ProfileMock>(() => structuredClone(MOCK_PROFILE));
-  const [onboardingDone, setOnboardingDone] = useState(false);
+  const [sisaProsesAi, setSisaProsesAi] = useState<number>(
+    MOCK_DEMO.sisa_proses_ai,
+  );
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [dashboardRange, setDashboardRange] = useState<DashboardRangeKey>("30d");
   const [dashboardAiNote, setDashboardAiNote] = useState<string | null>(null);
   const [briefAiFeasibility, setBriefAiFeasibility] = useState<string | null>(null);
-  const [activeStrategyStage, setActiveStrategyStage] = useState<StrategyStageKey>("audit");
-  const [strategyBlocks, setStrategyBlocks] = useState<StrategyBlock[]>(() =>
-    structuredClone(INITIAL_STRATEGY_BLOCKS),
+  const [activeStrategyStage, setActiveStrategyStage] =
+    useState<StrategyStageKey>("audit");
+  const [streamSteps] = useState<StreamStep[]>(() =>
+    structuredClone(MOCK_STREAM_STEPS),
   );
-  const [briefs, setBriefs] = useState<BriefResponse[]>(cloneInitialBriefs);
-  const [activeBriefIndex, setActiveBriefIndex] = useState(0);
-  const [briefChat, setBriefChat] = useState<ChatMessage[]>(() =>
-    structuredClone(MOCK_BRIEF_CHAT),
-  );
-  const [streamSteps] = useState<StreamStep[]>(() => structuredClone(MOCK_STREAM_STEPS));
-  const [tasks, setTasks] = useState<TaskItem[]>(() => structuredClone(MOCK_TASKS));
-  const [roleChat, setRoleChat] = useState<Record<"marketing" | "sales", ChatMessage[]>>(() =>
-    structuredClone(MOCK_ROLE_CHAT),
-  );
-  const [captionAsset, setCaptionAsset] = useState<AssetItem>(() =>
-    structuredClone(MOCK_CAPTION_ASSET),
-  );
-  const [customers] = useState<CustomerItem[]>(() => structuredClone(MOCK_CUSTOMERS));
-  const [salesMessage, setSalesMessage] = useState<AssetItem>(() =>
-    structuredClone(MOCK_SALES_MESSAGE),
-  );
-  const [links, setLinks] = useState<CampaignLinkItem[]>(() => structuredClone(MOCK_LINKS));
-  const [evaluation, setEvaluation] = useState<EvaluationResponse>(() =>
-    structuredClone(MOCK_EVALUATION_DEC),
-  );
-  const [subAgents, setSubAgents] = useState<SubAgentItem[]>(() =>
-    structuredClone(INITIAL_SUBAGENTS),
-  );
-  const [activeAgentId, setActiveAgentId] = useState<string>("agent_utama");
-  const [meetingMessages, setMeetingMessages] = useState<MeetingMessage[]>(() =>
-    structuredClone(INITIAL_MEETING_MESSAGES),
-  );
-  const [meetingNotes, setMeetingNotes] = useState<string>(INITIAL_MEETING_NOTES);
-  const [financeNote, setFinanceNote] = useState<FinanceNote>(() =>
-    structuredClone(INITIAL_FINANCE_NOTE),
-  );
-  const [copilotMessages, setCopilotMessages] = useState<CopilotMessage[]>(
-    createInitialCopilotMessages,
-  );
-  const [logs, setLogs] = useState<LogItem[]>(() => structuredClone(MOCK_LOGS));
 
-  const idCounterRef = useRef(100);
+  const idCounterRef = useRef(200);
   const guardRef = useRef(createIdempotencyGuard(1000));
+
+  const activeBusiness = useMemo(
+    () => businesses.find((b) => b.id === activeBusinessId) ?? businesses[0],
+    [activeBusinessId, businesses],
+  );
 
   const themePreference = useSyncExternalStore(
     subscribeThemePreference,
@@ -349,21 +357,278 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [nextId],
   );
 
+  const updateActiveBusiness = useCallback(
+    (updater: (current: BusinessWorkspace) => BusinessWorkspace) => {
+      setBusinesses((prev) =>
+        prev.map((item) =>
+          item.id === activeBusiness.id ? updater(item) : item,
+        ),
+      );
+    },
+    [activeBusiness.id],
+  );
+
   const appendLog = useCallback(
     (kategori: LogItem["kategori"], aksi: string, role: Role) => {
-      setLogs((prev) => [
-        {
-          id: nextId("log"),
-          kategori,
-          pelaku: ROLE_META[role].label,
-          peran: role,
-          aksi,
-          waktu: "Baru saja",
-        },
-        ...prev,
-      ]);
+      const entry: LogItem = {
+        id: nextId("log"),
+        kategori,
+        pelaku: ROLE_META[role].label,
+        peran: role,
+        aksi,
+        waktu: "Baru saja",
+      };
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        logs: [entry, ...ws.logs],
+      }));
     },
-    [nextId],
+    [nextId, updateActiveBusiness],
+  );
+
+  /* Multi-business actions */
+  const switchBusiness = useCallback(
+    (businessId: string) => {
+      const target = businesses.find((b) => b.id === businessId);
+      if (!target || target.id === activeBusiness.id) return;
+      const prevId = activeBusiness.id;
+      setActiveBusinessId(target.id);
+      setDashboardAiNote(null);
+      setBriefAiFeasibility(null);
+      pushToast(`Berpindah ke perusahaan ${target.nama}.`, () => {
+        setActiveBusinessId(prevId);
+      });
+    },
+    [activeBusiness.id, businesses, pushToast],
+  );
+
+  const createBusiness = useCallback(
+    (input: {
+      nama: string;
+      industri: string;
+      produkUtama: string;
+      hargaNormalRupiah: number;
+      batasDiskonPersen: number;
+    }) => {
+      const cleanName = input.nama.trim();
+      if (!cleanName) {
+        return { ok: false, error: "Nama perusahaan wajib diisi." };
+      }
+      if (!guardRef.current.tryAcquire(`create-biz:${cleanName}`)) {
+        return { ok: true };
+      }
+      const prevBusinesses = structuredClone(businesses);
+      const prevActiveId = activeBusiness.id;
+      const newId = nextId("prs");
+      const newWs = buildBlankBusinessWorkspace({
+        id: newId,
+        nama: cleanName,
+        industri: input.industri,
+        produkUtama: input.produkUtama,
+        hargaNormalRupiah: input.hargaNormalRupiah,
+        batasDiskonPersen: input.batasDiskonPersen,
+      });
+
+      setBusinesses((prev) => [...prev, newWs]);
+      setActiveBusinessId(newId);
+      setDashboardAiNote(null);
+      setBriefAiFeasibility(null);
+      pushToast(`Perusahaan ${cleanName} ditambahkan.`, () => {
+        setBusinesses(prevBusinesses);
+        setActiveBusinessId(prevActiveId);
+      });
+      return { ok: true, businessId: newId };
+    },
+    [activeBusiness.id, businesses, nextId, pushToast],
+  );
+
+  /* Auth & subscription actions */
+  const signInSession = useCallback(
+    (input: {
+      email: string;
+      namaPengguna?: string;
+      modePortal: "workspace" | "admin";
+    }) => {
+      const cleanEmail = input.email.trim() || "pengguna@brand-contoh.example";
+      setAuthSession({
+        sudahMasuk: true,
+        email: cleanEmail,
+        namaPengguna:
+          input.namaPengguna?.trim() ||
+          (input.modePortal === "admin" ? "Admin Platform" : "Pemilik Bisnis"),
+        modePortal: input.modePortal,
+      });
+      if (input.modePortal === "workspace") {
+        setActiveRoleState("owner");
+      }
+      pushToast(
+        input.modePortal === "admin"
+          ? `Masuk ke Portal Admin (${cleanEmail}).`
+          : `Masuk ke ruang kerja (${cleanEmail}).`,
+      );
+    },
+    [pushToast],
+  );
+
+  const signUpPurchaseBusiness = useCallback(
+    (input: {
+      namaPerusahaan: string;
+      produkUtama: string;
+      hargaNormalRupiah: number;
+      batasDiskonPersen: number;
+      email: string;
+      paket: PlanTier;
+    }) => {
+      const cleanName = input.namaPerusahaan.trim();
+      const cleanEmail = input.email.trim();
+      if (!cleanName) {
+        return { ok: false, error: "Nama perusahaan wajib diisi." };
+      }
+      if (!cleanEmail || !cleanEmail.includes("@")) {
+        return { ok: false, error: "Masukkan alamat email yang valid." };
+      }
+      if (!guardRef.current.tryAcquire(`signup:${cleanName}:${cleanEmail}`)) {
+        return { ok: true };
+      }
+
+      const prevBusinesses = structuredClone(businesses);
+      const prevActiveId = activeBusiness.id;
+      const prevSubs = structuredClone(subscriptions);
+      const prevSession = structuredClone(authSession);
+
+      const newId = nextId("prs");
+      const subId = nextId("sub");
+      const plan = PLAN_META[input.paket];
+      const newWs = buildBlankBusinessWorkspace({
+        id: newId,
+        nama: cleanName,
+        industri: "Perusahaan baru (simulasi daftar)",
+        produkUtama: input.produkUtama,
+        hargaNormalRupiah: input.hargaNormalRupiah,
+        batasDiskonPersen: input.batasDiskonPersen,
+      });
+
+      const newSub: TenantSubscription = {
+        id: subId,
+        businessId: newId,
+        namaPerusahaan: cleanName,
+        emailPemilik: cleanEmail,
+        paket: input.paket,
+        jumlahBisnisMaks: plan.maksBisnis,
+        hargaBulananRupiah: plan.hargaBulananRupiah,
+        status: "menunggu_verifikasi",
+        kedaluwarsaPada: "2027-01-28",
+        pembayaranTerakhirPada: null,
+      };
+
+      setBusinesses((prev) => [...prev, newWs]);
+      setActiveBusinessId(newId);
+      setSubscriptions((prev) => [newSub, ...prev]);
+      setAuthSession({
+        sudahMasuk: true,
+        email: cleanEmail,
+        namaPengguna: cleanName,
+        modePortal: "workspace",
+      });
+      setActiveRoleState("owner");
+      setDashboardAiNote(null);
+      setBriefAiFeasibility(null);
+
+      pushToast(
+        `Akun & ruang kerja ${cleanName} siap (${plan.label}). Menunggu verifikasi bayar Admin.`,
+        () => {
+          setBusinesses(prevBusinesses);
+          setActiveBusinessId(prevActiveId);
+          setSubscriptions(prevSubs);
+          setAuthSession(prevSession);
+        },
+      );
+      return { ok: true };
+    },
+    [activeBusiness.id, authSession, businesses, nextId, pushToast, subscriptions],
+  );
+
+  const signOutSession = useCallback(() => {
+    setAuthSession((prev) => ({ ...prev, sudahMasuk: false }));
+    pushToast("Keluar dari sesi aktif.");
+  }, [pushToast]);
+
+  const confirmSubscriptionPayment = useCallback(
+    (subscriptionId: string) => {
+      if (!guardRef.current.tryAcquire(`sub-pay:${subscriptionId}`)) return;
+      const prevSubs = structuredClone(subscriptions);
+      const target = subscriptions.find((s) => s.id === subscriptionId);
+      if (!target) return;
+
+      const today = "2026-12-28";
+      const baseExpiry =
+        target.kedaluwarsaPada > today ? target.kedaluwarsaPada : today;
+      const nextExpiry = extendIsoDate(baseExpiry, 30);
+
+      setSubscriptions((prev) =>
+        prev.map((item) =>
+          item.id === subscriptionId
+            ? {
+                ...item,
+                status: "aktif",
+                pembayaranTerakhirPada: today,
+                kedaluwarsaPada: nextExpiry,
+              }
+            : item,
+        ),
+      );
+      pushToast(
+        `Pembayaran ${target.namaPerusahaan} dikonfirmasi (aktif s.d. ${nextExpiry}).`,
+        () => setSubscriptions(prevSubs),
+      );
+    },
+    [pushToast, subscriptions],
+  );
+
+  const extendSubscriptionDays = useCallback(
+    (subscriptionId: string, days: number) => {
+      if (!guardRef.current.tryAcquire(`sub-ext:${subscriptionId}:${days}`)) {
+        return;
+      }
+      const prevSubs = structuredClone(subscriptions);
+      const target = subscriptions.find((s) => s.id === subscriptionId);
+      if (!target) return;
+      const nextExpiry = extendIsoDate(target.kedaluwarsaPada, days);
+
+      setSubscriptions((prev) =>
+        prev.map((item) =>
+          item.id === subscriptionId
+            ? { ...item, status: "aktif", kedaluwarsaPada: nextExpiry }
+            : item,
+        ),
+      );
+      pushToast(
+        `Masa aktif ${target.namaPerusahaan} ditambah ${days} hari (${nextExpiry}).`,
+        () => setSubscriptions(prevSubs),
+      );
+    },
+    [pushToast, subscriptions],
+  );
+
+  const markSubscriptionExpired = useCallback(
+    (subscriptionId: string) => {
+      if (!guardRef.current.tryAcquire(`sub-exp:${subscriptionId}`)) return;
+      const prevSubs = structuredClone(subscriptions);
+      const target = subscriptions.find((s) => s.id === subscriptionId);
+      if (!target) return;
+
+      setSubscriptions((prev) =>
+        prev.map((item) =>
+          item.id === subscriptionId
+            ? { ...item, status: "kedaluwarsa" }
+            : item,
+        ),
+      );
+      pushToast(`${target.namaPerusahaan} ditandai kedaluwarsa.`, () =>
+        setSubscriptions(prevSubs),
+      );
+    },
+    [pushToast, subscriptions],
   );
 
   const setActiveRole = useCallback(
@@ -376,13 +641,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleProfileConfirm = useCallback(() => {
     if (activeRole !== "owner") return;
-    if (!guardRef.current.tryAcquire(`profile-confirm:${profile.status}`)) return;
-    const prevSnapshot = structuredClone(profile);
-    const nextStatus = profile.status === "dikonfirmasi" ? "draf" : "dikonfirmasi";
-    setProfile((prev) => ({
-      ...prev,
-      status: nextStatus,
-      diperbarui_oleh: "Owner",
+    if (
+      !guardRef.current.tryAcquire(
+        `profile-confirm:${activeBusiness.id}:${activeBusiness.profile.status}`,
+      )
+    ) {
+      return;
+    }
+    const prevSnapshot = structuredClone(activeBusiness.profile);
+    const nextStatus =
+      activeBusiness.profile.status === "dikonfirmasi" ? "draf" : "dikonfirmasi";
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      profile: {
+        ...ws.profile,
+        status: nextStatus,
+        diperbarui_oleh: "Owner",
+      },
     }));
     appendLog(
       "profil",
@@ -395,74 +670,103 @@ export function AppProvider({ children }: { children: ReactNode }) {
       nextStatus === "dikonfirmasi"
         ? "Profil perusahaan dikonfirmasi."
         : "Profil dikembalikan ke draf.",
-      () => setProfile(prevSnapshot),
+      () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          profile: prevSnapshot,
+        })),
     );
-  }, [activeRole, appendLog, profile, pushToast]);
+  }, [activeBusiness.id, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const completeOnboarding = useCallback(
     (input: OnboardingInput) => {
-      if (!guardRef.current.tryAcquire(`onboarding:${input.namaPerusahaan}`)) return;
-      const prevCompany = companyName;
-      const prevProfile = structuredClone(profile);
-      const prevDone = onboardingDone;
-
-      const cleanName = input.namaPerusahaan.trim() || companyName;
+      if (
+        !guardRef.current.tryAcquire(
+          `onboarding:${activeBusiness.id}:${input.namaPerusahaan}`,
+        )
+      ) {
+        return;
+      }
+      const prevWs = structuredClone(activeBusiness);
+      const cleanName = input.namaPerusahaan.trim() || activeBusiness.nama;
       const cleanUrl = input.punyaLandingPage ? input.urlHalaman.trim() : "";
       const sourceLabel = cleanUrl
         ? `Setup AI: ${cleanUrl}`
         : "Setup AI (manual)";
       const nextStatus = activeRole === "owner" ? "dikonfirmasi" : "draf";
 
-      setCompanyName(cleanName);
-      setProfile((prev) => ({
-        status: nextStatus,
-        versi: prev.versi + 1,
-        diperbarui_oleh: ROLE_META[activeRole].label,
-        url_halaman: cleanUrl,
-        bagian: prev.bagian.map((item) => {
-          if (item.kunci === "nama") return { ...item, nilai: cleanName, sumber: sourceLabel };
-          if (item.kunci === "produk" && input.produkUtama.trim()) {
-            return { ...item, nilai: input.produkUtama.trim(), sumber: sourceLabel };
-          }
-          if (item.kunci === "pembeli_utama" && input.pembeliUtama.trim()) {
-            return { ...item, nilai: input.pembeliUtama.trim(), sumber: sourceLabel };
-          }
-          if (item.kunci === "batas_diskon_persen" && input.batasDiskonPersen.trim()) {
-            const cleaned = input.batasDiskonPersen.replace(/[^\d]/g, "");
-            if (cleaned) return { ...item, nilai: `${cleaned}%`, sumber: sourceLabel };
-          }
-          if (item.kunci === "gaya_bahasa" && input.gayaBahasa.trim()) {
-            return { ...item, nilai: input.gayaBahasa.trim(), sumber: sourceLabel };
-          }
-          if (item.kunci === "manfaat_boleh_diklaim" && input.manfaatBolehDiklaim.trim()) {
-            return { ...item, nilai: input.manfaatBolehDiklaim.trim(), sumber: sourceLabel };
-          }
-          if (item.kunci === "kata_terlarang" && input.kataTerlarang.trim()) {
-            return { ...item, nilai: input.kataTerlarang.trim(), sumber: sourceLabel };
-          }
-          return item;
-        }),
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        nama: cleanName,
+        inisial: makeInitials(cleanName),
+        onboardingDone: true,
+        profile: {
+          status: nextStatus,
+          versi: ws.profile.versi + 1,
+          diperbarui_oleh: ROLE_META[activeRole].label,
+          url_halaman: cleanUrl,
+          bagian: ws.profile.bagian.map((item) => {
+            if (item.kunci === "nama") return { ...item, nilai: cleanName, sumber: sourceLabel };
+            if (item.kunci === "produk" && input.produkUtama.trim()) {
+              return { ...item, nilai: input.produkUtama.trim(), sumber: sourceLabel };
+            }
+            if (item.kunci === "pembeli_utama" && input.pembeliUtama.trim()) {
+              return { ...item, nilai: input.pembeliUtama.trim(), sumber: sourceLabel };
+            }
+            if (item.kunci === "batas_diskon_persen" && input.batasDiskonPersen.trim()) {
+              const cleaned = input.batasDiskonPersen.replace(/[^\d]/g, "");
+              if (cleaned) return { ...item, nilai: `${cleaned}%`, sumber: sourceLabel };
+            }
+            if (item.kunci === "gaya_bahasa" && input.gayaBahasa.trim()) {
+              return { ...item, nilai: input.gayaBahasa.trim(), sumber: sourceLabel };
+            }
+            if (
+              item.kunci === "manfaat_boleh_diklaim" &&
+              input.manfaatBolehDiklaim.trim()
+            ) {
+              return {
+                ...item,
+                nilai: input.manfaatBolehDiklaim.trim(),
+                sumber: sourceLabel,
+              };
+            }
+            if (item.kunci === "kata_terlarang" && input.kataTerlarang.trim()) {
+              return { ...item, nilai: input.kataTerlarang.trim(), sumber: sourceLabel };
+            }
+            return item;
+          }),
+        },
       }));
 
-      setOnboardingDone(true);
       setOnboardingOpen(false);
-      appendLog("profil", `Memperbarui memori bisnis ${cleanName} (${nextStatus}).`, activeRole);
+      appendLog(
+        "profil",
+        `Memperbarui memori bisnis ${cleanName} (${nextStatus}).`,
+        activeRole,
+      );
       pushToast(`Memori ${cleanName} disimpan.`, () => {
-        setCompanyName(prevCompany);
-        setProfile(prevProfile);
-        setOnboardingDone(prevDone);
+        setBusinesses((prev) =>
+          prev.map((item) => (item.id === prevWs.id ? prevWs : item)),
+        );
       });
     },
-    [activeRole, appendLog, companyName, onboardingDone, profile, pushToast],
+    [activeBusiness, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const updateStrategyBlock = useCallback(
-    (id: string, isi: string, diubahOleh: StrategyBlock["diubahOleh"] = "pengguna") => {
-      setStrategyBlocks((prev) =>
-        prev.map((block) => (block.id === id ? { ...block, isi, diubahOleh } : block)),
-      );
+    (
+      id: string,
+      isi: string,
+      diubahOleh: StrategyBlock["diubahOleh"] = "pengguna",
+    ) => {
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        strategyBlocks: ws.strategyBlocks.map((block) =>
+          block.id === id ? { ...block, isi, diubahOleh } : block,
+        ),
+      }));
     },
-    [],
+    [updateActiveBusiness],
   );
 
   const addStrategyBlock = useCallback(
@@ -473,27 +777,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isi: string,
       diubahOleh: StrategyBlock["diubahOleh"] = "pengguna",
     ) => {
-      const prevSnapshot = structuredClone(strategyBlocks);
+      const prevBlocks = structuredClone(activeBusiness.strategyBlocks);
       const id = nextId("str");
-      setStrategyBlocks((prev) => [
-        ...prev,
-        {
-          id,
-          tahap,
-          kerangka: kerangka.trim() || "Catatan",
-          judul: judul.trim() || "Catatan baru",
-          isi: isi.trim() || "Belum diisi.",
-          diubahOleh,
-        },
-      ]);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        strategyBlocks: [
+          ...ws.strategyBlocks,
+          {
+            id,
+            tahap,
+            kerangka: kerangka.trim() || "Catatan",
+            judul: judul.trim() || "Catatan baru",
+            isi: isi.trim() || "Belum diisi.",
+            diubahOleh,
+          },
+        ],
+      }));
       appendLog(
         "strategi",
         `Menambah catatan ${STRATEGY_STAGE_META[tahap].judul}: ${judul.trim() || "Catatan"}.`,
         activeRole,
       );
-      pushToast("Catatan ditambahkan ke kanvas.", () => setStrategyBlocks(prevSnapshot));
+      pushToast("Catatan ditambahkan ke kanvas.", () =>
+        updateActiveBusiness((ws) => ({ ...ws, strategyBlocks: prevBlocks })),
+      );
     },
-    [activeRole, appendLog, nextId, pushToast, strategyBlocks],
+    [activeBusiness.strategyBlocks, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const setActiveBriefIndex = useCallback(
+    (index: number) => {
+      updateActiveBusiness((ws) => ({ ...ws, activeBriefIndex: index }));
+    },
+    [updateActiveBusiness],
   );
 
   const fillBriefBudget = useCallback(
@@ -504,13 +820,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!Number.isFinite(amount) || amount <= 0) {
         return { ok: false, error: "Masukkan anggaran lebih dari 0 rupiah." };
       }
-      if (!guardRef.current.tryAcquire(`budget:${activeBriefIndex}:${Math.round(amount)}`)) {
+      if (
+        !guardRef.current.tryAcquire(
+          `budget:${activeBusiness.id}:${activeBusiness.activeBriefIndex}:${Math.round(amount)}`,
+        )
+      ) {
         return { ok: true };
       }
-      const prevBriefs = structuredClone(briefs);
-      setBriefs((prev) =>
-        prev.map((brief, idx) => {
-          if (idx !== activeBriefIndex) return brief;
+      const prevBriefs = structuredClone(activeBusiness.briefs);
+      const msgId = nextId("msg");
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        briefs: ws.briefs.map((brief, idx) => {
+          if (idx !== ws.activeBriefIndex) return brief;
           const remaining = brief.hitungan.bagian_kosong.filter(
             (field) => field !== "anggaran_rupiah",
           );
@@ -524,26 +846,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
             },
           };
         }),
-      );
-      setBriefChat((prev) => [
-        ...prev,
-        {
-          id: nextId("msg"),
-          pengirim: "pengguna",
-          nama: "Tim Kreatif",
-          teks: `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(Math.round(amount))}.`,
-          waktu: "Baru saja",
-        },
-      ]);
+        briefChat: [
+          ...ws.briefChat,
+          {
+            id: msgId,
+            pengirim: "pengguna",
+            nama: "Tim Kreatif",
+            teks: `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(Math.round(amount))}.`,
+            waktu: "Baru saja",
+          },
+        ],
+      }));
       appendLog("brief", "Melengkapi anggaran pada draf brief.", activeRole);
-      pushToast("Anggaran brief disimpan.", () => setBriefs(prevBriefs));
+      pushToast("Anggaran brief disimpan.", () =>
+        updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+      );
       return { ok: true };
     },
-    [activeBriefIndex, activeRole, appendLog, briefs, nextId, pushToast],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
 
   const submitBrief = useCallback(() => {
-    const current = briefs[activeBriefIndex];
+    const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
     if (!current) return { ok: false, error: "Brief tidak ditemukan." };
     if (activeRole !== "kreatif") {
       return { ok: false, error: "Hanya Tim Kreatif yang dapat mengajukan brief." };
@@ -554,30 +878,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (current.status !== "draf" && current.status !== "perlu_revisi") {
       return { ok: false, error: "Brief sudah diajukan atau selesai diputuskan." };
     }
-    if (!guardRef.current.tryAcquire(`submit-brief:${current.id}`)) return { ok: true };
-    const prevBriefs = structuredClone(briefs);
-    setBriefs((prev) =>
-      prev.map((b, idx) =>
-        idx === activeBriefIndex ? { ...b, status: "diajukan", catatan: null } : b,
+    if (!guardRef.current.tryAcquire(`submit-brief:${current.id}`)) {
+      return { ok: true };
+    }
+    const prevBriefs = structuredClone(activeBusiness.briefs);
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      briefs: ws.briefs.map((b, idx) =>
+        idx === ws.activeBriefIndex ? { ...b, status: "diajukan", catatan: null } : b,
       ),
-    );
+    }));
     appendLog("brief", `Mengajukan brief versi ${current.versi} ke Owner.`, activeRole);
-    pushToast(`Brief versi ${current.versi} diajukan.`, () => setBriefs(prevBriefs));
+    pushToast(`Brief versi ${current.versi} diajukan.`, () =>
+      updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+    );
     return { ok: true };
-  }, [activeBriefIndex, activeRole, appendLog, briefs, pushToast]);
+  }, [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const decideBrief = useCallback(
     (decision: "setujui" | "revisi" | "tolak", note: string) => {
-      const current = briefs[activeBriefIndex];
+      const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
       if (!current) return { ok: false, error: "Brief tidak ditemukan." };
       if (activeRole !== "owner") {
         return { ok: false, error: "Hanya Owner yang dapat memutuskan brief." };
       }
       if (current.status !== "diajukan") {
-        return {
-          ok: false,
-          error: "Brief belum diajukan oleh Tim Kreatif.",
-        };
+        return { ok: false, error: "Brief belum diajukan oleh Tim Kreatif." };
       }
       const trimmed = note.trim();
       if ((decision === "revisi" || decision === "tolak") && !trimmed) {
@@ -589,9 +915,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (trimmed.length > 1000) {
         return { ok: false, error: "Catatan maksimal 1.000 karakter." };
       }
-      if (!guardRef.current.tryAcquire(`decide:${current.id}:${decision}`)) return { ok: true };
+      if (!guardRef.current.tryAcquire(`decide:${current.id}:${decision}`)) {
+        return { ok: true };
+      }
 
-      const prevBriefs = structuredClone(briefs);
+      const prevBriefs = structuredClone(activeBusiness.briefs);
       const nextStatus =
         decision === "setujui"
           ? "disetujui"
@@ -599,12 +927,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? "perlu_revisi"
             : "ditolak";
 
-      setBriefs((prev) =>
-        prev.map((b, idx) => {
-          if (decision === "setujui" && b.status === "disetujui" && idx !== activeBriefIndex) {
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        briefs: ws.briefs.map((b, idx) => {
+          if (
+            decision === "setujui" &&
+            b.status === "disetujui" &&
+            idx !== ws.activeBriefIndex
+          ) {
             return { ...b, status: "digantikan" };
           }
-          if (idx !== activeBriefIndex) return b;
+          if (idx !== ws.activeBriefIndex) return b;
           return {
             ...b,
             status: nextStatus,
@@ -613,7 +946,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             diputuskan_pada: new Date().toISOString(),
           };
         }),
-      );
+      }));
       const label =
         decision === "setujui"
           ? "disetujui"
@@ -621,49 +954,66 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? "diminta revisi"
             : "ditolak";
       appendLog("brief", `Brief versi ${current.versi} ${label}.`, activeRole);
-      pushToast(`Brief versi ${current.versi} ${label}.`, () => setBriefs(prevBriefs));
+      pushToast(`Brief versi ${current.versi} ${label}.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+      );
       return { ok: true };
     },
-    [activeBriefIndex, activeRole, appendLog, briefs, pushToast],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const createNewBriefVersion = useCallback(() => {
     if (activeRole !== "kreatif") {
       return { ok: false, error: "Hanya Tim Kreatif yang dapat membuat versi baru." };
     }
-    if (!guardRef.current.tryAcquire(`new-version:${briefs.length}`)) return { ok: true };
-    const prevBriefs = structuredClone(briefs);
-    const prevIdx = activeBriefIndex;
-    const latest = briefs[briefs.length - 1];
+    if (
+      !guardRef.current.tryAcquire(
+        `new-version:${activeBusiness.id}:${activeBusiness.briefs.length}`,
+      )
+    ) {
+      return { ok: true };
+    }
+    const prevBriefs = structuredClone(activeBusiness.briefs);
+    const prevIdx = activeBusiness.activeBriefIndex;
+    const latest = activeBusiness.briefs[activeBusiness.briefs.length - 1];
     if (!latest) return { ok: false, error: "Brief awal tidak ditemukan." };
     const nextVersion = latest.versi + 1;
     const copy: BriefResponse = {
       ...structuredClone(latest),
-      id: `brf_${nextVersion}`,
+      id: `${activeBusiness.id}_brf_${nextVersion}`,
       versi: nextVersion,
       status: "draf",
       catatan: null,
       diputuskan_oleh: null,
       diputuskan_pada: null,
     };
-    setBriefs((prev) => [...prev, copy]);
-    setActiveBriefIndex(briefs.length);
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      briefs: [...ws.briefs, copy],
+      activeBriefIndex: ws.briefs.length,
+    }));
     appendLog("brief", `Membuat draf brief versi ${nextVersion}.`, activeRole);
-    pushToast(`Draf versi ${nextVersion} dibuat.`, () => {
-      setBriefs(prevBriefs);
-      setActiveBriefIndex(prevIdx);
-    });
+    pushToast(`Draf versi ${nextVersion} dibuat.`, () =>
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        briefs: prevBriefs,
+        activeBriefIndex: prevIdx,
+      })),
+    );
     return { ok: true };
-  }, [activeBriefIndex, activeRole, appendLog, briefs, pushToast]);
+  }, [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const toggleTask = useCallback(
     (id: string) => {
-      const target = tasks.find((t) => t.id === id);
+      const target = activeBusiness.tasks.find((t) => t.id === id);
       if (!target || activeRole !== target.peran) return;
-      const prevTasks = structuredClone(tasks);
-      setTasks((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, selesai: !item.selesai } : item)),
-      );
+      const prevTasks = structuredClone(activeBusiness.tasks);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        tasks: ws.tasks.map((item) =>
+          item.id === id ? { ...item, selesai: !item.selesai } : item,
+        ),
+      }));
       appendLog(
         "brief",
         `${target.selesai ? "Membuka kembali" : "Menyelesaikan"} tugas ${ROLE_META[target.peran].label}.`,
@@ -671,63 +1021,88 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       pushToast(
         target.selesai ? "Tugas dibuka kembali." : "Tugas ditandai selesai.",
-        () => setTasks(prevTasks),
+        () => updateActiveBusiness((ws) => ({ ...ws, tasks: prevTasks })),
       );
     },
-    [activeRole, appendLog, pushToast, tasks],
+    [activeBusiness.tasks, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const sendRoleChat = useCallback(
     (role: "marketing" | "sales", text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      if (!guardRef.current.tryAcquire(`role-chat:${role}:${trimmed}`)) return;
-      setRoleChat((prev) => ({
-        ...prev,
-        [role]: [
-          ...prev[role],
-          {
-            id: nextId("u"),
-            pengirim: "pengguna",
-            nama: ROLE_META[role].label,
-            teks: trimmed,
-            waktu: "Baru saja",
-          },
-          {
-            id: nextId("a"),
-            pengirim: "ai",
-            nama: "Flowkestra",
-            teks: "Tercatat. Saat tersambung ke backend, jawaban mengacu pada profil terkonfirmasi dan brief aktif.",
-            waktu: "Baru saja",
-          },
-        ],
+      if (
+        !guardRef.current.tryAcquire(
+          `role-chat:${activeBusiness.id}:${role}:${trimmed}`,
+        )
+      ) {
+        return;
+      }
+      const userMsgId = nextId("u");
+      const aiMsgId = nextId("a");
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        roleChat: {
+          ...ws.roleChat,
+          [role]: [
+            ...ws.roleChat[role],
+            {
+              id: userMsgId,
+              pengirim: "pengguna",
+              nama: ROLE_META[role].label,
+              teks: trimmed,
+              waktu: "Baru saja",
+            },
+            {
+              id: aiMsgId,
+              pengirim: "ai",
+              nama: "Flowkestra",
+              teks: `Tercatat untuk ${ws.nama}. Jawaban mengacu pada profil terkonfirmasi dan brief aktif.`,
+              waktu: "Baru saja",
+            },
+          ],
+        },
       }));
       setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
     },
-    [nextId],
+    [activeBusiness.id, nextId, updateActiveBusiness],
   );
 
   const updateCaption = useCallback(
     (isi: string, diskonPersen: number) => {
-      if (!guardRef.current.tryAcquire(`caption:${diskonPersen}:${isi}`)) return;
-      const prevSnapshot = structuredClone(captionAsset);
-      const matches = diskonPersen === MOCK_BRIEF_V1.isi.diskon_persen;
-      const containsWrongTwenty = /20\s*%/.test(isi);
-      const hasViolation = !matches || containsWrongTwenty;
+      if (
+        !guardRef.current.tryAcquire(
+          `caption:${activeBusiness.id}:${diskonPersen}:${isi}`,
+        )
+      ) {
+        return;
+      }
+      const prevSnapshot = structuredClone(activeBusiness.captionAsset);
+      const activeBrief =
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
+        activeBusiness.briefs[0];
+      const expectedDiscount = activeBrief?.isi.diskon_persen ?? 10;
+      const matches = diskonPersen === expectedDiscount;
+      const wrongTwenty =
+        expectedDiscount !== 20 && /20\s*%/.test(isi);
+      const hasViolation = !matches || wrongTwenty;
 
-      setCaptionAsset((prev) => ({
-        ...prev,
-        isi,
-        diskon_persen: diskonPersen,
-        status: hasViolation ? "ditahan" : "lolos",
-        pelanggaran: hasViolation
-          ? [
-              {
-                aturan: "P-01",
-                pesan: `Diskon caption harus sama dengan diskon campaign (${MOCK_BRIEF_V1.isi.diskon_persen}%).`,
-              },
-            ]
-          : [],
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        captionAsset: {
+          ...ws.captionAsset,
+          isi,
+          diskon_persen: diskonPersen,
+          status: hasViolation ? "ditahan" : "lolos",
+          pelanggaran: hasViolation
+            ? [
+                {
+                  aturan: "P-01",
+                  pesan: `Diskon caption harus sama dengan diskon campaign (${expectedDiscount}%).`,
+                },
+              ]
+            : [],
+        },
       }));
       appendLog(
         "aset",
@@ -738,73 +1113,122 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       pushToast(
         hasViolation ? "Caption masih ditahan (P-01)." : "Caption lolos pemeriksaan.",
-        () => setCaptionAsset(prevSnapshot),
+        () =>
+          updateActiveBusiness((ws) => ({ ...ws, captionAsset: prevSnapshot })),
       );
     },
-    [activeRole, appendLog, captionAsset, pushToast],
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.captionAsset,
+      activeBusiness.id,
+      activeRole,
+      appendLog,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const advanceCaptionStatus = useCallback(
     (status: "disetujui" | "dipakai") => {
       if (activeRole !== "marketing") {
-        return { ok: false, error: "Hanya Tim Marketing yang dapat menyetujui caption." };
+        return {
+          ok: false,
+          error: "Hanya Tim Marketing yang dapat menyetujui caption.",
+        };
       }
-      if (status === "disetujui" && captionAsset.status === "ditahan") {
+      if (status === "disetujui" && activeBusiness.captionAsset.status === "ditahan") {
         return { ok: false, error: "Caption yang ditahan belum dapat disetujui." };
       }
-      if (status === "dipakai" && captionAsset.status !== "disetujui") {
+      if (status === "dipakai" && activeBusiness.captionAsset.status !== "disetujui") {
         return { ok: false, error: "Setujui caption terlebih dahulu." };
       }
-      if (!guardRef.current.tryAcquire(`caption-status:${status}`)) return { ok: true };
-      const prevSnapshot = structuredClone(captionAsset);
-      setCaptionAsset((prev) => ({ ...prev, status }));
+      if (
+        !guardRef.current.tryAcquire(
+          `caption-status:${activeBusiness.id}:${status}`,
+        )
+      ) {
+        return { ok: true };
+      }
+      const prevSnapshot = structuredClone(activeBusiness.captionAsset);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        captionAsset: { ...ws.captionAsset, status },
+      }));
       appendLog(
         "aset",
-        status === "disetujui" ? "Menyetujui caption." : "Menandai caption sudah diunggah.",
+        status === "disetujui"
+          ? "Menyetujui caption."
+          : "Menandai caption sudah diunggah.",
         activeRole,
       );
       pushToast(
-        status === "disetujui" ? "Caption disetujui." : "Caption ditandai sudah diunggah.",
-        () => setCaptionAsset(prevSnapshot),
+        status === "disetujui"
+          ? "Caption disetujui."
+          : "Caption ditandai sudah diunggah.",
+        () =>
+          updateActiveBusiness((ws) => ({ ...ws, captionAsset: prevSnapshot })),
       );
       return { ok: true };
     },
-    [activeRole, appendLog, captionAsset, pushToast],
+    [activeBusiness.captionAsset, activeBusiness.id, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const approveSalesMessage = useCallback(() => {
     if (activeRole !== "sales") {
       return { ok: false, error: "Hanya Tim Sales yang dapat menyetujui pesan." };
     }
-    if (!guardRef.current.tryAcquire(`approve-msg:${salesMessage.id}`)) return { ok: true };
-    const prevSnapshot = structuredClone(salesMessage);
-    setSalesMessage((prev) => ({ ...prev, status: "disetujui" }));
-    appendLog("aset", "Menyetujui pesan penjualan untuk Dewi.", activeRole);
+    if (!guardRef.current.tryAcquire(`approve-msg:${activeBusiness.salesMessage.id}`)) {
+      return { ok: true };
+    }
+    const prevSnapshot = structuredClone(activeBusiness.salesMessage);
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      salesMessage: { ...ws.salesMessage, status: "disetujui" },
+    }));
+    appendLog(
+      "aset",
+      `Menyetujui pesan penjualan untuk ${activeBusiness.salesMessage.pelanggan ?? "pelanggan"}.`,
+      activeRole,
+    );
     pushToast("Pesan disetujui. Tautan WhatsApp aktif.", () =>
-      setSalesMessage(prevSnapshot),
+      updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevSnapshot })),
     );
     return { ok: true };
-  }, [activeRole, appendLog, pushToast, salesMessage]);
+  }, [activeBusiness.salesMessage, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const markSalesMessageUsed = useCallback(() => {
     if (activeRole !== "sales") {
-      return { ok: false, error: "Hanya Tim Sales yang dapat menandai pesan dikirim." };
+      return {
+        ok: false,
+        error: "Hanya Tim Sales yang dapat menandai pesan dikirim.",
+      };
     }
-    if (salesMessage.status !== "disetujui") {
+    if (activeBusiness.salesMessage.status !== "disetujui") {
       return { ok: false, error: "Setujui pesan terlebih dahulu." };
     }
-    if (!guardRef.current.tryAcquire(`used-msg:${salesMessage.id}`)) return { ok: true };
-    const prevSnapshot = structuredClone(salesMessage);
-    setSalesMessage((prev) => ({ ...prev, status: "dipakai" }));
-    appendLog("aset", "Menandai pesan Dewi sudah dikirim.", activeRole);
-    pushToast("Pesan ditandai sudah dikirim.", () => setSalesMessage(prevSnapshot));
+    if (!guardRef.current.tryAcquire(`used-msg:${activeBusiness.salesMessage.id}`)) {
+      return { ok: true };
+    }
+    const prevSnapshot = structuredClone(activeBusiness.salesMessage);
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      salesMessage: { ...ws.salesMessage, status: "dipakai" },
+    }));
+    appendLog("aset", "Menandai pesan penjualan sudah dikirim.", activeRole);
+    pushToast("Pesan ditandai sudah dikirim.", () =>
+      updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevSnapshot })),
+    );
     return { ok: true };
-  }, [activeRole, appendLog, pushToast, salesMessage]);
+  }, [activeBusiness.salesMessage, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const addLink = useCallback(
     (kanal: string, tujuan: "whatsapp" | "halaman") => {
       if (activeRole !== "marketing") {
-        return { ok: false, error: "Hanya Tim Marketing yang dapat membuat tautan." };
+        return {
+          ok: false,
+          error: "Hanya Tim Marketing yang dapat membuat tautan.",
+        };
       }
       const trimmed = kanal.trim();
       if (!trimmed) return { ok: false, error: "Nama kanal wajib diisi." };
@@ -813,31 +1237,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
       if (!slug) return { ok: false, error: "Nama kanal tidak valid." };
-      if (!guardRef.current.tryAcquire(`add-link:${slug}`)) return { ok: true };
-      const prevLinks = structuredClone(links);
-      setLinks((prev) => [
-        ...prev,
-        { id: nextId("lnk"), kode: `glow-${slug}`, kanal: trimmed, tujuan, kunjungan: null },
-      ]);
+      if (!guardRef.current.tryAcquire(`add-link:${activeBusiness.id}:${slug}`)) {
+        return { ok: true };
+      }
+      const prevLinks = structuredClone(activeBusiness.links);
+      const id = nextId("lnk");
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        links: [
+          ...ws.links,
+          { id, kode: `glow-${slug}`, kanal: trimmed, tujuan, kunjungan: null },
+        ],
+      }));
       appendLog("aset", `Membuat tautan campaign untuk ${trimmed}.`, activeRole);
-      pushToast(`Tautan /t/glow-${slug} dibuat.`, () => setLinks(prevLinks));
+      pushToast(`Tautan /t/glow-${slug} dibuat.`, () =>
+        updateActiveBusiness((ws) => ({ ...ws, links: prevLinks })),
+      );
       return { ok: true };
     },
-    [activeRole, appendLog, links, nextId, pushToast],
+    [activeBusiness.id, activeBusiness.links, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
 
   const generateEvaluationSummary = useCallback(() => {
-    if (!guardRef.current.tryAcquire("eval-summary")) return;
-    const prevEval = structuredClone(evaluation);
-    setEvaluation((prev) => ({
-      ...prev,
-      penjelasan:
-        "Jangkauan konten (14.200) masih di bawah target (20.000), sedangkan klik WhatsApp (318 dari 300) dan pesanan (64 dari 60) tercapai dengan omzet Rp7.430.400. Fokus perbaikan berikutnya ada pada jangkauan awal konten.",
+    if (!guardRef.current.tryAcquire(`eval-summary:${activeBusiness.id}`)) return;
+    const prevEval = structuredClone(activeBusiness.evaluation);
+    const tofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "TOFU");
+    const mofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "MOFU");
+    const bofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "BOFU");
+    const summaryText = `Jangkauan (${tofuStage?.hasil ?? 0} dari ${tofuStage?.target ?? 0}) ${
+      tofuStage?.status === "tercapai" ? "tercapai" : "belum mencapai target"
+    }, klik WA (${mofuStage?.hasil ?? 0}/${mofuStage?.target ?? 0}) dan pesanan (${bofuStage?.hasil ?? 0}/${bofuStage?.target ?? 0}) tercatat dengan omzet Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}.`;
+
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      evaluation: {
+        ...ws.evaluation,
+        penjelasan: summaryText,
+      },
     }));
     setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
-    appendLog("sistem", "Menyusun penjelasan evaluasi campaign Desember.", activeRole);
-    pushToast("Ringkasan evaluasi dibuat.", () => setEvaluation(prevEval));
-  }, [activeRole, appendLog, evaluation, pushToast]);
+    appendLog("sistem", `Menyusun penjelasan evaluasi ${activeBusiness.nama}.`, activeRole);
+    pushToast("Ringkasan evaluasi dibuat.", () =>
+      updateActiveBusiness((ws) => ({ ...ws, evaluation: prevEval })),
+    );
+  }, [activeBusiness.evaluation, activeBusiness.id, activeBusiness.nama, activeRole, appendLog, pushToast, updateActiveBusiness]);
+
+  const setActiveAgentId = useCallback(
+    (id: string) => {
+      updateActiveBusiness((ws) => ({ ...ws, activeAgentId: id }));
+    },
+    [updateActiveBusiness],
+  );
 
   const createSubAgent = useCallback(
     (input: {
@@ -851,86 +1301,118 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const aturan = input.aturan.trim();
       if (!nama) return { ok: false, error: "Nama sub-agent wajib diisi." };
       if (!aturan) return { ok: false, error: "Aturan kerja sub-agent wajib diisi." };
-      if (!guardRef.current.tryAcquire(`subagent-create:${nama}`)) return { ok: true };
-      const prevAgents = structuredClone(subAgents);
-      const prevActive = activeAgentId;
+      if (
+        !guardRef.current.tryAcquire(
+          `subagent-create:${activeBusiness.id}:${nama}`,
+        )
+      ) {
+        return { ok: true };
+      }
+      const prevAgents = structuredClone(activeBusiness.subAgents);
+      const prevActive = activeBusiness.activeAgentId;
       const id = nextId("agent");
-      setSubAgents((prev) => [
-        ...prev,
-        {
-          id,
-          nama,
-          peranSasaran: input.peranSasaran,
-          ringkasan: input.ringkasan.trim() || `Asisten khusus untuk ${nama}.`,
-          aturan,
-        },
-      ]);
-      if (input.langsungPakai) setActiveAgentId(id);
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        subAgents: [
+          ...ws.subAgents,
+          {
+            id,
+            nama,
+            peranSasaran: input.peranSasaran,
+            ringkasan: input.ringkasan.trim() || `Asisten khusus untuk ${nama}.`,
+            aturan,
+          },
+        ],
+        activeAgentId: input.langsungPakai ? id : ws.activeAgentId,
+      }));
       appendLog("subagent", `Membuat sub-agent ${nama}.`, activeRole);
-      pushToast(`Sub-agent ${nama} aktif.`, () => {
-        setSubAgents(prevAgents);
-        setActiveAgentId(prevActive);
-      });
+      pushToast(`Sub-agent ${nama} aktif.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          subAgents: prevAgents,
+          activeAgentId: prevActive,
+        })),
+      );
       return { ok: true };
     },
-    [activeAgentId, activeRole, appendLog, nextId, pushToast, subAgents],
+    [activeBusiness.activeAgentId, activeBusiness.id, activeBusiness.subAgents, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
   );
 
   const deleteSubAgent = useCallback(
     (id: string) => {
-      const target = subAgents.find((a) => a.id === id);
+      const target = activeBusiness.subAgents.find((a) => a.id === id);
       if (!target) return { ok: false, error: "Sub-agent tidak ditemukan." };
       if (target.bawaan) {
         return { ok: false, error: "Flowkestra Utama tidak bisa dihapus." };
       }
-      const prevAgents = structuredClone(subAgents);
-      const prevActive = activeAgentId;
-      setSubAgents((prev) => prev.filter((a) => a.id !== id));
-      if (activeAgentId === id) setActiveAgentId("agent_utama");
+      const prevAgents = structuredClone(activeBusiness.subAgents);
+      const prevActive = activeBusiness.activeAgentId;
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        subAgents: ws.subAgents.filter((a) => a.id !== id),
+        activeAgentId:
+          ws.activeAgentId === id ? "agent_utama" : ws.activeAgentId,
+      }));
       appendLog("subagent", `Menghapus sub-agent ${target.nama}.`, activeRole);
-      pushToast(`Sub-agent ${target.nama} dihapus.`, () => {
-        setSubAgents(prevAgents);
-        setActiveAgentId(prevActive);
-      });
+      pushToast(`Sub-agent ${target.nama} dihapus.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          subAgents: prevAgents,
+          activeAgentId: prevActive,
+        })),
+      );
       return { ok: true };
     },
-    [activeAgentId, activeRole, appendLog, pushToast, subAgents],
+    [activeBusiness.activeAgentId, activeBusiness.subAgents, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const sendMeetingMessage = useCallback(
     (teks: string) => {
       const trimmed = teks.trim();
       if (!trimmed) return;
-      if (!guardRef.current.tryAcquire(`meeting:${activeRole}:${trimmed}`)) return;
-      setMeetingMessages((prev) => [
-        ...prev,
-        {
-          id: nextId("mt"),
-          pelaku: ROLE_META[activeRole].label,
-          peran: activeRole,
-          teks: trimmed,
-          waktu: "Baru saja",
-        },
-      ]);
+      if (
+        !guardRef.current.tryAcquire(
+          `meeting:${activeBusiness.id}:${activeRole}:${trimmed}`,
+        )
+      ) {
+        return;
+      }
+      const id = nextId("mt");
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        meetingMessages: [
+          ...ws.meetingMessages,
+          {
+            id,
+            pelaku: ROLE_META[activeRole].label,
+            peran: activeRole,
+            teks: trimmed,
+            waktu: "Baru saja",
+          },
+        ],
+      }));
       appendLog("meeting", "Mengirim pesan di rapat tim.", activeRole);
     },
-    [activeRole, appendLog, nextId],
+    [activeBusiness.id, activeRole, appendLog, nextId, updateActiveBusiness],
   );
 
   const updateMeetingNotes = useCallback(
     (teks: string, by: "pengguna" | "ai" = "pengguna") => {
-      setMeetingNotes(teks);
+      updateActiveBusiness((ws) => ({ ...ws, meetingNotes: teks }));
       if (by === "ai") appendLog("meeting", "AI merangkum notulen rapat.", activeRole);
     },
-    [activeRole, appendLog],
+    [activeRole, appendLog, updateActiveBusiness],
   );
 
   const updateFinanceNote = useCallback(
     (patch: Partial<FinanceNote>) => {
-      setFinanceNote((prev) => ({ ...prev, ...patch }));
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        financeNote: { ...ws.financeNote, ...patch },
+      }));
       appendLog("finance", "Memperbarui catatan tinjauan Finance.", activeRole);
     },
-    [activeRole, appendLog],
+    [activeRole, appendLog, updateActiveBusiness],
   );
 
   const runCopilotPrompt = useCallback(
@@ -951,14 +1433,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...(attachments?.gambar?.map((g) => g.id) ?? []),
         attachments?.suara?.id ?? "",
       ].join(",");
-      if (!guardRef.current.tryAcquire(`copilot:${route}:${trimmed}:${mediaKey}`)) {
+      if (
+        !guardRef.current.tryAcquire(
+          `copilot:${activeBusiness.id}:${route}:${trimmed}:${mediaKey}`,
+        )
+      ) {
         return;
       }
 
       const spokenText = attachments?.suara?.transkrip?.trim() ?? "";
       const effectivePrompt = trimmed || spokenText;
       const lower = effectivePrompt.toLowerCase();
-      const agent = subAgents.find((a) => a.id === activeAgentId) ?? subAgents[0];
+      const agent =
+        activeBusiness.subAgents.find(
+          (a) => a.id === activeBusiness.activeAgentId,
+        ) ?? activeBusiness.subAgents[0];
       const contextLabel = getRouteContextLabel(route, activeStrategyStage);
 
       const userDisplayText =
@@ -985,28 +1474,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
           lower,
         );
       if (forbidden) {
-        setCopilotMessages((prev) => [
-          ...prev,
-          userEntry,
-          {
-            id: nextId("cp"),
-            pengirim: "ai",
-            agentNama: agent.nama,
-            konteksRoute: route,
-            teks: "Saya tidak dapat menyetujui brief, mengirim WhatsApp, atau mengunggah konten otomatis. Semua keputusan akhir tetap Anda lakukan lewat tombol di kanvas.",
-            langkahTool: [
-              `Membaca konteks ${contextLabel}`,
-              "Menolak eksekusi otomatis (wajib manusia)",
-            ],
-            waktu: "Baru saja",
-          },
-        ]);
+        const denyEntry: CopilotMessage = {
+          id: nextId("cp"),
+          pengirim: "ai",
+          agentNama: agent.nama,
+          konteksRoute: route,
+          teks: "Saya tidak dapat menyetujui brief, mengirim WhatsApp, atau mengunggah konten otomatis. Semua keputusan akhir tetap Anda lakukan lewat tombol di kanvas.",
+          langkahTool: [
+            `Membaca konteks ${contextLabel}`,
+            "Menolak eksekusi otomatis (wajib manusia)",
+          ],
+          waktu: "Baru saja",
+        };
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          copilotMessages: [...ws.copilotMessages, userEntry, denyEntry],
+        }));
         return;
       }
 
       const ruleSnippet = agent.aturan.split(".")[0];
+      const currentBrief =
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
+        activeBusiness.briefs[0];
       let replyText = "";
-      let steps: string[] = [`Membaca memori ${companyName}`, `Aturan: ${agent.nama}`];
+      let steps: string[] = [
+        `Membaca memori ${activeBusiness.nama}`,
+        `Aturan: ${agent.nama}`,
+      ];
       if (hasImages && attachments?.gambar) {
         steps = [
           ...steps,
@@ -1025,57 +1520,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const rangeLabels: Record<DashboardRangeKey, string> = {
           "1d": "1 Hari (Hari ini)",
           "7d": "7 Hari (Minggu aktif)",
-          "30d": "30 Hari (Campaign Desember §8.3)",
+          "30d": "30 Hari (Evaluasi terakhir)",
           "1y": "1 Tahun (Akumulasi tercatat)",
         };
-        const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
-        const openTasksCount = tasks.filter((t) => !t.selesai).length;
-        const readyFollowUp = customers.filter((c) => c.segmen === "waktunya_beli").length;
-
-        const insightsByRange: Record<DashboardRangeKey, string> = {
-          "1d": `Ringkasan ${agent.nama} untuk ${rangeLabels["1d"]}: Belum ada telemetri klik/omzet harian tersambung. Fokus operasional hari ini: ${
-            currentBrief.hitungan.bagian_kosong.length > 0
-              ? "lengkapi anggaran brief versi 1, "
-              : ""
-          }${
-            captionAsset.status === "ditahan"
-              ? "perbaiki caption yang ditahan (P-01), "
-              : ""
-          }${readyFollowUp} pelanggan siap follow-up, dan ${openTasksCount} tugas tim masih terbuka.`,
-          "7d": `Ringkasan ${agent.nama} untuk ${rangeLabels["7d"]}: Campaign Serum Januari berjalan 7 hari (2027-01-18 s.d. 2027-01-25) dengan harga promo Rp116.100 (diskon 10%, kode GLOW10). Target 7 hari: 20.000 jangkauan, 300 klik WA, dan 60 pesanan. Pastikan caption & brief selesai sebelum periode dimulai.`,
-          "30d": `Ringkasan ${agent.nama} untuk ${rangeLabels["30d"]}: Omzet tercatat Rp7.430.400. Klik WA (318/300) dan pesanan (64/60) tercapai, tetapi jangkauan konten (14.200/20.000) masih kurang 5.800 orang. Rekomendasi: perbaiki hook konten TOFU di kanvas Strategi sebelum campaign Januari dimulai.`,
-          "1y": `Ringkasan ${agent.nama} untuk ${rangeLabels["1y"]}: Saat ini baru 1 campaign selesai tercatat dalam 1 tahun (Desember: omzet Rp7.430.400, 64 pesanan, 318 klik WA). Setelah campaign Serum Januari selesai, perbandingan antar-bulan akan terhitung otomatis.`,
-        };
-
-        const note = insightsByRange[dashboardRange];
+        const openTasksCount = activeBusiness.tasks.filter((t) => !t.selesai).length;
+        const readyFollowUp = activeBusiness.customers.filter(
+          (c) => c.segmen === "waktunya_beli",
+        ).length;
+        const note = `Ringkasan ${agent.nama} (${activeBusiness.nama}, ${rangeLabels[dashboardRange]}): Brief aktif ${currentBrief?.isi.nama_campaign ?? "-"} (promo Rp${new Intl.NumberFormat("id-ID").format(currentBrief?.hitungan.harga_promo ?? 0)}), omzet tercatat Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}, ${readyFollowUp} pelanggan siap follow-up, dan ${openTasksCount} tugas tim terbuka.`;
         setDashboardAiNote(note);
-        steps = [...steps, `Menganalisis data periode ${rangeLabels[dashboardRange]}`];
+        steps = [...steps, `Menganalisis data ${rangeLabels[dashboardRange]}`];
         replyText = note;
         appendLog(
           "sistem",
-          `Menjalankan analisis AI dashboard periode ${rangeLabels[dashboardRange]}.`,
+          `Menjalankan analisis AI dashboard (${rangeLabels[dashboardRange]}).`,
           activeRole,
         );
-        pushToast("Analisis AI dashboard diperbarui.", () => setDashboardAiNote(prevNote));
+        pushToast("Analisis AI dashboard diperbarui.", () =>
+          setDashboardAiNote(prevNote),
+        );
       } else if (
         route.startsWith("/strategi") &&
         !hasImages &&
         (!hasAudio || Boolean(spokenText))
       ) {
-        const snapshot = structuredClone(strategyBlocks);
+        const snapshot = structuredClone(activeBusiness.strategyBlocks);
         const stageMeta = STRATEGY_STAGE_META[activeStrategyStage];
         const blockMatch = effectivePrompt.match(/\[blok:([^\]]+)\]/);
         const targetedBlock = blockMatch
-          ? strategyBlocks.find((b) => b.id === blockMatch[1])
+          ? activeBusiness.strategyBlocks.find((b) => b.id === blockMatch[1])
           : undefined;
         const targetBlock =
-          targetedBlock ?? strategyBlocks.find((b) => b.tahap === activeStrategyStage);
+          targetedBlock ??
+          activeBusiness.strategyBlocks.find(
+            (b) => b.tahap === activeStrategyStage,
+          );
 
         const drafts: Record<StrategyStageKey, string> = {
-          audit: `Draf ${agent.nama} (Audit): Produk ${MOCK_BRIEF_V1.isi.produk} (Rp129.000), batas diskon perusahaan 15%. Data pesaing dan biaya produksi perlu dilengkapi tim agar margin terhitung. ${ruleSnippet}.`,
-          focus: `Draf ${agent.nama} (Focus STP): Sasaran perempuan 20-30 tahun dengan kulit kusam dan pelanggan ulang seperti Dewi (interval 32 hari). Penawaran utama: promo 10% kode GLOW10. ${ruleSnippet}.`,
-          execute: `Draf ${agent.nama} (Execute): Harga promo Rp116.100 periode 2027-01-18 s.d. 2027-01-25 di Instagram, TikTok, dan WhatsApp. Wajib lolos cek diskon 10% sebelum diunggah. ${ruleSnippet}.`,
-          measure: `Draf ${agent.nama} (Measure): Desember mencatat reach 14.200/20.000 (belum tercapai), klik WA 318/300 (tercapai), order 64/60 (tercapai), omzet Rp7.430.400. Fokus: perbaiki jangkauan awal konten.`,
+          audit: `Draf ${agent.nama} (${activeBusiness.nama} - Audit): Produk ${currentBrief?.isi.produk ?? "utama"} dengan batas diskon ${currentBrief?.hitungan.batas_diskon_persen ?? 15}%. ${ruleSnippet}.`,
+          focus: `Draf ${agent.nama} (${activeBusiness.nama} - Focus STP): Target audiens ${currentBrief?.isi.audiens ?? "pelanggan aktif"}, promo ${currentBrief?.isi.diskon_persen ?? 10}% kode ${currentBrief?.isi.kode_promo ?? "PROMO"}. ${ruleSnippet}.`,
+          execute: `Draf ${agent.nama} (${activeBusiness.nama} - Execute): Harga promo Rp${new Intl.NumberFormat("id-ID").format(currentBrief?.hitungan.harga_promo ?? 0)} di ${currentBrief?.isi.channel.join(", ") ?? "Instagram & WhatsApp"}.`,
+          measure: `Draf ${agent.nama} (${activeBusiness.nama} - Measure): Omzet evaluasi Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}. Fokus perbaikan pada tahap yang belum mencapai target.`,
         };
 
         if (targetBlock) {
@@ -1084,7 +1569,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : drafts[activeStrategyStage];
           updateStrategyBlock(targetBlock.id, nextContent, "ai");
           steps = [...steps, `Memperbarui blok "${targetBlock.judul}"`];
-          replyText = `Blok "${targetBlock.judul}" pada tahap ${stageMeta.judul} sudah dibangun AI di kanvas tengah.`;
+          replyText = `Blok "${targetBlock.judul}" (${stageMeta.judul}) diperbarui AI di kanvas tengah.`;
         } else {
           addStrategyBlock(
             activeStrategyStage,
@@ -1094,53 +1579,62 @@ export function AppProvider({ children }: { children: ReactNode }) {
             "ai",
           );
           steps = [...steps, `Menambah blok ${stageMeta.judul}`];
-          replyText = `Blok baru tahap ${stageMeta.judul} ditambahkan AI ke kanvas tengah.`;
+          replyText = `Blok baru tahap ${stageMeta.judul} ditambahkan AI.`;
         }
         pushToast(`Kanvas ${stageMeta.judul} diubah AI.`, () =>
-          setStrategyBlocks(snapshot),
+          updateActiveBusiness((ws) => ({ ...ws, strategyBlocks: snapshot })),
         );
-      } else if (route.startsWith("/profil") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+      } else if (
+        route.startsWith("/profil") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
         if (lower.includes("setup")) {
           setOnboardingOpen(true);
           steps = [...steps, "Membuka panduan setup bisnis"];
-          replyText = "Panduan setup bisnis dibuka untuk memperbarui memori perusahaan.";
+          replyText = "Panduan setup bisnis dibuka.";
         } else {
-          const prevProfile = structuredClone(profile);
-          setProfile((prev) => ({
-            ...prev,
-            versi: prev.versi + 1,
-            diperbarui_oleh: `${agent.nama} (draf)`,
-            bagian: prev.bagian.map((item) => {
-              if (!item.nilai.startsWith("Belum diisi")) return item;
-              if (item.kunci === "gaya_bahasa") {
-                return {
-                  ...item,
-                  nilai: "Ramah, ringkas, dan fokus manfaat harian kulit",
-                  sumber: `Draf AI (${agent.nama})`,
-                };
-              }
-              if (item.kunci === "manfaat_boleh_diklaim") {
-                return {
-                  ...item,
-                  nilai: "Membantu menjaga kelembapan kulit kusam dan tampak lebih cerah terawat",
-                  sumber: `Draf AI (${agent.nama})`,
-                };
-              }
-              if (item.kunci === "kata_terlarang") {
-                return {
-                  ...item,
-                  nilai: "pasti sembuh, permanen, pemutih instan, tanpa risiko",
-                  sumber: `Draf AI (${agent.nama})`,
-                };
-              }
-              return item;
-            }),
+          const prevProfile = structuredClone(activeBusiness.profile);
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            profile: {
+              ...ws.profile,
+              versi: ws.profile.versi + 1,
+              diperbarui_oleh: `${agent.nama} (draf)`,
+              bagian: ws.profile.bagian.map((item) => {
+                if (!item.nilai.startsWith("Belum diisi")) return item;
+                if (item.kunci === "gaya_bahasa") {
+                  return {
+                    ...item,
+                    nilai: "Ramah, ringkas, dan fokus manfaat utama produk",
+                    sumber: `Draf AI (${agent.nama})`,
+                  };
+                }
+                if (item.kunci === "manfaat_boleh_diklaim") {
+                  return {
+                    ...item,
+                    nilai: `Membantu kebutuhan harian sesuai katalog ${ws.nama}`,
+                    sumber: `Draf AI (${agent.nama})`,
+                  };
+                }
+                if (item.kunci === "kata_terlarang") {
+                  return {
+                    ...item,
+                    nilai: "klaim instan berlebihan, pasti sembuh, tanpa bukti",
+                    sumber: `Draf AI (${agent.nama})`,
+                  };
+                }
+                return item;
+              }),
+            },
           }));
           appendLog("profil", `Melengkapi draf profil dengan ${agent.nama}.`, activeRole);
-          steps = [...steps, "Mengisi 3 kolom profil deskriptif yang kosong"];
+          steps = [...steps, "Mengisi kolom profil deskriptif yang kosong"];
           replyText =
-            "Gaya bahasa, manfaat boleh diklaim, dan kata terlarang dilengkapi sebagai draf. Nomor WhatsApp bisnis tetap perlu diisi manual jika diperlukan.";
-          pushToast("Draf profil dilengkapi AI.", () => setProfile(prevProfile));
+            "Gaya bahasa, manfaat boleh diklaim, dan kata terlarang dilengkapi sebagai draf.";
+          pushToast("Draf profil dilengkapi AI.", () =>
+            updateActiveBusiness((ws) => ({ ...ws, profile: prevProfile })),
+          );
         }
       } else if (route.startsWith("/brief")) {
         const parsedAmount = extractBudgetFromPrompt(effectivePrompt) ?? 2500000;
@@ -1151,7 +1645,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           extractBudgetFromPrompt(effectivePrompt)
         ) {
           if (activeRole === "kreatif") {
-            const snapshot = structuredClone(briefs);
+            const snapshot = structuredClone(activeBusiness.briefs);
             const res = fillBriefBudget(parsedAmount);
             if (res.ok) {
               steps = [
@@ -1159,123 +1653,172 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 `Mengisi anggaran Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}`,
               ];
               replyText = `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}. Brief siap Anda ajukan ke Owner.`;
-              pushToast("Anggaran brief diisi AI.", () => setBriefs(snapshot));
+              pushToast("Anggaran brief diisi AI.", () =>
+                updateActiveBusiness((ws) => ({ ...ws, briefs: snapshot })),
+              );
             } else {
               replyText = res.error ?? "Anggaran belum dapat diisi.";
             }
           } else {
-            replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif (lewat menu kiri bawah) untuk mengubah anggaran brief.`;
+            replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif untuk mengubah anggaran brief.`;
           }
         } else if (hasImages) {
-          replyText = `${agent.nama} mencatat lampiran gambar sebagai referensi visual brief. Pastikan materi tetap mengacu harga promo Rp116.100, diskon 10%, dan kode GLOW10.`;
+          replyText = `${agent.nama} mencatat lampiran gambar sebagai referensi brief ${activeBusiness.nama}.`;
         } else {
-          replyText = `${agent.nama} siap membantu brief Serum Januari. Tulis nominal anggaran (mis. "isi anggaran 2500000") untuk mengedit kanvas.`;
+          replyText = `${agent.nama} siap membantu brief ${activeBusiness.nama}.`;
         }
-      } else if (route.startsWith("/persetujuan") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+      } else if (
+        route.startsWith("/persetujuan") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
         const prevNote = briefAiFeasibility;
-        const current = briefs[activeBriefIndex] ?? briefs[0];
         const summary = `Ringkasan kelayakan (${agent.nama}): Brief ${
-          current.isi.nama_campaign ?? "aktif"
-        } v${current.versi} memakai diskon ${current.isi.diskon_persen ?? 0}% (maks. Sales ${
-          current.isi.diskon_sales_maks_persen ?? 0
-        }% vs batas perusahaan ${current.hitungan.batas_diskon_persen}%). ${
-          current.hitungan.bagian_kosong.length > 0
-            ? `Masih ada bagian belum lengkap: ${current.hitungan.bagian_kosong.join(", ")}.`
+          currentBrief?.isi.nama_campaign ?? "aktif"
+        } v${currentBrief?.versi ?? 1} memakai diskon ${currentBrief?.isi.diskon_persen ?? 0}% (maks. Sales ${
+          currentBrief?.isi.diskon_sales_maks_persen ?? 0
+        }% vs batas ${currentBrief?.hitungan.batas_diskon_persen ?? 15}%). ${
+          currentBrief && currentBrief.hitungan.bagian_kosong.length > 0
+            ? `Belum lengkap: ${currentBrief.hitungan.bagian_kosong.join(", ")}.`
             : "Seluruh kolom wajib lengkap dan siap diputuskan Owner."
-        } Keputusan tetap di tangan Owner.`;
+        }`;
         setBriefAiFeasibility(summary);
         steps = [...steps, "Memeriksa kelengkapan & batas diskon brief"];
         replyText = summary;
         pushToast("Ringkasan kelayakan brief disusun AI.", () =>
           setBriefAiFeasibility(prevNote),
         );
-      } else if (route.startsWith("/tugas") && !hasImages && (!hasAudio || Boolean(spokenText))) {
+      } else if (
+        route.startsWith("/tugas") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
         const targetRole: "marketing" | "sales" =
           activeRole === "sales" ? "sales" : "marketing";
-        const prevChat = structuredClone(roleChat);
+        const prevChat = structuredClone(activeBusiness.roleChat);
+        const promoCode = currentBrief?.isi.kode_promo ?? "PROMO";
+        const discount = currentBrief?.isi.diskon_persen ?? 10;
         const advice =
           targetRole === "marketing"
-            ? "Prioritas Marketing (AI): 1) Pastikan caption memakai diskon 10% + kode GLOW10 agar lolos P-01, 2) Siapkan tautan tracking Instagram & TikTok sebelum jadwal mulai."
-            : "Prioritas Sales (AI): 1) Hubungi Dewi (waktunya beli lagi, izin aktif) dengan promo 10% kode GLOW10, 2) Jangan mengirim otomatis sebelum pesan disetujui di halaman Penjualan.";
-        setRoleChat((prev) => ({
-          ...prev,
-          [targetRole]: [
-            ...prev[targetRole],
-            {
-              id: nextId("ai_tgs"),
-              pengirim: "ai",
-              nama: agent.nama,
-              teks: advice,
-              waktu: "Baru saja",
-            },
-          ],
+            ? `Prioritas Marketing (${activeBusiness.nama}): pastikan caption memakai diskon ${discount}% dan kode ${promoCode}, lalu siapkan tautan tracking.`
+            : `Prioritas Sales (${activeBusiness.nama}): sapa pelanggan berizin aktif dengan diskon ${discount}% (${promoCode}) dan tunggu persetujuan sebelum kirim.`;
+        const msgId = nextId("ai_tgs");
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          roleChat: {
+            ...ws.roleChat,
+            [targetRole]: [
+              ...ws.roleChat[targetRole],
+              {
+                id: msgId,
+                pengirim: "ai",
+                nama: agent.nama,
+                teks: advice,
+                waktu: "Baru saja",
+              },
+            ],
+          },
         }));
-        steps = [...steps, `Menambahkan prioritas ke ruang ${ROLE_META[targetRole].label}`];
+        steps = [...steps, `Menambahkan prioritas ${ROLE_META[targetRole].label}`];
         replyText = advice;
-        pushToast(`Prioritas tugas ${ROLE_META[targetRole].label} ditambahkan AI.`, () =>
-          setRoleChat(prevChat),
+        pushToast(`Prioritas ${ROLE_META[targetRole].label} ditambahkan AI.`, () =>
+          updateActiveBusiness((ws) => ({ ...ws, roleChat: prevChat })),
         );
       } else if (route.startsWith("/caption")) {
-        const snapshot = structuredClone(captionAsset);
-        updateCaption("Diskon 10% khusus minggu ini! Pakai kode GLOW10", 10);
-        steps = [...steps, "Menyesuaikan diskon ke 10%", "Memeriksa ulang aturan"];
-        replyText =
-          "Draf caption diperbaiki ke diskon 10% (GLOW10) dan lolos pemeriksaan. Persetujuan tetap dilakukan Tim Marketing.";
-        pushToast("Caption diperbaiki AI.", () => setCaptionAsset(snapshot));
-      } else if (route.startsWith("/penjualan") && !hasImages && (!hasAudio || Boolean(spokenText))) {
-        const prevMsg = structuredClone(salesMessage);
-        setSalesMessage((prev) => ({
-          ...prev,
-          isi: `Halo ${prev.pelanggan ?? "Dewi"}, stok Serum Contoh 30 ml biasanya habis sekitar 32 hari. Selama 2027-01-18 s.d. 2027-01-25 Anda bisa memakai kode GLOW10 untuk diskon 10% (Rp116.100 dari Rp129.000). Kabari kalau mau dibantu pesan ulang ya.`,
-          status: prev.status === "dipakai" ? "lolos" : prev.status,
+        const snapshot = structuredClone(activeBusiness.captionAsset);
+        const discount = currentBrief?.isi.diskon_persen ?? 10;
+        const code = currentBrief?.isi.kode_promo ?? "GLOW10";
+        updateCaption(
+          `Diskon ${discount}% khusus minggu ini! Pakai kode ${code}`,
+          discount,
+        );
+        steps = [...steps, `Menyesuaikan diskon ke ${discount}%`, "Memeriksa ulang aturan"];
+        replyText = `Draf caption ${activeBusiness.nama} diperbaiki ke diskon ${discount}% (${code}) dan lolos pemeriksaan.`;
+        pushToast("Caption diperbaiki AI.", () =>
+          updateActiveBusiness((ws) => ({ ...ws, captionAsset: snapshot })),
+        );
+      } else if (
+        route.startsWith("/penjualan") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
+        const prevMsg = structuredClone(activeBusiness.salesMessage);
+        const discount = currentBrief?.isi.diskon_persen ?? 10;
+        const code = currentBrief?.isi.kode_promo ?? "GLOW10";
+        const promoPrice = new Intl.NumberFormat("id-ID").format(
+          currentBrief?.hitungan.harga_promo ?? 116100,
+        );
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          salesMessage: {
+            ...ws.salesMessage,
+            isi: `Halo ${ws.salesMessage.pelanggan ?? "pelanggan"}, ada promo ${ws.nama} diskon ${discount}% (kode ${code}, Rp${promoPrice}). Kabari kalau mau dibantu pesan ulang ya.`,
+            status: ws.salesMessage.status === "dipakai" ? "lolos" : ws.salesMessage.status,
+          },
         }));
-        appendLog("aset", `Memperbarui draf pesan follow-up Dewi dengan ${agent.nama}.`, activeRole);
-        steps = [...steps, "Menyusun ulang draf WhatsApp Dewi (10%, GLOW10)"];
-        replyText =
-          "Draf pesan follow-up untuk Dewi diperbarui sesuai brief aktif. Pengiriman tetap dilakukan manual setelah disetujui Tim Sales.";
-        pushToast("Draf pesan follow-up diperbarui AI.", () => setSalesMessage(prevMsg));
+        appendLog("aset", `Memperbarui draf pesan follow-up dengan ${agent.nama}.`, activeRole);
+        steps = [...steps, `Menyusun ulang draf WhatsApp (${discount}%, ${code})`];
+        replyText = `Draf pesan follow-up ${activeBusiness.nama} diperbarui.`;
+        pushToast("Draf pesan follow-up diperbarui AI.", () =>
+          updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevMsg })),
+        );
       } else if (route.startsWith("/meeting")) {
         if (lower.includes("agenda")) {
-          const prevMsgs = structuredClone(meetingMessages);
-          setMeetingMessages((prev) => [
-            ...prev,
-            {
-              id: nextId("mt_ai"),
-              pelaku: agent.nama,
-              peran: "ai",
-              teks: "Agenda usulan AI: (1) Kunci anggaran Serum Januari bersama Tim Kreatif & Finance, (2) Pastikan caption 10% lolos P-01, (3) Rencana naikkan reach TOFU di atas 20.000.",
-              waktu: "Baru saja",
-            },
-          ]);
+          const prevMsgs = structuredClone(activeBusiness.meetingMessages);
+          const id = nextId("mt_ai");
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            meetingMessages: [
+              ...ws.meetingMessages,
+              {
+                id,
+                pelaku: agent.nama,
+                peran: "ai",
+                teks: `Agenda usulan AI (${ws.nama}): (1) Finalisasi anggaran brief, (2) Pastikan materi mematuhi aturan promo, (3) Tinjau target reach.`,
+                waktu: "Baru saja",
+              },
+            ],
+          }));
           steps = [...steps, "Menambahkan usulan agenda ke chat rapat"];
-          replyText = "Agenda rapat ditambahkan AI ke ruang diskusi tim.";
-          pushToast("Agenda rapat ditambahkan AI.", () => setMeetingMessages(prevMsgs));
+          replyText = "Agenda rapat ditambahkan AI.";
+          pushToast("Agenda rapat ditambahkan AI.", () =>
+            updateActiveBusiness((ws) => ({ ...ws, meetingMessages: prevMsgs })),
+          );
         } else {
-          const snapshot = meetingNotes;
-          const participants = [...new Set(meetingMessages.map((m) => m.pelaku))].join(", ");
-          const points = meetingMessages
+          const snapshot = activeBusiness.meetingNotes;
+          const participants = [
+            ...new Set(activeBusiness.meetingMessages.map((m) => m.pelaku)),
+          ].join(", ");
+          const points = activeBusiness.meetingMessages
             .slice(-4)
             .map((m, i) => `${i + 1}. ${m.pelaku}: ${m.teks}`)
             .join("\n");
           updateMeetingNotes(
-            `Ringkasan ${agent.nama}\nPeserta: ${participants}\n\n${points}`,
+            `Ringkasan ${agent.nama} (${activeBusiness.nama})\nPeserta: ${participants}\n\n${points}`,
             "ai",
           );
-          steps = [...steps, `Merangkum ${meetingMessages.length} pesan ke notulen`];
+          steps = [
+            ...steps,
+            `Merangkum ${activeBusiness.meetingMessages.length} pesan ke notulen`,
+          ];
           replyText = "Notulen rapat sudah diperbarui di kanvas tengah.";
-          pushToast("Notulen rapat diperbarui AI.", () => setMeetingNotes(snapshot));
+          pushToast("Notulen rapat diperbarui AI.", () =>
+            updateMeetingNotes(snapshot, "pengguna"),
+          );
         }
       } else if (route.startsWith("/finance")) {
-        const snapshot = structuredClone(financeNote);
-        const budgetValue = briefs[activeBriefIndex]?.isi.anggaran_rupiah ?? null;
+        const snapshot = structuredClone(activeBusiness.financeNote);
+        const budgetValue = currentBrief?.isi.anggaran_rupiah ?? null;
         updateFinanceNote({
-          catatanAnggaran: `Tinjauan ${agent.nama}: Anggaran brief ${
+          catatanAnggaran: `Tinjauan ${agent.nama} (${activeBusiness.nama}): Anggaran brief ${
             budgetValue ? `Rp${new Intl.NumberFormat("id-ID").format(budgetValue)}` : "belum diisi"
-          }. Harga promo Rp116.100 (normal Rp129.000, batas diskon 15%). Omzet Desember Rp7.430.400. Biaya produksi per unit belum diisi.`,
+          }. Omzet evaluasi Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}.`,
         });
         steps = [...steps, "Menulis tinjauan anggaran ke kanvas Finance"];
-        replyText = "Catatan tinjauan Finance diperbarui tanpa mengarang biaya produksi.";
-        pushToast("Catatan Finance diperbarui AI.", () => setFinanceNote(snapshot));
+        replyText = `Catatan Finance ${activeBusiness.nama} diperbarui.`;
+        pushToast("Catatan Finance diperbarui AI.", () =>
+          updateFinanceNote(snapshot),
+        );
       } else if (route.startsWith("/evaluasi")) {
         if (lower.includes("kanal") || lower.includes("tautan")) {
           if (activeRole === "marketing") {
@@ -1283,79 +1826,91 @@ export function AppProvider({ children }: { children: ReactNode }) {
             steps = [...steps, "Menambahkan usulan tautan Instagram Story"];
             replyText = res.ok
               ? "Tautan tracking /t/glow-instagram-story ditambahkan ke daftar MOFU."
-              : (res.error ?? "Tautan sudah ada atau gagal ditambahkan.");
+              : (res.error ?? "Tautan gagal ditambahkan.");
           } else {
             steps = [...steps, "Membaca daftar tautan MOFU aktif"];
             replyText =
-              "Untuk menaikkan jangkauan (14.200/20.000), sarankan Tim Marketing menambah tautan /t/ untuk Instagram Story dan WhatsApp Broadcast.";
+              "Sarankan Tim Marketing menambah tautan pelacakan untuk Instagram Story dan WhatsApp Broadcast.";
           }
         } else {
           generateEvaluationSummary();
-          steps = [...steps, "Menulis penjelasan evaluasi Desember"];
-          replyText = "Penjelasan evaluasi campaign Desember sudah ditulis ke kanvas.";
+          steps = [...steps, "Menulis penjelasan evaluasi"];
+          replyText = `Penjelasan evaluasi ${activeBusiness.nama} sudah ditulis ke kanvas.`;
         }
-      } else if (route.startsWith("/riwayat") && !hasImages && (!hasAudio || Boolean(spokenText))) {
-        const briefCount = logs.filter((l) => l.kategori === "brief").length;
-        const assetCount = logs.filter((l) => l.kategori === "aset").length;
-        steps = [...steps, `Membaca ${logs.length} entri riwayat aktivitas`];
-        replyText = `Ringkasan audit (${agent.nama}): tercatat ${logs.length} aktivitas (${briefCount} terkait brief, ${assetCount} terkait aset/persetujuan). Semua persetujuan kritis tetap dilakukan manual sesuai NFR-01.`;
+      } else if (route.startsWith("/admin")) {
+        const summary = summarizeSubscriptions(subscriptions);
+        const expiringNames = subscriptions
+          .filter(
+            (s) =>
+              s.status === "masa_tenggang" ||
+              s.status === "kedaluwarsa" ||
+              s.status === "menunggu_verifikasi",
+          )
+          .map((s) => `${s.namaPerusahaan} (${s.status.replace("_", " ")})`)
+          .join(", ");
+        steps = [...steps, `Memeriksa ${subscriptions.length} langganan pelanggan`];
+        replyText = `Ringkasan tagihan (${agent.nama}): ${summary.aktif} aktif, ${summary.menungguBayar} menunggu verifikasi bayar, ${summary.perluTindakanExpired} mendekati/lewat masa berlaku. Prioritas tindak lanjut: ${expiringNames || "Semua aktif"}. Konfirmasi pembayaran tetap dilakukan manual oleh Admin.`;
+      } else if (
+        route.startsWith("/riwayat") &&
+        !hasImages &&
+        (!hasAudio || Boolean(spokenText))
+      ) {
+        const briefCount = activeBusiness.logs.filter(
+          (l) => l.kategori === "brief",
+        ).length;
+        const assetCount = activeBusiness.logs.filter(
+          (l) => l.kategori === "aset",
+        ).length;
+        steps = [
+          ...steps,
+          `Membaca ${activeBusiness.logs.length} entri riwayat ${activeBusiness.nama}`,
+        ];
+        replyText = `Ringkasan audit (${activeBusiness.nama}): tercatat ${activeBusiness.logs.length} aktivitas (${briefCount} brief, ${assetCount} aset).`;
       } else if (hasImages && attachments?.gambar) {
         const names = attachments.gambar.map((g) => g.nama).join(", ");
-        replyText = `${agent.nama} menerima ${attachments.gambar.length} gambar (${names}) pada konteks ${contextLabel}. Menurut aturan aktif (${ruleSnippet}), pastikan materi memuat diskon 10%, harga promo Rp116.100, serta kode GLOW10. Analisis isi gambar oleh model AI aktif saat tersambung ke backend.`;
+        replyText = `${agent.nama} menerima ${attachments.gambar.length} gambar (${names}) untuk ${activeBusiness.nama} (${contextLabel}). Pastikan visual patuh pada promo ${currentBrief?.isi.diskon_persen ?? 10}% dan kode ${currentBrief?.isi.kode_promo ?? "PROMO"}.`;
       } else if (hasAudio && attachments?.suara) {
-        replyText = `Pesan suara (${formatDurationSeconds(attachments.suara.durasiDetik)}) diterima pada konteks ${contextLabel}.${
+        replyText = `Pesan suara (${formatDurationSeconds(attachments.suara.durasiDetik)}) diterima untuk ${activeBusiness.nama} (${contextLabel}).${
           spokenText
             ? ` Transkrip: "${spokenText}".`
-            : " Transkripsi suara oleh AI terhubung pada tugas backend."
+            : " Transkripsi otomatis tersambung pada backend 3.x."
         }`;
       } else {
-        replyText = `${agent.nama} membaca konteks ${contextLabel}. Gunakan tombol "Bangun pakai AI" di halaman ini atau kirim instruksi langsung.`;
+        replyText = `${agent.nama} membaca konteks ${activeBusiness.nama} (${contextLabel}). Gunakan tombol "Bangun pakai AI" di halaman ini atau kirim instruksi langsung.`;
       }
 
-      setCopilotMessages((prev) => [
-        ...prev,
-        userEntry,
-        {
-          id: nextId("cp"),
-          pengirim: "ai",
-          agentNama: agent.nama,
-          konteksRoute: route,
-          teks: replyText,
-          langkahTool: steps,
-          waktu: "Baru saja",
-        },
-      ]);
+      const aiEntry: CopilotMessage = {
+        id: nextId("cp"),
+        pengirim: "ai",
+        agentNama: agent.nama,
+        konteksRoute: route,
+        teks: replyText,
+        langkahTool: steps,
+        waktu: "Baru saja",
+      };
+
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        copilotMessages: [...ws.copilotMessages, userEntry, aiEntry],
+      }));
       setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
     },
     [
-      activeAgentId,
-      activeBriefIndex,
+      activeBusiness,
       activeRole,
       activeStrategyStage,
       addLink,
       addStrategyBlock,
       appendLog,
       briefAiFeasibility,
-      briefs,
-      captionAsset,
-      companyName,
-      customers,
       dashboardAiNote,
       dashboardRange,
       fillBriefBudget,
-      financeNote,
       generateEvaluationSummary,
-      logs,
-      meetingMessages,
-      meetingNotes,
       nextId,
-      profile,
       pushToast,
-      roleChat,
-      salesMessage,
-      strategyBlocks,
-      subAgents,
-      tasks,
+      subscriptions,
+      updateActiveBusiness,
       updateCaption,
       updateFinanceNote,
       updateMeetingNotes,
@@ -1364,52 +1919,60 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const clearCopilotChat = useCallback(() => {
-    const prevSnapshot = structuredClone(copilotMessages);
-    setCopilotMessages(createInitialCopilotMessages());
+    const prevSnapshot = structuredClone(activeBusiness.copilotMessages);
+    const resetMsg: CopilotMessage = {
+      id: nextId("cp_reset"),
+      pengirim: "ai",
+      agentNama: "Flowkestra Utama",
+      konteksRoute: "/",
+      teks: `Percakapan baru untuk ${activeBusiness.nama} dimulai. Memori dan aturan Sub-Agent aktif tetap terjaga.`,
+      waktu: "Siap",
+    };
+    updateActiveBusiness((ws) => ({
+      ...ws,
+      copilotMessages: [resetMsg],
+    }));
     pushToast("Riwayat chat AI dibersihkan.", () =>
-      setCopilotMessages(prevSnapshot),
+      updateActiveBusiness((ws) => ({ ...ws, copilotMessages: prevSnapshot })),
     );
-  }, [copilotMessages, pushToast]);
+  }, [activeBusiness.copilotMessages, activeBusiness.nama, nextId, pushToast, updateActiveBusiness]);
 
   const resetDemo = useCallback(() => {
-    setCompanyName(MOCK_DEMO.perusahaan.nama);
+    setBusinesses(cloneInitialBusinesses());
+    setActiveBusinessId(INITIAL_BUSINESSES[0].id);
+    setSubscriptions(cloneInitialSubscriptions());
+    setAuthSession(createInitialSession());
     setViewMode("normal");
     setSisaProsesAi(MOCK_DEMO.sisa_proses_ai);
-    setProfile(structuredClone(MOCK_PROFILE));
-    setOnboardingDone(false);
     setOnboardingOpen(false);
     setDashboardRange("30d");
     setDashboardAiNote(null);
     setBriefAiFeasibility(null);
     setActiveStrategyStage("audit");
-    setStrategyBlocks(structuredClone(INITIAL_STRATEGY_BLOCKS));
-    setBriefs(cloneInitialBriefs());
-    setActiveBriefIndex(0);
-    setBriefChat(structuredClone(MOCK_BRIEF_CHAT));
-    setTasks(structuredClone(MOCK_TASKS));
-    setRoleChat(structuredClone(MOCK_ROLE_CHAT));
-    setCaptionAsset(structuredClone(MOCK_CAPTION_ASSET));
-    setSalesMessage(structuredClone(MOCK_SALES_MESSAGE));
-    setLinks(structuredClone(MOCK_LINKS));
-    setEvaluation(structuredClone(MOCK_EVALUATION_DEC));
-    setSubAgents(structuredClone(INITIAL_SUBAGENTS));
-    setActiveAgentId("agent_utama");
-    setMeetingMessages(structuredClone(INITIAL_MEETING_MESSAGES));
-    setMeetingNotes(INITIAL_MEETING_NOTES);
-    setFinanceNote(structuredClone(INITIAL_FINANCE_NOTE));
-    setCopilotMessages(createInitialCopilotMessages());
-    setLogs(structuredClone(MOCK_LOGS));
     guardRef.current.reset();
-    pushToast("Data contoh diulang ke kondisi awal.");
+    pushToast("Semua perusahaan & data contoh diulang ke kondisi awal.");
   }, [pushToast]);
 
   const value = useMemo<AppState>(
     () => ({
-      companyName,
+      businesses,
+      activeBusinessId,
+      activeBusiness,
+      switchBusiness,
+      createBusiness,
+      companyName: activeBusiness.nama,
       accounts: MOCK_DEMO.akun,
       activeRole,
       setActiveRole,
       sisaProsesAi,
+      authSession,
+      signInSession,
+      signUpPurchaseBusiness,
+      signOutSession,
+      subscriptions,
+      confirmSubscriptionPayment,
+      extendSubscriptionDays,
+      markSubscriptionExpired,
       themePreference,
       resolvedTheme,
       setThemePreference,
@@ -1421,9 +1984,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       dismissToast,
       pushToast,
-      profile,
+      profile: activeBusiness.profile,
       toggleProfileConfirm,
-      onboardingDone,
+      onboardingDone: activeBusiness.onboardingDone,
       onboardingOpen,
       setOnboardingOpen,
       completeOnboarding,
@@ -1433,105 +1996,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
       briefAiFeasibility,
       activeStrategyStage,
       setActiveStrategyStage,
-      strategyBlocks,
+      strategyBlocks: activeBusiness.strategyBlocks,
       updateStrategyBlock,
       addStrategyBlock,
-      briefs,
-      activeBriefIndex,
+      briefs: activeBusiness.briefs,
+      activeBriefIndex: activeBusiness.activeBriefIndex,
       setActiveBriefIndex,
-      briefChat,
+      briefChat: activeBusiness.briefChat,
       streamSteps,
       fillBriefBudget,
       submitBrief,
       decideBrief,
       createNewBriefVersion,
-      tasks,
+      tasks: activeBusiness.tasks,
       toggleTask,
-      roleChat,
+      roleChat: activeBusiness.roleChat,
       sendRoleChat,
-      captionAsset,
+      captionAsset: activeBusiness.captionAsset,
       updateCaption,
       advanceCaptionStatus,
-      customers,
-      salesMessage,
+      customers: activeBusiness.customers,
+      salesMessage: activeBusiness.salesMessage,
       approveSalesMessage,
       markSalesMessageUsed,
-      links,
+      links: activeBusiness.links,
       addLink,
-      evaluation,
+      evaluation: activeBusiness.evaluation,
       generateEvaluationSummary,
-      subAgents,
-      activeAgentId,
+      subAgents: activeBusiness.subAgents,
+      activeAgentId: activeBusiness.activeAgentId,
       setActiveAgentId,
       createSubAgent,
       deleteSubAgent,
-      meetingMessages,
-      meetingNotes,
+      meetingMessages: activeBusiness.meetingMessages,
+      meetingNotes: activeBusiness.meetingNotes,
       sendMeetingMessage,
       updateMeetingNotes,
-      financeNote,
+      financeNote: activeBusiness.financeNote,
       updateFinanceNote,
-      copilotMessages,
+      copilotMessages: activeBusiness.copilotMessages,
       runCopilotPrompt,
       clearCopilotChat,
-      logs,
+      logs: activeBusiness.logs,
       resetDemo,
     }),
     [
-      activeAgentId,
-      activeBriefIndex,
+      activeBusiness,
+      activeBusinessId,
       activeRole,
       activeStrategyStage,
       addLink,
       addStrategyBlock,
       advanceCaptionStatus,
       approveSalesMessage,
-      briefChat,
-      briefs,
+      authSession,
       briefAiFeasibility,
-      captionAsset,
+      businesses,
       clearCopilotChat,
       commandOpen,
-      companyName,
       completeOnboarding,
-      copilotMessages,
+      confirmSubscriptionPayment,
+      createBusiness,
       createNewBriefVersion,
       createSubAgent,
-      customers,
       dashboardAiNote,
       dashboardRange,
       decideBrief,
       deleteSubAgent,
       dismissToast,
-      evaluation,
+      extendSubscriptionDays,
       fillBriefBudget,
-      financeNote,
       generateEvaluationSummary,
-      links,
-      logs,
       markSalesMessageUsed,
-      meetingMessages,
-      meetingNotes,
-      onboardingDone,
+      markSubscriptionExpired,
       onboardingOpen,
-      profile,
       pushToast,
       resetDemo,
-      roleChat,
+      resolvedTheme,
       runCopilotPrompt,
-      salesMessage,
       sendMeetingMessage,
       sendRoleChat,
+      setActiveAgentId,
+      setActiveBriefIndex,
       setActiveRole,
       setThemePreference,
+      signInSession,
+      signOutSession,
+      signUpPurchaseBusiness,
       sisaProsesAi,
-      strategyBlocks,
       streamSteps,
-      subAgents,
       submitBrief,
-      tasks,
+      subscriptions,
+      switchBusiness,
       themePreference,
-      resolvedTheme,
       toast,
       toggleProfileConfirm,
       toggleTask,

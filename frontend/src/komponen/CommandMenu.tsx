@@ -25,6 +25,9 @@ export function CommandMenu({
   const {
     commandOpen,
     setCommandOpen,
+    businesses,
+    activeBusinessId,
+    switchBusiness,
     accounts,
     activeRole,
     setActiveRole,
@@ -74,8 +77,18 @@ export function CommandMenu({
       { id: "nav-/finance", group: "Halaman", label: "Finance", shortcut: "G F", run: () => go("/finance") },
       { id: "nav-/meeting", group: "Halaman", label: "Meeting Tim", shortcut: "G M", run: () => go("/meeting") },
       { id: "nav-/subagent", group: "Halaman", label: "Sub-Agent", shortcut: "G S", run: () => go("/subagent") },
+      { id: "nav-/admin", group: "Halaman", label: "Admin & Langganan", shortcut: "G A", run: () => go("/admin") },
+      { id: "nav-/masuk", group: "Halaman", label: "Masuk & Beli Paket", run: () => go("/masuk") },
       { id: "nav-/riwayat", group: "Halaman", label: "Riwayat", run: () => go("/riwayat") },
     ];
+
+    const bizItems: CommandItem[] = businesses.map((biz) => ({
+      id: `biz-${biz.id}`,
+      group: "Ganti perusahaan",
+      label: biz.nama,
+      hint: biz.id === activeBusinessId ? "Aktif" : biz.industri,
+      run: () => switchBusiness(biz.id),
+    }));
 
     const roles: CommandItem[] = accounts.map((acc) => ({
       id: `role-${acc.peran}`,
@@ -134,11 +147,13 @@ export function CommandMenu({
       },
     ];
 
-    return [...nav, ...actions, ...roles, ...agents];
+    return [...nav, ...bizItems, ...actions, ...roles, ...agents];
   }, [
     accounts,
     activeAgentId,
+    activeBusinessId,
     activeRole,
+    businesses,
     onToggleAi,
     resetDemo,
     resolvedTheme,
@@ -148,6 +163,7 @@ export function CommandMenu({
     setOnboardingOpen,
     setThemePreference,
     subAgents,
+    switchBusiness,
     themePreference,
     toggleTheme,
   ]);

@@ -207,3 +207,37 @@ export function IconSparkle({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+export function IconChevronDown({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconPlus({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function IconLock({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function IconCreditCard({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M7 15h4" />
+    </svg>
+  );
+}

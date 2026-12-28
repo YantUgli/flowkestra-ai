@@ -264,6 +264,61 @@ export interface OnboardingInput {
   gayaBahasa: string;
 }
 
+export type PlanTier = "tunggal" | "multi_bisnis" | "enterprise";
+
+export type SubscriptionStatus =
+  | "aktif"
+  | "menunggu_verifikasi"
+  | "masa_tenggang"
+  | "kedaluwarsa";
+
+export interface TenantSubscription {
+  id: string;
+  businessId: string;
+  namaPerusahaan: string;
+  emailPemilik: string;
+  paket: PlanTier;
+  jumlahBisnisMaks: number;
+  hargaBulananRupiah: number;
+  status: SubscriptionStatus;
+  kedaluwarsaPada: string;
+  pembayaranTerakhirPada: string | null;
+}
+
+export interface AuthSession {
+  sudahMasuk: boolean;
+  email: string;
+  namaPengguna: string;
+  modePortal: "workspace" | "admin";
+}
+
+export interface BusinessWorkspace {
+  id: string;
+  nama: string;
+  inisial: string;
+  industri: string;
+  onboardingDone: boolean;
+  profile: ProfileMock;
+  strategyBlocks: StrategyBlock[];
+  briefs: BriefResponse[];
+  activeBriefIndex: number;
+  briefChat: ChatMessage[];
+  tasks: TaskItem[];
+  roleChat: Record<"marketing" | "sales", ChatMessage[]>;
+  captionAsset: AssetItem;
+  customers: CustomerItem[];
+  salesMessage: AssetItem;
+  links: CampaignLinkItem[];
+  evaluation: EvaluationResponse;
+  subAgents: SubAgentItem[];
+  activeAgentId: string;
+  meetingMessages: MeetingMessage[];
+  meetingNotes: string;
+  financeNote: FinanceNote;
+  logs: LogItem[];
+  copilotMessages: CopilotMessage[];
+}
+
 export interface ApiErrorBody {
   kode: string;
   pesan: string;
