@@ -2646,7 +2646,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error:
-            "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Ajukan dan setujui brief terlebih dahulu.",
+            "Brief campaign aktif belum disetujui Owner. Ajukan dan setujui brief terlebih dahulu.",
         };
       }
       if (status === "disetujui" && activeBusiness.captionAsset.status === "ditahan") {
@@ -2774,7 +2774,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         error:
-          "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Setujui brief sebelum menyetujui pesan WhatsApp.",
+          "Brief campaign aktif belum disetujui Owner. Setujui brief sebelum menyetujui pesan WhatsApp.",
       };
     }
     if (activeBusiness.salesMessage.status === "ditahan") {
@@ -2819,7 +2819,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!getApprovedBrief(activeBusiness.briefs)) {
       return {
         ok: false,
-        error: "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner.",
+        error: "Brief campaign aktif belum disetujui Owner.",
       };
     }
     if (activeBusiness.salesMessage.status !== "disetujui") {
@@ -3285,7 +3285,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error:
-            "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Setujui brief sebelum membuat tautan campaign.",
+            "Brief campaign aktif belum disetujui Owner. Setujui brief sebelum membuat tautan campaign.",
         };
       }
       const trimmed = kanal.trim();
@@ -3389,7 +3389,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error:
-            "DATA_EVALUASI_KOSONG: Belum ada angka reach, klik WA, atau order pada campaign ini. Impor CSV reach/order terlebih dahulu.",
+            "Belum ada angka reach, klik WA, atau order pada campaign ini. Impor CSV reach/order terlebih dahulu.",
         };
       }
       if (!guardRef.current.tryAcquire(`eval-summary:${activeBusiness.id}:${targetEval.campaign_id}`)) {

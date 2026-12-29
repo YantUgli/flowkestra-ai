@@ -17,6 +17,7 @@ import {
   DataStateView,
   PageHeader,
   RoleNotice,
+  StatusBanner,
   WorkspaceTabs,
 } from "@/komponen/ui";
 import { ContentCalendarPanel, PromoCatalogPanel } from "./MarketingModulesPanel";
@@ -114,11 +115,11 @@ function CaptionWorkspacePanel({
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3.5">
           <div>
-            <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-              Caption Serum Januari
+            <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">
+              Caption campaign
             </h2>
             <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-              {captionAsset.id} · Acuan brief v{captionAsset.brief_versi}
+              Acuan brief v{captionAsset.brief_versi}
             </p>
           </div>
           <Badge tone={ASSET_STATUS_META[captionAsset.status].tone}>
@@ -470,20 +471,19 @@ export function CaptionView() {
       />
 
       {!hasApprovedBrief ? (
-        <div
-          role="status"
-          className="mb-4 flex flex-col gap-2 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-4 py-3 text-[13px] text-[var(--fk-text-primary)] sm:flex-row sm:items-center sm:justify-between"
+        <StatusBanner
+          tone="warning"
+          action={
+            <TransitionLink
+              href="/persetujuan"
+              className="fk-interactive inline-flex h-8 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-amber-200)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+            >
+              Buka Persetujuan
+            </TransitionLink>
+          }
         >
-          <span>
-            <strong>Satu Acuan (BRIEF_BELUM_DISETUJUI):</strong> Brief campaign aktif belum disetujui Owner. Persetujuan dan unggah caption dikunci sementara.
-          </span>
-          <TransitionLink
-            href="/persetujuan"
-            className="shrink-0 text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
-          >
-            Buka Persetujuan Brief
-          </TransitionLink>
-        </div>
+          Brief campaign aktif belum disetujui Owner. Persetujuan dan unggah caption dibuka setelah brief disetujui.
+        </StatusBanner>
       ) : null}
 
       <RoleNotice
@@ -503,9 +503,9 @@ export function CaptionView() {
             ? [{ key: "caption", label: "Caption (TOFU)" }]
             : [
                 { key: "caption", label: "Caption (TOFU)" },
-                { key: "widget", label: "Widget & UTM (Usulan)" },
-                { key: "kalender", label: "Kalender Konten (Usulan)" },
-                { key: "promo", label: "Promo & Voucher (Usulan)" },
+                { key: "widget", label: "Widget & UTM" },
+                { key: "kalender", label: "Kalender" },
+                { key: "promo", label: "Promo" },
               ]
         }
       />

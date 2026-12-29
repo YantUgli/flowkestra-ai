@@ -14,8 +14,10 @@ import {
   Button,
   Card,
   DataStateView,
+  MetricStrip,
   PageHeader,
   RoleNotice,
+  StatusBanner,
   WorkspaceTabs,
 } from "@/komponen/ui";
 import { SalesPipelinePanel } from "./SalesPipelinePanel";
@@ -148,14 +150,18 @@ export function PenjualanView() {
           const isSelected = salesMessage.pelanggan === item.nama;
           return (
             <Button
-              variant={isSelected ? "primary" : "secondary"}
-              className="min-h-[32px] px-2.5 text-xs sm:min-h-[30px]"
+              variant="secondary"
+              className={`h-8 px-2.5 text-xs sm:h-8 ${
+                isSelected
+                  ? "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
+                  : ""
+              }`}
               onClick={() => {
                 const res = selectSalesCustomer(item.id);
                 setErrorText(res.ok ? null : (res.error ?? "Tidak dapat memilih pelanggan."));
               }}
             >
-              {isSelected ? "Aktif di draf" : "Buat pesan"}
+              {isSelected ? "Aktif" : "Buat pesan"}
             </Button>
           );
         },
@@ -264,8 +270,8 @@ export function PenjualanView() {
   return (
     <>
       <PageHeader
-        title="CRM & Pipeline Penjualan"
-        description="Kelola pelanggan WhatsApp, pipeline deal visual 5 tahap, dan penawaran harga (quotation) untuk B2C, UMKM, dan B2B."
+        title="CRM & Penjualan"
+        description="Segmentasi pelanggan, pesan WhatsApp terkontrol, pipeline deal, dan penawaran."
         actions={
           activeTab === "crm" ? (
             <>
@@ -275,7 +281,7 @@ export function PenjualanView() {
                 onClick={handleOpenModal}
               >
                 <IconPlus className="h-3.5 w-3.5" />
-                Tambah pelanggan
+                Pelanggan
               </Button>
               <Button
                 variant="ai"
@@ -287,7 +293,7 @@ export function PenjualanView() {
                   )
                 }
               >
-                Buat draf pesan AI
+                Buat draf AI
               </Button>
             </>
           ) : undefined
@@ -302,20 +308,19 @@ export function PenjualanView() {
       />
 
       {!hasApprovedBrief ? (
-        <div
-          role="status"
-          className="mb-4 flex flex-col gap-2 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-4 py-3 text-[13px] text-[var(--fk-text-primary)] sm:flex-row sm:items-center sm:justify-between"
+        <StatusBanner
+          tone="warning"
+          action={
+            <TransitionLink
+              href="/persetujuan"
+              className="fk-interactive inline-flex h-8 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-amber-200)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+            >
+              Buka Persetujuan
+            </TransitionLink>
+          }
         >
-          <span>
-            <strong>Satu Acuan (BRIEF_BELUM_DISETUJUI):</strong> Brief campaign aktif belum disetujui Owner. Persetujuan pesan &amp; tautan WhatsApp dikunci sampai Owner menyetujui brief.
-          </span>
-          <TransitionLink
-            href="/persetujuan"
-            className="shrink-0 text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
-          >
-            Buka Persetujuan Brief
-          </TransitionLink>
-        </div>
+          Brief campaign aktif belum disetujui Owner. Persetujuan pesan dan tautan WhatsApp dibuka setelah brief disetujui.
+        </StatusBanner>
       ) : null}
 
       <WorkspaceTabs
@@ -325,12 +330,12 @@ export function PenjualanView() {
         onChange={setActiveTab}
         tabs={
           mvpFocusMode
-            ? [{ key: "crm", label: "CRM & Pesan WA (BOFU)" }]
+            ? [{ key: "crm", label: "CRM & Pesan WA" }]
             : [
-                { key: "crm", label: "CRM & Pesan WA (BOFU)" },
-                { key: "inbox", label: "Inbox WA (Usulan)" },
-                { key: "pipeline", label: "Kanban Deal (Usulan)" },
-                { key: "quotation", label: "Penawaran (Usulan)" },
+                { key: "crm", label: "CRM & Pesan WA" },
+                { key: "inbox", label: "Inbox WA" },
+                { key: "pipeline", label: "Kanban Deal" },
+                { key: "quotation", label: "Penawaran" },
               ]
         }
       />
@@ -359,33 +364,16 @@ export function PenjualanView() {
         </div>
       ) : null}
 
-      <Card flat className="mb-5 p-0 sm:p-0">
-        <div className="grid grid-cols-2 divide-y divide-[var(--fk-border-default)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-          {stageCounts.map((stage) => {
-            const active = segmentFilter === stage.key;
-            return (
-              <button
-                key={stage.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() =>
-                  setSegmentFilter((prev) => (prev === stage.key ? "semua" : stage.key))
-                }
-                className={`fk-interactive px-4 py-3.5 text-left ${
-                  active ? "bg-[var(--fk-bg-highlight)]" : "hover:bg-[var(--fk-bg-subtle)]"
-                }`}
-              >
-                <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                  {stage.label}
-                </p>
-                <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-                  {stage.count}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+      <MetricStrip
+        className="mb-5"
+        items={stageCounts.map((stage) => ({
+          label: stage.label,
+          value: String(stage.count),
+          active: segmentFilter === stage.key,
+          onClick: () =>
+            setSegmentFilter((prev) => (prev === stage.key ? "semua" : stage.key)),
+        }))}
+      />
 
       <div className="space-y-5">
         <section aria-labelledby="pelanggan-heading">
@@ -683,10 +671,10 @@ export function PenjualanView() {
 
         <Card flat>
           <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-            Impor CSV riwayat order (§8.5)
+            Impor CSV riwayat order
           </h2>
           <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
-            Kolom §8.5: nomor, tanggal, nama, no_hp, boleh_dihubungi, produk, jumlah, total, kode_promo, dikomplain. Duplikat (nomor, produk) dilewati otomatis.
+            Kolom yang didukung: nomor, tanggal, nama, no_hp, boleh_dihubungi, produk, jumlah, total, kode_promo, dikomplain. Duplikat (nomor, produk) dilewati otomatis.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <label
@@ -710,7 +698,7 @@ export function PenjualanView() {
               disabled={!canManage}
               onClick={handleLoadSampleCsv}
             >
-              Muat contoh CSV order (§8.5)
+              Muat contoh CSV order
             </Button>
             <span className="text-xs text-[var(--fk-text-secondary)]">
               {selectedFile ? `Terakhir diimpor: ${selectedFile}` : "Belum ada berkas diimpor."}

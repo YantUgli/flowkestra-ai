@@ -16,7 +16,16 @@ import { useAppState } from "@/komponen/AppContext";
 import { FunnelTargetBarChart } from "@/komponen/DashboardCharts";
 import { DataTable } from "@/komponen/DataTable";
 import { IconCheck, IconCopy, IconTrash } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  MetricStrip,
+  PageHeader,
+  SectionHeader,
+  StatusBanner,
+} from "@/komponen/ui";
 
 export function EvaluasiView() {
   const {
@@ -233,92 +242,72 @@ export function EvaluasiView() {
     <>
       <PageHeader
         title="Tautan & Evaluasi"
-        description="Rasio konversi funnel, nilai rata-rata pesanan (AOV), saran evaluasi AI, dan tautan pelacakan per kanal."
+        description="Rasio konversi funnel, nilai rata-rata pesanan (AOV), saran AI, dan tautan per kanal."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Pilih campaign untuk evaluasi"
-              value={activeCamp?.id ?? ""}
-              onChange={(e) => setSelectedCampId(e.target.value)}
-              className="min-h-[36px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
-            >
-              {campaigns.map((camp) => (
-                <option key={camp.id} value={camp.id}>
-                  {camp.nama} ({camp.evaluation.selesai ? "Selesai" : camp.status})
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="ai"
-              disabled={!isOwner}
-              onClick={handleGenerateSummary}
-            >
-              Buat ringkasan AI
-            </Button>
-          </div>
+          <Button
+            variant="ai"
+            disabled={!isOwner}
+            onClick={handleGenerateSummary}
+          >
+            Buat ringkasan AI
+          </Button>
         }
       />
 
-      {errorText ? (
-        <div
-          role="alert"
-          className="mb-5 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-2.5 text-[13px] text-[var(--fk-red-700)]"
-        >
-          {errorText}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <label htmlFor="eval-campaign-select" className="text-xs font-medium text-[var(--fk-text-secondary)]">
+            Campaign
+          </label>
+          <select
+            id="eval-campaign-select"
+            value={activeCamp?.id ?? ""}
+            onChange={(e) => setSelectedCampId(e.target.value)}
+            className="fk-select font-medium"
+          >
+            {campaigns.map((camp) => (
+              <option key={camp.id} value={camp.id}>
+                {camp.nama} ({camp.evaluation.selesai ? "Selesai" : camp.status})
+              </option>
+            ))}
+          </select>
         </div>
-      ) : null}
+        <span className="text-xs text-[var(--fk-text-secondary)]">
+          Status: {activeEval.selesai ? "Selesai" : "Berjalan"}
+        </span>
+      </div>
 
-      <Card flat className="mb-5 p-0 sm:p-0">
-        <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-              Konversi TOFU ke MOFU
-            </p>
-            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-              {tofuToMofuPct}%
-            </p>
-            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-              {formatNumberId(mofuHasil)} klik dari {formatNumberId(tofuHasil)} reach
-            </p>
-          </div>
-          <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-              Konversi MOFU ke BOFU
-            </p>
-            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-              {mofuToBofuPct}%
-            </p>
-            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-              {formatNumberId(bofuHasil)} order dari {formatNumberId(mofuHasil)} klik WA
-            </p>
-          </div>
-          <div className="px-5 py-3.5">
-            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-              Rata-rata nilai order (AOV)
-            </p>
-            <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-              {formatRupiah(aov)}
-            </p>
-            <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-              Omzet {formatRupiah(activeEval.omzet)} / {formatNumberId(bofuHasil)} order
-            </p>
-          </div>
-        </div>
-      </Card>
+      {errorText ? <StatusBanner tone="danger">{errorText}</StatusBanner> : null}
+
+      <MetricStrip
+        className="mb-5"
+        items={[
+          {
+            label: "Konversi TOFU ke MOFU",
+            value: `${tofuToMofuPct}%`,
+            note: `${formatNumberId(mofuHasil)} klik dari ${formatNumberId(tofuHasil)} reach`,
+          },
+          {
+            label: "Konversi MOFU ke BOFU",
+            value: `${mofuToBofuPct}%`,
+            note: `${formatNumberId(bofuHasil)} order dari ${formatNumberId(mofuHasil)} klik WA`,
+          },
+          {
+            label: "Rata-rata order (AOV)",
+            value: formatRupiah(aov),
+            note: `Omzet ${formatRupiah(activeEval.omzet)} / ${formatNumberId(bofuHasil)} order`,
+          },
+        ]}
+      />
 
       <div className="space-y-5">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
           <Card className="min-w-0">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                  Target vs hasil {activeCamp?.nama ?? "campaign"} (%)
-                </h2>
-                <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                  {activeEval.campaign_id} · Status: {activeEval.selesai ? "Selesai" : "Berjalan"}
-                </p>
-              </div>
-            </div>
+            <SectionHeader
+              title={`Target vs hasil ${activeCamp?.nama ?? "campaign"} (%)`}
+              description="Perbandingan capaian tiap tahap terhadap target brief."
+              className="border-b border-[var(--fk-border-default)] pb-3"
+            />
 
             <FunnelTargetBarChart data={funnelData} heightClass="h-[220px]" />
 
@@ -409,7 +398,7 @@ export function EvaluasiView() {
             Impor CSV Reach (TOFU)
           </h2>
           <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
-            Format kolom: tanggal (YYYY-MM-DD), reach. Jika satu tanggal muncul dua kali, nilai terbesar dipakai (sesuai catatan 6.2).
+            Format kolom: tanggal (YYYY-MM-DD), reach. Jika satu tanggal muncul dua kali, nilai terbesar dipakai.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <label
@@ -517,7 +506,7 @@ export function EvaluasiView() {
 
           <form
             onSubmit={handleAddLink}
-            className="mt-4 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-4 sm:flex-row"
+            className="mt-4 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-4 sm:flex-row sm:items-center"
           >
             <label htmlFor="new-link-channel" className="sr-only">
               Nama kanal baru
@@ -529,7 +518,7 @@ export function EvaluasiView() {
               onChange={(event) => setKanalDraft(event.target.value)}
               disabled={!canManageLinks}
               placeholder="Contoh: YouTube Shorts"
-              className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="fk-input min-w-0 flex-1"
             />
             <label htmlFor="new-link-dest" className="sr-only">
               Tujuan tautan
@@ -541,7 +530,7 @@ export function EvaluasiView() {
                 setTujuanDraft(event.target.value as "whatsapp" | "halaman")
               }
               disabled={!canManageLinks}
-              className="min-h-[40px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+              className="fk-select"
             >
               <option value="whatsapp">WhatsApp</option>
               <option value="halaman">Halaman promo</option>

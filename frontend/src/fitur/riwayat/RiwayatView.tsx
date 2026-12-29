@@ -6,7 +6,13 @@ import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import type { LogItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { DataTable } from "@/komponen/DataTable";
-import { Badge, Button, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  DataStateView,
+  PageHeader,
+  SegmentedControl,
+} from "@/komponen/ui";
 
 const CATEGORIES = [
   { value: "semua", label: "Semua" },
@@ -132,41 +138,27 @@ export function RiwayatView() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex flex-wrap gap-0.5 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-          role="group"
-          aria-label="Saring kategori riwayat"
-        >
-          {CATEGORIES.map((item) => {
-            const active = filter === item.value;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setFilter(item.value)}
-                aria-pressed={active}
-                className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
-                  active
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <SegmentedControl
+          label="Saring kategori riwayat"
+          size="sm"
+          options={CATEGORIES.map((item) => ({ key: item.value, label: item.label }))}
+          value={filter}
+          onChange={setFilter}
+        />
 
         <div className="flex items-center gap-2">
-          <label htmlFor="riwayat-campaign-filter" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
-            Campaign:
+          <label
+            htmlFor="riwayat-campaign-filter"
+            className="text-xs font-medium text-[var(--fk-text-secondary)]"
+          >
+            Campaign
           </label>
           <select
             id="riwayat-campaign-filter"
             value={campaignFilter}
             onChange={(e) => setCampaignFilter(e.target.value)}
-            className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)]"
+            className="fk-select font-medium"
           >
             <option value="semua">Semua campaign</option>
             {campaigns.map((camp) => (

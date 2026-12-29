@@ -389,7 +389,66 @@ html[data-theme-switching="true"]::view-transition-new(root) {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Responsive table wrapper (switches to stacked cards below 600px container width) */
+@layer components {
+  /* Uniform form control heights matching Button (36px desktop, 40px mobile) */
+  .fk-input,
+  .fk-select {
+    height: 40px;
+    border-radius: var(--fk-radius-control);
+    border: 1px solid var(--fk-border-default);
+    background-color: var(--fk-bg-card);
+    padding: 0 12px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--fk-text-primary);
+    transition: border-color var(--fk-dur-fast) var(--fk-ease-flow), background-color var(--fk-dur-fast) var(--fk-ease-flow);
+  }
+
+  .fk-select {
+    padding: 0 28px 0 12px;
+    line-height: 38px;
+  }
+
+  .fk-select option {
+    background-color: var(--fk-bg-card);
+    color: var(--fk-text-primary);
+    line-height: normal;
+  }
+
+  .fk-input:focus,
+  .fk-select:focus {
+    border-color: var(--fk-blue-600);
+    outline: 2px solid color-mix(in srgb, var(--fk-blue-600) 24%, transparent);
+    outline-offset: 0;
+  }
+
+  .fk-input:disabled,
+  .fk-select:disabled {
+    background-color: var(--fk-bg-subtle);
+    color: var(--fk-text-secondary);
+  }
+
+  .fk-no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .fk-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .fk-input,
+    .fk-select {
+      height: 36px;
+    }
+
+    .fk-select {
+      line-height: 34px;
+    }
+  }
+}
+
+/* Responsive table wrapper (switches to stacked cards only on narrow phones < 480px) */
 .fk-table-region {
   overflow-x: auto;
   max-inline-size: 100%;
@@ -406,10 +465,10 @@ html[data-theme-switching="true"]::view-transition-new(root) {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: var(--fk-bg-card);
+  background-color: var(--fk-bg-secondary);
 }
 
-@container (width < 600px) {
+@container (width < 480px) {
   .fk-table,
   .fk-table thead,
   .fk-table tbody,

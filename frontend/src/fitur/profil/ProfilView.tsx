@@ -8,7 +8,17 @@ import { getMissingMandatoryProfileFields } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil, IconPlus, IconTrash } from "@/komponen/icons";
 import { TransitionLink } from "@/komponen/TransitionLink";
-import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  RoleNotice,
+  SectionHeader,
+  SegmentedControl,
+  StatusBanner,
+} from "@/komponen/ui";
 
 export function ProfilView() {
   const {
@@ -159,17 +169,6 @@ export function ProfilView() {
         description="Informasi perusahaan beserta sumbernya. Profil yang belum dikonfirmasi tidak dipakai AI."
         actions={
           <>
-            <Button
-              variant="ai"
-              onClick={() =>
-                runCopilotPrompt(
-                  "/profil",
-                  "Lengkapi isian profil bisnis yang masih kosong memakai AI",
-                )
-              }
-            >
-              <span>Lengkapi draf AI</span>
-            </Button>
             <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
               Setup bisnis
             </Button>
@@ -194,59 +193,50 @@ export function ProfilView() {
       />
 
       {errorText ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-3.5 py-2.5 text-[13px] text-[var(--fk-red-700)]"
-        >
-          {errorText}
-        </div>
+        <StatusBanner tone="danger">{errorText}</StatusBanner>
       ) : null}
 
       {/* Completeness strip */}
       <Card flat className="mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge tone={profile.status === "dikonfirmasi" ? "growth" : "neutral"}>
+            <Badge tone={profile.status === "dikonfirmasi" ? "growth" : "warning"}>
               {profile.status === "dikonfirmasi" ? "Terkonfirmasi" : "Draf"}
             </Badge>
             <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
               Versi {profile.versi}
               {profile.diperbarui_oleh ? ` · ${profile.diperbarui_oleh}` : ""}
             </span>
-            {profile.url_halaman ? (
-              <span className="text-xs text-[var(--fk-text-secondary)]">
-                {profile.url_halaman}
-              </span>
-            ) : null}
-            <div
-              role="group"
-              aria-label="Model bisnis perusahaan"
-              className="inline-flex rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0.5"
-            >
-              {(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => {
-                const active = modelBisnis === model;
-                return (
-                  <button
-                    key={model}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={!isOwner}
-                    onClick={() => setBusinessModel(model)}
-                    className={`fk-interactive min-h-[26px] rounded-[5px] px-2 text-[11px] font-semibold disabled:opacity-60 ${
-                      active
-                        ? "bg-[var(--fk-blue-600)] text-white"
-                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                    }`}
-                  >
-                    {BUSINESS_MODEL_META[model].singkat}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              label="Model bisnis perusahaan"
+              size="sm"
+              options={(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => ({
+                key: model,
+                label: BUSINESS_MODEL_META[model].singkat,
+              }))}
+              value={modelBisnis}
+              onChange={(m) => {
+                if (isOwner) setBusinessModel(m);
+              }}
+            />
           </div>
-          <span className="font-numeric text-xs font-medium text-[var(--fk-text-primary)]">
-            {filledCount}/{profile.bagian.length} terisi ({completenessPct}%)
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-numeric text-xs font-medium text-[var(--fk-text-primary)]">
+              {filledCount}/{profile.bagian.length} terisi ({completenessPct}%)
+            </span>
+            <Button
+              variant="ai"
+              className="h-8 px-3 text-xs sm:h-8"
+              onClick={() =>
+                runCopilotPrompt(
+                  "/profil",
+                  "Lengkapi isian profil bisnis yang masih kosong memakai AI",
+                )
+              }
+            >
+              Lengkapi draf AI
+            </Button>
+          </div>
         </div>
         <div
           aria-hidden="true"
@@ -264,25 +254,21 @@ export function ProfilView() {
         ) : null}
       </Card>
 
-      {/* URL Profile Extraction (FR-01) */}
+      {/* URL Profile Extraction */}
       <Card flat className="mb-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-              Ambil draf profil dari URL halaman web (FR-01)
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-              Setiap isian hasil ekstraksi berlabel sumber URL dan status profil kembali ke draf agar ditinjau Owner. Isi halaman diperlakukan sebagai data (NFR-03).
-            </p>
-          </div>
-          <TransitionLink
-            href="/brand-contoh"
-            className="text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
-          >
-            Buka /brand-contoh
-          </TransitionLink>
-        </div>
-        <form onSubmit={handleExtractUrl} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <SectionHeader
+          title="Ambil draf profil dari URL website"
+          description="Isian hasil ekstraksi selalu diberi label sumber URL dan profil kembali ke draf untuk tinjauan Owner."
+          actions={
+            <TransitionLink
+              href="/brand-contoh"
+              className="text-xs font-medium text-[var(--fk-blue-700)] underline underline-offset-2"
+            >
+              Buka /brand-contoh
+            </TransitionLink>
+          }
+        />
+        <form onSubmit={handleExtractUrl} className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             type="text"
             aria-label="URL halaman web untuk ekstraksi profil"
@@ -290,9 +276,9 @@ export function ProfilView() {
             value={extractUrl}
             onChange={(e) => setExtractUrl(e.target.value)}
             placeholder="Contoh: /brand-contoh atau https://toko-anda.example"
-            className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] disabled:opacity-60"
+            className="fk-input min-w-0 flex-1"
           />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -435,7 +421,7 @@ export function ProfilView() {
             value={newProdName}
             onChange={(e) => setNewProdName(e.target.value)}
             placeholder="Tambah produk baru..."
-            className="min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+            className="fk-input"
           />
           <input
             type="number"
@@ -445,7 +431,7 @@ export function ProfilView() {
             value={newProdPrice}
             onChange={(e) => setNewProdPrice(e.target.value)}
             placeholder="Harga (Rp)"
-            className="font-numeric min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+            className="fk-input font-numeric"
           />
           <input
             type="number"
@@ -456,9 +442,9 @@ export function ProfilView() {
             value={newProdCap}
             onChange={(e) => setNewProdCap(e.target.value)}
             placeholder="Maks %"
-            className="font-numeric min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+            className="fk-input font-numeric"
           />
-          <Button type="submit" variant="primary" disabled={!isOwner}>
+          <Button type="submit" variant="secondary" disabled={!isOwner}>
             <IconPlus className="h-3.5 w-3.5" />
             Tambah
           </Button>
@@ -564,7 +550,10 @@ export function ProfilView() {
                       data-label="Sumber"
                       className="py-3.5 pr-4 align-top text-[var(--fk-text-secondary)]"
                     >
-                      {item.sumber}
+                      {item.sumber
+                        .replace(/\s*\(§8\.3\)/g, "")
+                        .replace(/\s*\(sintetis\)/gi, "")
+                        .replace("Data ruang demo", "Data contoh")}
                     </td>
                     <td data-label="Status" className="py-3.5 pr-4 align-top">
                       {isMissing && item.wajib ? (

@@ -5,22 +5,24 @@ import type { Role } from "@/api/types";
 import { ROLE_META } from "@/api/mock";
 import { IconAlert } from "./icons";
 
-export type BadgeTone = "plan" | "ai" | "alert" | "growth" | "neutral";
+export type BadgeTone = "plan" | "ai" | "alert" | "warning" | "growth" | "neutral";
 
 const BADGE_CLASSES: Record<BadgeTone, string> = {
   plan: "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
-  ai: "border-[var(--fk-purple-200)] bg-[var(--fk-purple-50)] text-[var(--fk-purple-text)]",
+  ai: "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]",
+  warning: "border-[var(--fk-amber-200)] bg-[var(--fk-amber-50)] text-[var(--fk-amber-text)]",
   alert: "border-[var(--fk-red-200)] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]",
   growth: "border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)]",
   neutral: "border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]",
 };
 
-const BADGE_MARK: Record<BadgeTone, string> = {
-  plan: "●",
-  ai: "◆",
-  alert: "!",
-  growth: "✓",
-  neutral: "○",
+const BADGE_DOT: Record<BadgeTone, string> = {
+  plan: "bg-[var(--fk-blue-600)]",
+  ai: "bg-[var(--fk-blue-600)]",
+  warning: "bg-[var(--fk-amber-500)]",
+  alert: "bg-[var(--fk-red-500)]",
+  growth: "bg-[var(--fk-green-500)]",
+  neutral: "bg-[var(--fk-text-secondary)]",
 };
 
 export function Badge({
@@ -32,11 +34,12 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${BADGE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap ${BADGE_CLASSES[tone]}`}
     >
-      <span aria-hidden="true" className="text-[10px] leading-none">
-        {BADGE_MARK[tone]}
-      </span>
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${BADGE_DOT[tone]}`}
+      />
       <span>{children}</span>
     </span>
   );
@@ -64,12 +67,223 @@ export function Card({
   }
   return (
     <section
-      className={`rounded-[var(--fk-radius-card)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-4 sm:p-5 ${
-        flat ? "" : ""
+      className={`rounded-[var(--fk-radius-card)] border border-[var(--fk-border-default)] p-4 sm:p-5 ${
+        flat
+          ? "bg-[var(--fk-bg-card)]"
+          : "bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-card)]"
       } ${className}`}
     >
       {children}
     </section>
+  );
+}
+
+export function SectionHeader({
+  title,
+  description,
+  actions,
+  className = "",
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`mb-3 flex flex-wrap items-start justify-between gap-2 ${className}`}
+    >
+      <div className="min-w-0">
+        <h2 className="text-[15px] font-semibold leading-snug text-[var(--fk-text-primary)]">
+          {title}
+        </h2>
+        {description ? (
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
+            {description}
+          </p>
+        ) : null}
+      </div>
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+export function MetricStrip({
+  items,
+  className = "",
+}: {
+  items: {
+    label: string;
+    value: string;
+    note?: string;
+    tone?: "default" | "highlight" | "warning" | "danger" | "good";
+    active?: boolean;
+    onClick?: () => void;
+  }[];
+  className?: string;
+}) {
+  const colsClass =
+    items.length === 4
+      ? "grid-cols-2 sm:grid-cols-4"
+      : items.length === 3
+        ? "grid-cols-1 sm:grid-cols-3"
+        : "grid-cols-1 sm:grid-cols-2";
+
+  return (
+    <div
+      className={`grid overflow-hidden rounded-[var(--fk-radius-card)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-card)] ${colsClass} ${className}`}
+    >
+      {items.map((item, idx) => {
+        const valueColor =
+          item.tone === "danger"
+            ? "text-[var(--fk-red-700)]"
+            : item.tone === "good"
+              ? "text-[var(--fk-green-text)]"
+              : item.tone === "warning"
+                ? "text-[var(--fk-amber-text)]"
+                : "text-[var(--fk-text-primary)]";
+        const baseCell = `flex flex-col justify-center px-4 py-3.5 text-left ${
+          idx > 0
+            ? "border-t border-[var(--fk-border-default)] sm:border-l sm:border-t-0"
+            : ""
+        } ${
+          items.length === 4 && idx === 1
+            ? "border-l border-t-0 border-[var(--fk-border-default)]"
+            : ""
+        } ${
+          items.length === 4 && idx === 3
+            ? "border-l border-[var(--fk-border-default)]"
+            : ""
+        } ${
+          item.active
+            ? "bg-[var(--fk-blue-50)]"
+            : item.tone === "highlight"
+              ? "bg-[var(--fk-bg-highlight)]"
+              : ""
+        }`;
+
+        if (item.onClick) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-pressed={item.active}
+              onClick={item.onClick}
+              className={`fk-interactive ${baseCell} hover:bg-[var(--fk-bg-secondary)]`}
+            >
+              <span className="text-xs font-medium text-[var(--fk-text-secondary)]">
+                {item.label}
+              </span>
+              <span className={`font-numeric mt-1 text-xl font-semibold tracking-tight ${valueColor}`}>
+                {item.value}
+              </span>
+              {item.note ? (
+                <span className="mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
+                  {item.note}
+                </span>
+              ) : null}
+            </button>
+          );
+        }
+
+        return (
+          <div key={item.label} className={baseCell}>
+            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
+              {item.label}
+            </p>
+            <p className={`font-numeric mt-1 text-xl font-semibold tracking-tight ${valueColor}`}>
+              {item.value}
+            </p>
+            {item.note ? (
+              <p className="mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
+                {item.note}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  size = "md",
+  className = "",
+}: {
+  label: string;
+  options: { key: T; label: string; badge?: string }[];
+  value: T;
+  onChange: (key: T) => void;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const heightCls = size === "sm" ? "h-[28px] px-2.5 text-xs" : "h-[30px] px-3 text-[13px]";
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`inline-flex flex-wrap items-center gap-0.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-[3px] ${className}`}
+    >
+      {options.map((opt) => {
+        const active = value === opt.key;
+        return (
+          <button
+            key={opt.key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.key)}
+            className={`fk-interactive inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-inner)] font-medium ${heightCls} ${
+              active
+                ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-control)]"
+                : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+            }`}
+          >
+            <span>{opt.label}</span>
+            {opt.badge ? (
+              <span className="text-[11px] font-normal text-[var(--fk-text-secondary)]">
+                {opt.badge}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function StatusBanner({
+  tone = "info",
+  children,
+  action,
+  className = "",
+}: {
+  tone?: "info" | "warning" | "danger";
+  children: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const styles =
+    tone === "danger"
+      ? "border-[var(--fk-red-200)] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
+      : tone === "warning"
+        ? "border-[var(--fk-amber-200)] bg-[var(--fk-amber-50)] text-[var(--fk-amber-text)]"
+        : "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]";
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={`mb-4 flex flex-col gap-2.5 rounded-[var(--fk-radius-control)] border px-3.5 py-2.5 text-[13px] sm:flex-row sm:items-center sm:justify-between ${styles} ${className}`}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="min-w-0 leading-snug">{children}</div>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
   );
 }
 
@@ -79,8 +293,8 @@ const BUTTON_CLASSES: Record<ButtonVariant, string> = {
   primary:
     "border border-transparent bg-[var(--fk-blue-600)] text-white hover:bg-[#1d4ed8] active:bg-[#1e40af] disabled:border-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   secondary:
-    "border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] active:bg-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
-  ai: "border border-[var(--fk-border-strong)] bg-[var(--fk-bg-subtle)] text-[var(--fk-text-primary)] hover:border-[var(--fk-blue-600)] hover:bg-[var(--fk-bg-card)] active:bg-[var(--fk-bg-subtle)] disabled:border-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-secondary)] disabled:text-[var(--fk-text-secondary)]",
+    "border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] active:bg-[var(--fk-bg-subtle)] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
+  ai: "border border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)] hover:border-[var(--fk-blue-600)] hover:bg-[var(--fk-bg-card)] active:bg-[var(--fk-blue-50)] disabled:border-[var(--fk-border-default)] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   danger:
     "border border-transparent bg-[var(--fk-red-solid)] text-white hover:bg-[#991b1b] active:bg-[#7f1d1d] disabled:bg-[var(--fk-bg-subtle)] disabled:text-[var(--fk-text-secondary)]",
   ghost:
@@ -96,7 +310,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-control)] px-3.5 py-1.5 text-[13px] font-medium sm:min-h-[36px] ${BUTTON_CLASSES[variant]} ${className}`}
+      className={`fk-interactive inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-control)] px-3.5 text-[13px] font-medium sm:h-9 ${BUTTON_CLASSES[variant]} ${className}`}
       {...props}
     />
   );
@@ -112,19 +326,23 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 border-b border-[var(--fk-border-default)] pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-5 flex flex-col gap-3 border-b border-[var(--fk-border-default)] pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <h1
           tabIndex={-1}
-          className="text-xl font-semibold tracking-[-0.025em] text-[var(--fk-text-primary)] outline-none sm:text-[22px] sm:leading-[1.2]"
+          className="text-xl font-semibold tracking-[-0.025em] text-[var(--fk-text-primary)] outline-none sm:text-[22px] sm:leading-[1.25]"
         >
           {title}
         </h1>
-        <p className="mt-1 max-w-[66ch] text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
+        <p className="mt-0.5 max-w-[64ch] text-[13px] leading-snug text-[var(--fk-text-secondary)]">
           {description}
         </p>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -144,31 +362,25 @@ export function RoleNotice({
   const names = allowedRoles.map((r) => ROLE_META[r].label).join(" atau ");
   const targetRole = allowedRoles[0];
   return (
-    <div
-      role="status"
-      className="mb-5 flex flex-col gap-2.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] px-3.5 py-2.5 text-[13px] text-[var(--fk-text-secondary)] sm:flex-row sm:items-center sm:justify-between"
+    <StatusBanner
+      tone="info"
+      action={
+        onSwitchRole && targetRole ? (
+          <Button
+            variant="secondary"
+            className="h-8 px-3 text-xs sm:h-8"
+            onClick={() => onSwitchRole(targetRole)}
+          >
+            Beralih ke {ROLE_META[targetRole].label}
+          </Button>
+        ) : undefined
+      }
     >
-      <div className="flex items-start gap-2.5">
-        <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fk-text-primary)]" />
-        <p>
-          Anda melihat sebagai{" "}
-          <strong className="font-semibold text-[var(--fk-text-primary)]">
-            {ROLE_META[activeRole].label}
-          </strong>
-          . Tindakan {actionLabel} hanya untuk{" "}
-          <strong className="font-semibold text-[var(--fk-text-primary)]">{names}</strong>.
-        </p>
-      </div>
-      {onSwitchRole && targetRole ? (
-        <Button
-          variant="secondary"
-          className="min-h-[34px] shrink-0 self-start px-3 py-1 text-xs sm:min-h-[32px] sm:self-auto"
-          onClick={() => onSwitchRole(targetRole)}
-        >
-          Beralih ke {ROLE_META[targetRole].label}
-        </Button>
-      ) : null}
-    </div>
+      Melihat sebagai{" "}
+      <strong className="font-semibold">{ROLE_META[activeRole].label}</strong>.
+      Tindakan {actionLabel} khusus{" "}
+      <strong className="font-semibold">{names}</strong>.
+    </StatusBanner>
   );
 }
 
@@ -181,7 +393,7 @@ export function CanvasSkeleton({ label }: { label: string }) {
         <div className="h-9 w-24 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
         <div className="h-9 w-24 animate-pulse rounded-[8px] bg-[var(--fk-bg-subtle)]" />
       </div>
-      <div className="rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-5">
+      <div className="rounded-[12px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-5">
         <div className="h-4 w-48 animate-pulse rounded-[6px] bg-[var(--fk-bg-subtle)]" />
         <div className="mt-2 h-3.5 w-2/3 animate-pulse rounded-[6px] bg-[var(--fk-bg-subtle)]" />
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -233,7 +445,7 @@ export function WorkspaceTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="mb-5 flex overflow-x-auto border-b border-[var(--fk-border-default)]"
+      className="fk-no-scrollbar mb-5 flex gap-1 overflow-x-auto border-b border-[var(--fk-border-default)]"
     >
       {tabs.map((tab, index) => {
         const active = activeTab === tab.key;
@@ -250,7 +462,7 @@ export function WorkspaceTabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`fk-interactive relative inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fk-blue-600)] ${
+            className={`fk-interactive relative inline-flex h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fk-blue-600)] sm:px-3 ${
               active
                 ? "text-[var(--fk-text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--fk-blue-600)]"
                 : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
@@ -306,7 +518,7 @@ export function DataStateView({
     return (
       <Card flat>
         <div className="max-w-lg space-y-2.5 py-4">
-          <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">{emptyTitle}</h2>
+          <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">{emptyTitle}</h2>
           <p className="text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
             {emptyDescription}
           </p>
@@ -327,7 +539,7 @@ export function DataStateView({
       <div className="max-w-lg space-y-2.5 py-4" role="alert">
         <div className="flex items-center gap-2 text-[var(--fk-red-700)]">
           <IconAlert className="h-4 w-4 shrink-0" />
-          <h2 className="text-base font-semibold">Gagal memuat {title}</h2>
+          <h2 className="text-[15px] font-semibold">Gagal memuat {title}</h2>
         </div>
         <p className="text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
           {errorMessage}

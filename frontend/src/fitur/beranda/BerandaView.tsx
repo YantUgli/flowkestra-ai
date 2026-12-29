@@ -28,12 +28,22 @@ import {
 } from "@/komponen/DashboardCharts";
 import { DataTable } from "@/komponen/DataTable";
 import { TransitionLink } from "@/komponen/TransitionLink";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  MetricStrip,
+  PageHeader,
+  SectionHeader,
+  SegmentedControl,
+  StatusBanner,
+} from "@/komponen/ui";
 
 const RANGES: { key: DashboardRangeKey; label: string; caption: string }[] = [
   { key: "1d", label: "1 Hari", caption: "Antrean aktif hari ini" },
   { key: "7d", label: "7 Hari", caption: "Target draf campaign 7 hari" },
-  { key: "30d", label: "30 Hari", caption: "Campaign Desember (§8.3)" },
+  { key: "30d", label: "30 Hari", caption: "Rekap campaign Desember" },
   { key: "1y", label: "1 Tahun", caption: "Akumulasi tahun berjalan" },
 ];
 
@@ -55,7 +65,7 @@ export function BerandaView() {
     customers,
     evaluation,
     links,
-    onboardingDone,
+    profile,
     setOnboardingOpen,
     tasks,
     runCopilotPrompt,
@@ -254,7 +264,7 @@ export function BerandaView() {
           <>
             <TransitionLink
               href="/strategi"
-              className="fk-interactive inline-flex min-h-[44px] items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] sm:min-h-[36px]"
+              className="fk-interactive inline-flex h-10 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:h-9"
             >
               Strategi 4 Tahap
             </TransitionLink>
@@ -273,152 +283,93 @@ export function BerandaView() {
         }
       />
 
-      {!onboardingDone ? (
-        <div className="mb-5 flex flex-col gap-3 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[13px] text-[var(--fk-text-primary)]">
-            Profil bisnis belum dikonfirmasi. Lengkapi memori agar AI membaca produk dan batas diskon Anda.
-          </p>
-          <Button variant="primary" onClick={() => setOnboardingOpen(true)}>
-            Setup bisnis
-          </Button>
-        </div>
+      {profile.status !== "dikonfirmasi" ? (
+        <StatusBanner
+          tone="warning"
+          action={
+            <TransitionLink
+              href="/profil"
+              className="fk-interactive inline-flex h-8 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-amber-200)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+            >
+              Lengkapi profil
+            </TransitionLink>
+          }
+        >
+          Profil bisnis masih berstatus draf. Lengkapi dan konfirmasi profil agar AI memakai data produk serta batas diskon terbaru.
+        </StatusBanner>
       ) : null}
 
-      {/* Compact segmented period control + B2C/UMKM/B2B model switcher */}
+      {/* Uniform Segmented Controls */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="Rentang waktu data dashboard"
-          className="inline-flex rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-        >
-          {RANGES.map((range) => {
-            const active = dashboardRange === range.key;
-            return (
-              <button
-                key={range.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setDashboardRange(range.key)}
-                className={`fk-interactive min-h-[34px] whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium ${
-                  active
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                {range.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Rentang waktu data dashboard"
+          options={RANGES.map((r) => ({ key: r.key, label: r.label }))}
+          value={dashboardRange}
+          onChange={setDashboardRange}
+        />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Pilih model bisnis aktif"
-            className="inline-flex rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-          >
-            {(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => {
-              const active = modelBisnis === model;
-              return (
-                <button
-                  key={model}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setBusinessModel(model)}
-                  className={`fk-interactive min-h-[30px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-semibold ${
-                    active
-                      ? "bg-[var(--fk-blue-600)] text-white"
-                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                  }`}
-                >
-                  {BUSINESS_MODEL_META[model].singkat}
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-[var(--fk-text-secondary)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            label="Pilih model bisnis aktif"
+            size="sm"
+            options={(["b2c", "umkm", "b2b"] as BusinessModel[]).map((model) => ({
+              key: model,
+              label: BUSINESS_MODEL_META[model].singkat,
+            }))}
+            value={modelBisnis}
+            onChange={setBusinessModel}
+          />
+          <span className="text-xs text-[var(--fk-text-secondary)]">
             {activeRangeMeta.caption}
-          </p>
+          </span>
         </div>
       </div>
 
-      <p className="mb-4 text-xs text-[var(--fk-text-secondary)]">
-        <strong className="font-semibold text-[var(--fk-text-primary)]">
-          {BUSINESS_MODEL_META[modelBisnis].label}:
-        </strong>{" "}
-        {BUSINESS_MODEL_META[modelBisnis].fokusUtama}
-      </p>
-
-      {/* Asymmetric metric strip: 1 hero focus metric + 3 hairline-separated secondary values */}
-      <Card flat className="mb-5 p-0 sm:p-0">
-        <div className="grid divide-y divide-[var(--fk-border-default)] 2xl:grid-cols-12 2xl:divide-x 2xl:divide-y-0">
-          <div className="flex flex-col justify-center bg-[var(--fk-bg-highlight)] px-4 py-3.5 sm:px-5 2xl:col-span-5">
-            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-              {kpiSpec.heroLabel}
-            </p>
-            <p
-              className={`mt-1 whitespace-nowrap tracking-tight text-[var(--fk-text-primary)] ${
-                kpiSpec.isNumericHero
-                  ? "font-numeric text-2xl font-medium sm:text-[26px]"
-                  : "text-xl font-semibold"
-              }`}
-            >
-              {kpiSpec.heroValue}
-            </p>
-            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-              {kpiSpec.heroNote}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 2xl:col-span-7">
-            {kpiSpec.metrics.map((metric) => (
-              <div key={metric.label} className="flex flex-col justify-center px-4 py-3.5 sm:px-5">
-                <p className="whitespace-nowrap text-xs font-medium text-[var(--fk-text-secondary)]">
-                  {metric.label}
-                </p>
-                <p className="font-numeric mt-1 whitespace-nowrap text-xl font-medium text-[var(--fk-text-primary)]">
-                  {metric.value}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-                  {metric.note}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Card>
+      {/* Unified KPI Metric Strip */}
+      <MetricStrip
+        className="mb-5"
+        items={[
+          {
+            label: kpiSpec.heroLabel,
+            value: kpiSpec.heroValue,
+            note: kpiSpec.heroNote,
+            tone: "highlight",
+          },
+          ...kpiSpec.metrics.map((metric) => ({
+            label: metric.label,
+            value: metric.value,
+            note: metric.note,
+          })),
+        ]}
+      />
 
       {/* Library-powered Analytics Grid (Recharts) */}
-      <div className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="mb-6 grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                {trendResult.title}
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                {trendResult.subtitle}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-[var(--fk-text-secondary)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: "var(--fk-chart-series-1)" }}
-                />
-                {dashboardRange === "1d" ? "Follow-up" : "Klik WA"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: "var(--fk-chart-series-2)" }}
-                />
-                {dashboardRange === "1d" ? "Tugas" : "Pesanan"}
-              </span>
-            </div>
-          </div>
+          <SectionHeader
+            title={trendResult.title}
+            description={trendResult.subtitle}
+            actions={
+              <div className="flex items-center gap-3 text-[11px] text-[var(--fk-text-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: "var(--fk-chart-series-1)" }}
+                  />
+                  {dashboardRange === "1d" ? "Follow-up" : "Klik WA"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: "var(--fk-chart-series-2)" }}
+                  />
+                  {dashboardRange === "1d" ? "Tugas" : "Pesanan"}
+                </span>
+              </div>
+            }
+          />
 
           <TrendAreaChart
             data={trendResult.points}
@@ -428,28 +379,24 @@ export function BerandaView() {
         </Card>
 
         <Card className="min-w-0">
-          <div className="mb-3 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                Capaian vs target funnel (%)
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                Garis putus-putus menandai target 100% per tahap.
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              className="min-h-[30px] shrink-0 px-2 py-1 text-xs sm:min-h-[30px]"
-              onClick={() =>
-                runCopilotPrompt(
-                  "/",
-                  "Analisis bottleneck capaian 30 hari dashboard",
-                )
-              }
-            >
-              Analisis AI
-            </Button>
-          </div>
+          <SectionHeader
+            title="Capaian vs target funnel (%)"
+            description="Garis putus-putus menandai target 100% per tahap."
+            actions={
+              <Button
+                variant="ghost"
+                className="min-h-[30px] shrink-0 px-2 py-1 text-xs sm:min-h-[30px]"
+                onClick={() =>
+                  runCopilotPrompt(
+                    "/",
+                    "Analisis bottleneck capaian 30 hari dashboard",
+                  )
+                }
+              >
+                Analisis AI
+              </Button>
+            }
+          />
 
           <FunnelTargetBarChart data={funnelData} />
 

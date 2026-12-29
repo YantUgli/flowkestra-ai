@@ -284,7 +284,7 @@ export function BriefView() {
     <>
       <PageHeader
         title="Brief Campaign"
-        description="Pilih produk dari katalog (mengikuti baseline batas diskon produk), susun brief lewat chat AI, lalu ajukan ke Owner."
+        description="Susun brief bersama AI berdasarkan katalog produk dan batas diskon perusahaan."
         actions={
           activeTab === "brief" ? (
             <>
@@ -294,14 +294,7 @@ export function BriefView() {
                 onClick={() => (editMode ? setEditMode(false) : openEditor())}
               >
                 <IconPencil className="h-3.5 w-3.5" />
-                <span>{editMode ? "Lihat ringkasan" : "Sunting brief"}</span>
-              </Button>
-              <Button
-                variant="ai"
-                disabled={!isKreatif || isBriefLocked}
-                onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
-              >
-                <span>Isi anggaran AI</span>
+                <span>{editMode ? "Ringkasan" : "Sunting"}</span>
               </Button>
               {isBriefLocked ? (
                 <Button variant="primary" disabled={!isKreatif} onClick={handleNewVersion}>
@@ -327,8 +320,8 @@ export function BriefView() {
             ? [{ key: "brief", label: "Brief Campaign" }]
             : [
                 { key: "brief", label: "Brief Campaign" },
-                { key: "landing", label: "Landing Page AI (Usulan)" },
-                { key: "brandkit", label: "Brand Kit & Aset (Usulan)" },
+                { key: "landing", label: "Landing Page AI" },
+                { key: "brandkit", label: "Brand Kit & Aset" },
               ]
         }
       />
@@ -360,41 +353,38 @@ export function BriefView() {
         </div>
       ) : null}
 
-      {/* Campaign switcher + creator + version tabs */}
-      <Card flat className="mb-4 p-3.5 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="brief-campaign-select" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
-              Campaign:
-            </label>
-            <select
-              id="brief-campaign-select"
-              value={activeCampaignId}
-              onChange={(e) => {
-                selectCampaign(e.target.value);
-                setEditMode(false);
-                setErrorText(null);
-              }}
-              className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
-            >
-              {campaigns.map((camp) => (
-                <option key={camp.id} value={camp.id}>
-                  {camp.nama} ({camp.status})
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="secondary"
-              className="min-h-[34px] gap-1 px-2.5 text-xs sm:min-h-[32px]"
-              onClick={() => setShowNewCampaignForm((prev) => !prev)}
-            >
-              <IconPlus className="h-3.5 w-3.5" />
-              Buat campaign baru
-            </Button>
-          </div>
+      {/* Compact unified context toolbar */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            id="brief-campaign-select"
+            aria-label="Pilih campaign"
+            value={activeCampaignId}
+            onChange={(e) => {
+              selectCampaign(e.target.value);
+              setEditMode(false);
+              setErrorText(null);
+            }}
+            className="fk-select font-medium"
+          >
+            {campaigns.map((camp) => (
+              <option key={camp.id} value={camp.id}>
+                {camp.nama} ({camp.status})
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="secondary"
+            onClick={() => setShowNewCampaignForm((prev) => !prev)}
+          >
+            <IconPlus className="h-3.5 w-3.5" />
+            Campaign baru
+          </Button>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0.5"
+            className="inline-flex flex-wrap gap-0.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-[3px]"
             role="tablist"
             aria-label="Versi brief"
           >
@@ -410,9 +400,9 @@ export function BriefView() {
                     setActiveBriefIndex(idx);
                     setEditMode(false);
                   }}
-                  className={`fk-interactive inline-flex min-h-[28px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium ${
+                  className={`fk-interactive inline-flex h-[28px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium ${
                     active
-                      ? "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-primary)]"
+                      ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-control)]"
                       : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
                   }`}
                 >
@@ -422,12 +412,21 @@ export function BriefView() {
               );
             })}
           </div>
+          <Button
+            variant="ai"
+            disabled={!isKreatif || isBriefLocked}
+            onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
+          >
+            Isi anggaran AI
+          </Button>
         </div>
+      </div>
 
-        {showNewCampaignForm ? (
+      {showNewCampaignForm ? (
+        <Card flat className="mb-4 p-3 sm:p-3.5">
           <form
             onSubmit={handleCreateCampaign}
-            className="mt-3 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-3 sm:flex-row"
+            className="flex flex-col gap-2 sm:flex-row sm:items-center"
           >
             <input
               type="text"
@@ -435,23 +434,22 @@ export function BriefView() {
               value={newCampaignName}
               onChange={(e) => setNewCampaignName(e.target.value)}
               placeholder="Nama campaign baru (opsional, mis. Toner Februari)"
-              className="min-h-[36px] flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px]"
+              className="fk-input flex-1"
             />
-            <div className="flex gap-1.5">
-              <Button type="submit" variant="primary" className="min-h-[36px] px-3 text-xs sm:min-h-[34px]">
-                Buat brief v1 kosong
+            <div className="flex shrink-0 gap-2">
+              <Button type="submit" variant="primary">
+                Buat brief kosong
               </Button>
               <Button
                 variant="secondary"
-                className="min-h-[36px] px-3 text-xs sm:min-h-[34px]"
                 onClick={() => setShowNewCampaignForm(false)}
               >
                 Batal
               </Button>
             </div>
           </form>
-        ) : null}
-      </Card>
+        </Card>
+      ) : null}
 
       {isBriefLocked ? (
         <div
@@ -493,11 +491,11 @@ export function BriefView() {
         <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
             <div>
-              <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
+              <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">
                 {brief.isi.nama_campaign ?? "Draf brief"}
               </h2>
               <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                Versi {brief.versi} · {brief.id}
+                Versi {brief.versi} · Batas diskon {brief.hitungan.batas_diskon_persen}%
               </p>
             </div>
             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
@@ -856,7 +854,7 @@ export function BriefView() {
                     rel="noopener noreferrer"
                     className="mt-1 inline-block text-[11px] font-medium text-[var(--fk-blue-700)] underline underline-offset-2"
                   >
-                    {item.sumber}
+                    {item.sumber.replace(/\s*\(Sintetis Demo\)/gi, "")}
                   </a>
                 </div>
               ))}

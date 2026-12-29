@@ -251,7 +251,7 @@ export function WhatsappGatewayPanel({
             <p className="text-[11px] leading-relaxed text-[var(--fk-text-secondary)]">
               Catatan: integrasi di browser ini masih simulasi UI lokal (belum terhubung ke server Docker nyata).
               API tidak resmi berbasis Baileys berisiko pembatasan nomor jika dipakai untuk spam; selalu gunakan
-              persetujuan manusia (NFR-01) dan kontak opt-in.
+              persetujuan manusia dan kontak yang telah memberi izin.
             </p>
           </div>
 

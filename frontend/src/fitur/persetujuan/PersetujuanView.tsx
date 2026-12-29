@@ -11,7 +11,6 @@ import {
 } from "@/api/mock";
 import { calculateQuotationTotals } from "@/api/roleModules";
 import { useAppState } from "@/komponen/AppContext";
-import { IconCheck } from "@/komponen/icons";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -171,8 +170,8 @@ export function PersetujuanView() {
             ? [{ key: "brief", label: "Persetujuan Brief" }]
             : [
                 { key: "brief", label: "Persetujuan Brief" },
-                { key: "antrean", label: "Antrean Lintas Divisi (Usulan)", count: crossQueueCount },
-                { key: "automasi", label: "Aturan Automasi (Usulan)" },
+                { key: "antrean", label: "Antrean Divisi", count: crossQueueCount },
+                { key: "automasi", label: "Automasi" },
               ]
         }
       />
@@ -413,48 +412,15 @@ export function PersetujuanView() {
         </div>
       ) : (
       <>
-      {/* Automatic Rule Inspection Strip */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {[
-          {
-            label: `Diskon ${brief.isi.diskon_persen ?? 0}% ≤ batas ${brief.hitungan.batas_diskon_persen}%`,
-            ok:
-              brief.isi.diskon_persen === null ||
-              brief.isi.diskon_persen <= brief.hitungan.batas_diskon_persen,
-          },
-          {
-            label: brief.isi.anggaran_rupiah ? "Anggaran terisi" : "Anggaran belum diisi",
-            ok: Boolean(brief.isi.anggaran_rupiah && brief.isi.anggaran_rupiah > 0),
-          },
-          {
-            label: brief.hitungan.bisa_diajukan ? "Isian wajib lengkap" : "Masih ada isian kosong",
-            ok: brief.hitungan.bisa_diajukan,
-          },
-        ].map((rule) => (
-          <span
-            key={rule.label}
-            className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-xs font-medium ${
-              rule.ok
-                ? "border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)]"
-                : "border-[var(--fk-red-200)] bg-[var(--fk-red-50)] text-[var(--fk-red-700)]"
-            }`}
-          >
-            {rule.ok ? <IconCheck className="h-3 w-3" /> : <span aria-hidden="true">!</span>}
-            <span>{rule.label}</span>
-          </span>
-        ))}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Single compact toolbar combining campaign switcher + version tabs + readiness */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="persetujuan-campaign-select" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
-            Campaign:
-          </label>
           <select
             id="persetujuan-campaign-select"
+            aria-label="Pilih campaign"
             value={activeCampaignId}
             onChange={(e) => selectCampaign(e.target.value)}
-            className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
+            className="fk-select font-medium"
           >
             {campaigns.map((camp) => (
               <option key={camp.id} value={camp.id}>
@@ -462,37 +428,53 @@ export function PersetujuanView() {
               </option>
             ))}
           </select>
-        </div>
-        <p className="text-xs text-[var(--fk-text-secondary)]">
-          Saat versi baru disetujui, versi sebelumnya otomatis menjadi Digantikan dan aset belum terpakai menjadi Kedaluwarsa.
-        </p>
-      </div>
 
-      <div
-        className="mb-5 inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-        role="tablist"
-        aria-label="Versi brief"
-      >
-        {briefs.map((item, index) => {
-          const active = index === activeBriefIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveBriefIndex(index)}
-              className={`fk-interactive inline-flex min-h-[34px] items-center gap-2 rounded-[6px] px-3 text-[13px] font-medium ${
-                active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              <span className="font-numeric">v{item.versi}</span>
-              <span>{BRIEF_STATUS_META[item.status].label}</span>
-            </button>
-          );
-        })}
+          <div
+            className="inline-flex flex-wrap gap-0.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-[3px]"
+            role="tablist"
+            aria-label="Versi brief"
+          >
+            {briefs.map((item, index) => {
+              const active = index === activeBriefIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveBriefIndex(index)}
+                  className={`fk-interactive inline-flex h-[28px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium ${
+                    active
+                      ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-control)]"
+                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                  }`}
+                >
+                  <span className="font-numeric">v{item.versi}</span>
+                  <span>{BRIEF_STATUS_META[item.status].label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            {
+              label: `Diskon ${brief.isi.diskon_persen ?? 0}%/${brief.hitungan.batas_diskon_persen}%`,
+              ok:
+                brief.isi.diskon_persen === null ||
+                brief.isi.diskon_persen <= brief.hitungan.batas_diskon_persen,
+            },
+            {
+              label: brief.hitungan.bisa_diajukan ? "Siap diputuskan" : "Belum lengkap",
+              ok: brief.hitungan.bisa_diajukan,
+            },
+          ].map((rule) => (
+            <Badge key={rule.label} tone={rule.ok ? "growth" : "alert"}>
+              {rule.label}
+            </Badge>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-6">
@@ -556,13 +538,13 @@ export function PersetujuanView() {
           </Card>
         ) : null}
         <Card>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
             <div>
-              <h2 className="text-xl font-bold text-[var(--fk-text-primary)]">
+              <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">
                 {brief.isi.nama_campaign ?? "Draf brief"}
               </h2>
               <p className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                Versi {brief.versi} · {brief.id}
+                Versi {brief.versi} · Batas diskon {brief.hitungan.batas_diskon_persen}%
               </p>
             </div>
             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
@@ -624,10 +606,10 @@ export function PersetujuanView() {
         </Card>
 
         <Card flat>
-          <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
+          <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">
             Keputusan Owner
           </h2>
-          <p className="mt-1 text-sm text-[var(--fk-text-secondary)]">
+          <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
             Catatan wajib diisi saat meminta revisi atau menolak (maksimal 1.000 karakter).
           </p>
 

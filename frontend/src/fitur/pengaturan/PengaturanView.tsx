@@ -6,7 +6,6 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
-  type KeyboardEvent,
 } from "react";
 import { MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { searchRagSnippets } from "@/api/settingsRag";
@@ -24,6 +23,7 @@ import {
   Card,
   DataStateView,
   PageHeader,
+  WorkspaceTabs,
 } from "@/komponen/ui";
 
 type SettingsTabKey = "setup" | "rag" | "koneksi";
@@ -80,7 +80,6 @@ export function PengaturanView() {
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<SettingsTabKey>("setup");
-  const tabRefs = useRef<Partial<Record<SettingsTabKey, HTMLButtonElement | null>>>({});
 
   /* RAG Sandbox query state */
   const [ragQuery, setRagQuery] = useState("aturan promo diskon");
@@ -156,22 +155,6 @@ export function PengaturanView() {
         />
       </>
     );
-  }
-
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let nextIndex = index;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % SETTINGS_TABS.length;
-    else if (event.key === "ArrowLeft")
-      nextIndex = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = SETTINGS_TABS.length - 1;
-    else return;
-
-    event.preventDefault();
-    const targetTab = SETTINGS_TABS[nextIndex];
-    if (!targetTab) return;
-    setActiveTab(targetTab.key);
-    tabRefs.current[targetTab.key]?.focus();
   }
 
   function handleOpenConnect(item: ChannelIntegrationItem) {
@@ -275,38 +258,13 @@ export function PengaturanView() {
         }
       />
 
-      {/* Accessible single-row scrollable tablist */}
-      <div
-        role="tablist"
-        aria-label="Kategori pengaturan"
-        className="fk-scroll mb-6 flex gap-1 overflow-x-auto border-b border-[var(--fk-border-default)]"
-      >
-        {SETTINGS_TABS.map((tab, idx) => {
-          const selected = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              ref={(el) => {
-                tabRefs.current[tab.key] = el;
-              }}
-              id={`tab-${tab.key}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setActiveTab(tab.key)}
-              onKeyDown={(e) => handleTabKeyDown(e, idx)}
-              className={`relative min-h-[44px] shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-semibold transition-colors ${
-                selected
-                  ? "text-[var(--fk-blue-700)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-[var(--fk-blue-600)] after:content-['']"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <WorkspaceTabs
+        idPrefix="settings"
+        label="Kategori pengaturan"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={SETTINGS_TABS}
+      />
 
       {/* Tab 1: Setup AI & Feature Tour */}
       <div

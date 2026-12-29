@@ -144,7 +144,7 @@ export function TrendAreaChart({
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
-          margin={{ top: 8, right: 34, left: -14, bottom: 0 }}
+          margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
         >
           <CartesianGrid
             stroke="var(--fk-chart-grid)"
@@ -155,7 +155,7 @@ export function TrendAreaChart({
             dataKey="label"
             axisLine={false}
             tickLine={false}
-            padding={{ left: 4, right: 10 }}
+            padding={{ left: 6, right: 12 }}
             tick={{
               fill: "var(--fk-chart-axis)",
               fontSize: 11,
@@ -163,11 +163,25 @@ export function TrendAreaChart({
             }}
           />
           <YAxis
+            yAxisId="left"
             axisLine={false}
             tickLine={false}
             allowDecimals={false}
             tick={{
-              fill: "var(--fk-chart-axis)",
+              fill: "var(--fk-chart-series-1)",
+              fontSize: 11,
+              fontFamily: "var(--font-jetbrains-mono), monospace",
+            }}
+          />
+          <YAxis
+            yAxisId="right"
+            orientation="right"
+            axisLine={false}
+            tickLine={false}
+            allowDecimals={false}
+            width={34}
+            tick={{
+              fill: "var(--fk-chart-series-2)",
               fontSize: 11,
               fontFamily: "var(--font-jetbrains-mono), monospace",
             }}
@@ -181,9 +195,11 @@ export function TrendAreaChart({
             }
           />
           <Area
+            yAxisId="left"
             type="monotone"
             dataKey="klikWa"
             name={seriesOneLabel}
+            isAnimationActive={false}
             stroke="var(--fk-chart-series-1)"
             strokeWidth={2}
             fill="var(--fk-chart-series-1)"
@@ -191,13 +207,15 @@ export function TrendAreaChart({
             activeDot={{ r: 4, strokeWidth: 0, fill: "var(--fk-chart-series-1)" }}
           />
           <Area
+            yAxisId="right"
             type="monotone"
             dataKey="order"
             name={seriesTwoLabel}
+            isAnimationActive={false}
             stroke="var(--fk-chart-series-2)"
             strokeWidth={2}
             fill="var(--fk-chart-series-2)"
-            fillOpacity={0.1}
+            fillOpacity={0.12}
             activeDot={{ r: 4, strokeWidth: 0, fill: "var(--fk-chart-series-2)" }}
           />
         </AreaChart>
@@ -247,13 +265,14 @@ export function FunnelTargetBarChart({
             vertical={false}
           />
           <XAxis
-            dataKey="label"
+            dataKey="tahap"
             interval={0}
             axisLine={false}
             tickLine={false}
             tick={{
               fill: "var(--fk-chart-axis)",
-              fontSize: 11,
+              fontSize: 12,
+              fontWeight: 500,
             }}
           />
           <YAxis
@@ -273,10 +292,16 @@ export function FunnelTargetBarChart({
           />
           <ReferenceLine
             y={100}
-            stroke="var(--fk-border-strong)"
-            strokeDasharray="4 3"
+            stroke="var(--fk-chart-ref)"
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
           />
-          <Bar dataKey="capaianPersen" radius={[4, 4, 0, 0]} maxBarSize={56}>
+          <Bar
+            dataKey="capaianPersen"
+            isAnimationActive={false}
+            radius={[6, 6, 0, 0]}
+            maxBarSize={56}
+          >
             {data.map((entry) => {
               const fill =
                 entry.status === "tercapai"

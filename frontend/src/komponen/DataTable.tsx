@@ -80,7 +80,7 @@ export function DataTable<TData>({
               value={globalFilter ?? ""}
               onChange={(event) => setGlobalFilter(event.target.value)}
               placeholder={searchPlaceholder}
-              className="min-h-[38px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] py-1.5 pl-8 pr-3 text-[13px] text-[var(--fk-text-primary)] placeholder:text-[var(--fk-text-secondary)] focus:border-[var(--fk-blue-600)] focus:bg-[var(--fk-bg-card)]"
+              className="fk-input w-full pl-9 pr-3 placeholder:text-[var(--fk-text-secondary)]"
             />
           </div>
         ) : (
@@ -101,7 +101,7 @@ export function DataTable<TData>({
                   rows.map((r) => exportRow(r.original)),
                 )
               }
-              className="fk-interactive inline-flex min-h-[34px] items-center gap-1.5 rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] disabled:opacity-50"
+              className="fk-interactive inline-flex h-10 items-center gap-1.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] disabled:opacity-50 sm:h-9"
             >
               <IconDownload className="h-3.5 w-3.5 shrink-0" />
               <span>Ekspor CSV</span>
@@ -115,7 +115,7 @@ export function DataTable<TData>({
       </span>
 
       <div
-        className="fk-table-region rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]"
+        className="fk-table-region rounded-[var(--fk-radius-card)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-card)]"
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
@@ -145,7 +145,7 @@ export function DataTable<TData>({
                       key={header.id}
                       scope="col"
                       aria-sort={ariaSort}
-                      className="px-4 py-2.5 text-left font-medium whitespace-nowrap first:pl-4 last:pr-4"
+                      className="px-3.5 py-2.5 text-left font-medium whitespace-nowrap first:pl-4 last:pr-4"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -204,7 +204,7 @@ export function DataTable<TData>({
                       <td
                         key={cell.id}
                         data-label={headerText}
-                        className="px-4 py-3 align-middle text-[var(--fk-text-primary)] first:pl-4 last:pr-4"
+                        className="px-3.5 py-2.5 align-middle text-[var(--fk-text-primary)] first:pl-4 last:pr-4"
                       >
                         {flexRender(
                           cell.column.columnDef.cell,

@@ -145,8 +145,8 @@ export function buildPeriodTrendSeries(
   const weekOrders = allocateIntegerTotal(recordedOrders, weekOrderWeights);
   const labels = ["Minggu 1", "Minggu 2", "Minggu 3", "Minggu 4"];
   return {
-    title: "Distribusi klik WA & pesanan per minggu (30 hari)",
-    subtitle: "Diturunkan dari total campaign tercatat §8.3 agar jumlahnya cocok 100%.",
+    title: "Klik WA & pesanan per minggu (30 hari)",
+    subtitle: "Total disesuaikan 100% dengan rekap campaign Desember.",
     isDerivedBreakdown: true,
     totalClicks: recordedClicks,
     totalOrders: recordedOrders,

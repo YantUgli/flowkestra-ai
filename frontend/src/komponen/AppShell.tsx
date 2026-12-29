@@ -146,12 +146,12 @@ function NavRow({
         title={collapsed ? item.label : undefined}
         aria-label={collapsed ? item.label : undefined}
         aria-current={isActive ? "page" : undefined}
-        className={`fk-interactive flex min-h-[38px] items-center rounded-[8px] text-[13px] ${
+        className={`fk-interactive relative flex h-[36px] items-center rounded-[8px] text-[13px] ${
           collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
         } ${
           isActive
-            ? "bg-[var(--fk-bg-sidebar-elevated)] font-semibold text-[var(--fk-text-sidebar-active)]"
-            : "font-medium text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+            ? "bg-[var(--fk-bg-sidebar-elevated)] font-semibold text-[var(--fk-text-sidebar-active)] before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--fk-blue-600)]"
+            : "font-medium text-[var(--fk-text-sidebar)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-primary)]"
         }`}
       >
         <Icon className="h-[17px] w-[17px] shrink-0" weight={isActive ? "fill" : "regular"} />
@@ -759,7 +759,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const rightSheetRef = useRef<HTMLDivElement>(null);
   const rightTriggerRef = useRef<HTMLButtonElement>(null);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
-  const [desktopAiOpen, setDesktopAiOpen] = useState(true);
+  const [desktopAiOpen, setDesktopAiOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [addBusinessOpen, setAddBusinessOpen] = useState(false);
   const [adminAiOpen, setAdminAiOpen] = useState(false);
@@ -1126,7 +1126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <aside
         className={`fixed inset-y-0 left-0 z-20 hidden border-r border-[var(--fk-border-default)] bg-[var(--fk-bg-sidebar)] transition-[width] duration-150 lg:block ${
-          sidebarCollapsed ? "lg:w-[64px]" : "lg:w-[224px] xl:w-[236px]"
+          sidebarCollapsed ? "lg:w-[60px]" : "lg:w-[220px]"
         }`}
       >
         <SidebarContent
@@ -1151,7 +1151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[300px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block lg:w-[312px] xl:w-[348px]"
+          className="fixed inset-y-0 right-0 z-20 hidden w-[312px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block xl:w-[332px]"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"
@@ -1178,8 +1178,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div
         className={`flex min-h-[100svh] min-w-0 flex-col transition-[padding] duration-150 ${
-          sidebarCollapsed ? "lg:pl-[64px]" : "lg:pl-[224px] xl:pl-[236px]"
-        } ${desktopAiOpen ? "md:pr-[300px] lg:pr-[312px] xl:pr-[348px]" : ""}`}
+          sidebarCollapsed ? "lg:pl-[60px]" : "lg:pl-[220px]"
+        } ${desktopAiOpen ? "md:pr-[312px] xl:pr-[332px]" : ""}`}
       >
         <header className="fk-safe-top sticky top-0 z-10 flex min-h-[52px] items-center justify-between gap-3 border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-topbar)] px-4 pb-1.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
@@ -1212,11 +1212,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setCommandOpen(true)}
               aria-label="Buka pencarian cepat (Ctrl K)"
-              className="fk-interactive inline-flex min-h-[36px] items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-[13px] text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
+              className="fk-interactive inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] text-[var(--fk-text-secondary)] hover:border-[var(--fk-border-strong)] hover:text-[var(--fk-text-primary)]"
             >
               <IconSearch className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Cari...</span>
-              <kbd className="font-numeric hidden rounded-[4px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1 py-0.5 text-[10px] font-medium text-[var(--fk-text-secondary)] sm:inline">
+              <span className="hidden sm:inline">Cari halaman atau aksi...</span>
+              <kbd className="font-numeric hidden rounded-[4px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--fk-text-secondary)] sm:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -1229,7 +1229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={openRightDrawer}
               aria-expanded={rightDrawerOpen}
               aria-label="Buka Asisten AI"
-              className="fk-interactive inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--fk-blue-600)] px-2.5 text-[13px] font-medium text-white hover:bg-[#1d4ed8] md:hidden"
+              className="fk-interactive inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] bg-[var(--fk-blue-600)] px-3 text-[13px] font-medium text-white hover:bg-[#1d4ed8] md:hidden"
             >
               <IconPanelRight className="h-4 w-4 shrink-0" />
               <span>AI</span>
@@ -1240,20 +1240,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               data-tour-target="topbar-ai-toggle"
               onClick={() => setDesktopAiOpen((prev) => !prev)}
               aria-expanded={desktopAiOpen}
-              aria-label={desktopAiOpen ? "Tutup Asisten AI" : "Buka Asisten AI"}
-              className={`fk-interactive hidden min-h-[36px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border px-2.5 text-[13px] font-medium md:inline-flex ${
+              aria-pressed={desktopAiOpen}
+              aria-label="Asisten AI"
+              className={`fk-interactive hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border px-3 text-[13px] font-medium md:inline-flex ${
                 desktopAiOpen
-                  ? "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)]"
-                  : "border-transparent bg-[var(--fk-blue-600)] text-white hover:bg-[#1d4ed8]"
+                  ? "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
+                  : "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)]"
               }`}
             >
               <IconPanelRight className="h-4 w-4 shrink-0" />
-              <span>{desktopAiOpen ? "Tutup AI" : "Asisten AI"}</span>
+              <span>Asisten AI</span>
               <kbd
-                className={`font-numeric rounded-[4px] px-1 py-0.5 text-[10px] font-medium ${
+                className={`font-numeric rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium ${
                   desktopAiOpen
-                    ? "border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]"
-                    : "bg-white/20 text-white"
+                    ? "border border-[var(--fk-blue-200)] bg-[var(--fk-bg-card)] text-[var(--fk-blue-700)]"
+                    : "border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]"
                 }`}
               >
                 Ctrl I
@@ -1265,7 +1266,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="fk-main-canvas mx-auto w-full max-w-[1160px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6"
+          className="fk-main-canvas mx-auto w-full max-w-[1160px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-7 sm:py-6"
         >
           {children}
         </main>
