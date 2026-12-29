@@ -56,7 +56,7 @@ export const metadata: Metadata = {
 };
 
 const COLOR_SCHEME_INIT_SCRIPT =
-  'try{var m=localStorage.getItem("fk-color-scheme");if(m==="light"||m==="dark"){var e=document.querySelector(\'meta[name="color-scheme"]\');if(e)e.setAttribute("content",m);document.documentElement.setAttribute("data-theme",m);document.documentElement.style.colorScheme=m;}}catch(t){}';
+  'try{var m=localStorage.getItem("fk-color-scheme");if(m==="light"||m==="dark"){var e=document.querySelector(\'meta[name="color-scheme"]\');if(e)e.setAttribute("content",m);document.documentElement.setAttribute("data-theme",m);document.documentElement.style.colorScheme=m;}var mt=localStorage.getItem("fk-motion-mode");var sr=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;document.documentElement.setAttribute("data-motion",mt==="full"?"full":mt==="reduced"?"reduced":(sr?"reduced":"full"));}catch(t){}';
 
 export default function RootLayout({
   children,

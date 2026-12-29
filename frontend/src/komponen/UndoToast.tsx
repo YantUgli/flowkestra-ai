@@ -65,7 +65,7 @@ function ToastCard({
         transform: `translate3d(0, ${pose.translateY}px, 0) scale(${pose.scale})`,
         transformOrigin: "bottom center",
       }}
-      className="fk-toast-root fk-toast-enter pointer-events-auto col-start-1 row-start-1 flex items-center justify-between gap-3 overflow-hidden rounded-[10px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-2.5 text-[13px] text-[#F8FAFC] shadow-[var(--fk-shadow-float)] transition-[transform,opacity] duration-[200ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+      className="fk-motion-safe fk-toast-root fk-toast-enter pointer-events-auto col-start-1 row-start-1 flex items-center justify-between gap-3 overflow-hidden rounded-[10px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-2.5 text-[13px] text-[#F8FAFC] shadow-[var(--fk-shadow-float)] transition-[transform,opacity] duration-[220ms] ease-[var(--fk-ease-flow)]"
     >
       <p className="min-w-0 leading-snug">{message}</p>
       <div className="flex shrink-0 items-center gap-1.5">

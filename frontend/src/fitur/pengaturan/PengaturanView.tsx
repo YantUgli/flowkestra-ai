@@ -23,6 +23,7 @@ import {
   Card,
   DataStateView,
   PageHeader,
+  SegmentedControl,
   WorkspaceTabs,
 } from "@/komponen/ui";
 
@@ -61,6 +62,10 @@ export function PengaturanView() {
     onboardingDone,
     mvpFocusMode,
     toggleMvpFocusMode,
+    motionPreference,
+    motionEnabled,
+    systemReducedMotion,
+    setMotionPreference,
     setOnboardingOpen,
     startFeatureTour,
     ragSettings,
@@ -291,6 +296,33 @@ export function PengaturanView() {
               >
                 {mvpFocusMode ? "Aktif (MVP saja)" : "Aktifkan Mode Fokus"}
               </Button>
+            </div>
+          </Card>
+
+          <Card flat>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  Mode Animasi &amp; Gerak
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                  {systemReducedMotion
+                    ? "Perangkat Anda saat ini menonaktifkan animasi sistem. Pilih Animasi Penuh bila ingin tetap melihat efek gerak di dalam aplikasi."
+                    : `Status aktif: ${motionEnabled ? "Animasi penuh" : "Gerak dikurangi"}.`}
+                </p>
+              </div>
+              <SegmentedControl
+                label="Pilih mode animasi aplikasi"
+                size="sm"
+                className="shrink-0 sm:flex-nowrap"
+                options={[
+                  { key: "system" as const, label: "Ikuti OS" },
+                  { key: "full" as const, label: "Animasi Penuh" },
+                  { key: "reduced" as const, label: "Kurangi Gerak" },
+                ]}
+                value={motionPreference}
+                onChange={setMotionPreference}
+              />
             </div>
           </Card>
 

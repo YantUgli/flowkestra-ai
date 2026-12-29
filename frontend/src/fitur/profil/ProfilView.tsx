@@ -7,6 +7,7 @@ import type { BusinessModel } from "@/api/types";
 import { getMissingMandatoryProfileFields } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil, IconPlus, IconTrash } from "@/komponen/icons";
+import { CollapsibleRow } from "@/komponen/motionPrimitives";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -48,6 +49,7 @@ export function ProfilView() {
   const [newProdPrice, setNewProdPrice] = useState("");
   const [newProdCap, setNewProdCap] = useState("15");
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [deletingProdIds, setDeletingProdIds] = useState<string[]>([]);
   const [extractUrl, setExtractUrl] = useState(profile.url_halaman || "/brand-contoh");
   const [editProdDraft, setEditProdDraft] = useState({
     nama: "",
@@ -124,6 +126,20 @@ export function ProfilView() {
       return;
     }
     setErrorText(null);
+  }
+
+  function requestDeleteProduct(id: string) {
+    if (products.length <= 1) {
+      setErrorText("Minimal satu produk wajib tersisa.");
+      return;
+    }
+    setDeletingProdIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
+  function finishDeleteProduct(id: string) {
+    setDeletingProdIds((prev) => prev.filter((item) => item !== id));
+    const res = deleteProduct(id);
+    if (!res.ok) setErrorText(res.error ?? "Produk tidak dapat dihapus.");
   }
 
   function handleSaveProduct(event: FormEvent, id: string) {
@@ -311,8 +327,14 @@ export function ProfilView() {
         <div className="divide-y divide-[var(--fk-border-default)] text-[13px]">
           {products.map((prod) => {
             const isEditingProd = editingProdId === prod.id;
+            const isDeletingProd = deletingProdIds.includes(prod.id);
             return (
-              <div key={prod.id} className="py-3 first:pt-1">
+              <CollapsibleRow
+                key={prod.id}
+                deleting={isDeletingProd}
+                onCollapsed={() => finishDeleteProduct(prod.id)}
+              >
+                <div className="py-3 first:pt-1">
                 {isEditingProd ? (
                   <form
                     onSubmit={(e) => handleSaveProduct(e, prod.id)}
@@ -395,17 +417,15 @@ export function ProfilView() {
                         disabled={!isOwner || products.length <= 1}
                         aria-label={`Hapus produk ${prod.nama}`}
                         className="min-h-[32px] px-2 text-xs text-[var(--fk-red-700)] hover:bg-[var(--fk-red-50)] sm:min-h-[30px]"
-                        onClick={() => {
-                          const res = deleteProduct(prod.id);
-                          if (!res.ok) setErrorText(res.error ?? "Produk tidak dapat dihapus.");
-                        }}
+                        onClick={() => requestDeleteProduct(prod.id)}
                       >
                         <IconTrash className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
                 )}
-              </div>
+                </div>
+              </CollapsibleRow>
             );
           })}
         </div>

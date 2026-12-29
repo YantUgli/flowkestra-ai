@@ -1,12 +1,88 @@
 "use client";
 
 import { flushSync } from "react-dom";
+import { resolveMotionEnabled, type MotionPreference } from "./motionPhysics.ts";
 
 export type ThemePreference = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "fk-color-scheme";
 export const THEME_CHANGE_EVENT = "fk-theme-change";
+export const MOTION_STORAGE_KEY = "fk-motion-mode";
+export const MOTION_CHANGE_EVENT = "fk-motion-change";
+
+export function subscribeMotionPreference(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === MOTION_STORAGE_KEY) {
+      syncMotionDataset(readStoredMotionPreference());
+      callback();
+    }
+  };
+  const onLocal = () => callback();
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(MOTION_CHANGE_EVENT, onLocal);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(MOTION_CHANGE_EVENT, onLocal);
+  };
+}
+
+export function subscribeSystemReducedMotion(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+export function readSystemReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function readStoredMotionPreference(): MotionPreference {
+  if (typeof window === "undefined") return "system";
+  try {
+    const raw = window.localStorage.getItem(MOTION_STORAGE_KEY);
+    if (raw === "full" || raw === "reduced") return raw;
+  } catch {
+    /* localStorage unavailable */
+  }
+  return "system";
+}
+
+export function persistMotionPreference(preference: MotionPreference): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (preference === "system") {
+      window.localStorage.removeItem(MOTION_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(MOTION_STORAGE_KEY, preference);
+    }
+  } catch {
+    /* ignore storage write error */
+  }
+}
+
+export function notifyMotionSubscribers(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(MOTION_CHANGE_EVENT));
+}
+
+export function syncMotionDataset(preference: MotionPreference): void {
+  if (typeof document === "undefined") return;
+  const enabled = resolveMotionEnabled(preference, readSystemReducedMotion());
+  document.documentElement.dataset.motion = enabled ? "full" : "reduced";
+}
+
+export function isAppMotionReduced(): boolean {
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.dataset.motion;
+    if (attr === "full") return false;
+    if (attr === "reduced") return true;
+  }
+  return readSystemReducedMotion();
+}
 
 export function subscribeThemePreference(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
@@ -132,7 +208,7 @@ export function runThemeCircularReveal({
     return;
   }
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduceMotion = isAppMotionReduced();
   const doc = document as Document & {
     startViewTransition?: (cb: () => void) => ViewTransitionLike;
   };

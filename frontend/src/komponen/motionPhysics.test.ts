@@ -6,6 +6,7 @@ import {
   computeFanOutTransform,
   computeRubberBandOffset,
   computeToastStackPose,
+  resolveMotionEnabled,
   splitOdometerTokens,
 } from "./motionPhysics.ts";
 
@@ -70,5 +71,12 @@ describe("motionPhysics pure helpers", () => {
     assert.equal(mid[5], " ");
     assert.equal(mid[8], "%");
     assert.equal(buildDecodeFrame("Omzet 10%", 1, 3), "Omzet 10%");
+  });
+
+  it("resolves motion preference overrides cleanly against OS reduced-motion", () => {
+    assert.equal(resolveMotionEnabled("system", false), true);
+    assert.equal(resolveMotionEnabled("system", true), false);
+    assert.equal(resolveMotionEnabled("full", true), true);
+    assert.equal(resolveMotionEnabled("reduced", false), false);
   });
 });

@@ -4,11 +4,13 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { IconCheck, IconChevronDown, IconTrash } from "./icons";
+import { isAppMotionReduced } from "./theme";
 import {
   buildDecodeFrame,
   computeCarouselDepthPose,
@@ -43,7 +45,7 @@ export function OdometerValue({
           const digitsAfter = tokens
             .slice(idx + 1)
             .filter((t) => t.kind === "digit").length;
-          const delayMs = digitsAfter * 18;
+          const delayMs = digitsAfter * 22;
           return (
             <span
               key={`d-${idx}`}
@@ -51,10 +53,12 @@ export function OdometerValue({
             >
               <span
                 className="fk-odo-track flex flex-col will-change-transform"
-                style={{
-                  transform: `translate3d(0, -${token.digit * 10}%, 0)`,
-                  transitionDelay: `${delayMs}ms`,
-                }}
+                style={
+                  {
+                    "--fk-odo-y": `-${token.digit * 10}%`,
+                    transitionDelay: `${delayMs}ms`,
+                  } as CSSProperties
+                }
               >
                 {DIGITS.map((d) => (
                   <span key={d} className="block h-[1.15em] leading-[1.15em]">
@@ -74,7 +78,7 @@ export function OdometerValue({
 export function TextDecode({
   text,
   className = "",
-  durationMs = 240,
+  durationMs = 360,
 }: {
   text: string;
   className?: string;
@@ -85,10 +89,7 @@ export function TextDecode({
   useEffect(() => {
     const node = spanRef.current;
     if (!node) return;
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion || text.length === 0) {
+    if (isAppMotionReduced() || text.length === 0) {
       node.textContent = text;
       return;
     }
@@ -192,7 +193,7 @@ export function AvatarFanOut({
               transform: `translate3d(${pose.x}px, ${pose.y}px, 0) rotate(${pose.rotateDeg}deg)`,
               transitionDelay: `${pose.delayMs}ms`,
             }}
-            className={`fk-pressable relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-semibold transition-[transform,background-color,border-color,color] duration-[210ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none ${
+            className={`fk-motion-safe fk-pressable relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-semibold transition-[transform,background-color,border-color,color] duration-[210ms] ease-[var(--fk-ease-flow)] ${
               isSelected
                 ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-600)] text-white"
                 : "border-[var(--fk-bg-card)] bg-[var(--fk-bg-highlight)] text-[var(--fk-text-primary)] hover:border-[var(--fk-blue-200)] hover:bg-[var(--fk-blue-50)] hover:text-[var(--fk-blue-700)]"
@@ -355,9 +356,7 @@ export function CollapsibleRow({
 
   useEffect(() => {
     if (!deleting || firedRef.current) return;
-    const reduceMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = isAppMotionReduced();
     const timer = window.setTimeout(() => {
       if (firedRef.current) return;
       firedRef.current = true;
@@ -438,7 +437,7 @@ export function DepthCarousel<T extends string>({
                   opacity: pose.opacity,
                   transform: `translate3d(${pose.translateXPct}%, 0, 0) rotateY(${pose.rotateYDeg}deg) scale(${pose.scale})`,
                 }}
-                className={`fk-pressable absolute w-[68%] max-w-[240px] rounded-[10px] border bg-[var(--fk-bg-card)] p-3 text-left transition-[transform,opacity,border-color,box-shadow] duration-[240ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none sm:w-[58%] ${
+                className={`fk-motion-safe fk-pressable absolute w-[68%] max-w-[240px] rounded-[10px] border bg-[var(--fk-bg-card)] p-3 text-left transition-[transform,opacity,border-color,box-shadow] duration-[240ms] ease-[var(--fk-ease-flow)] sm:w-[58%] ${
                   isCenter
                     ? "border-[var(--fk-blue-600)] shadow-[var(--fk-shadow-float)]"
                     : "border-[var(--fk-border-default)] shadow-[var(--fk-shadow-card)] hover:border-[var(--fk-border-strong)]"

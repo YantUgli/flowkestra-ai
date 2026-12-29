@@ -41,6 +41,8 @@ export function CommandMenu({
     resetDemo,
     resolvedTheme,
     themePreference,
+    motionPreference,
+    setMotionPreference,
     toggleTheme,
     setThemePreference,
   } = useAppState();
@@ -151,6 +153,16 @@ export function CommandMenu({
           ]
         : []),
       {
+        id: "act-motion-toggle",
+        group: "Aksi",
+        label:
+          motionPreference === "full"
+            ? "Kembalikan gerak ke pengaturan sistem"
+            : "Aktifkan animasi penuh di aplikasi",
+        run: () =>
+          setMotionPreference(motionPreference === "full" ? "system" : "full"),
+      },
+      {
         id: "act-mvp-focus",
         group: "Aksi",
         label: mvpFocusMode
@@ -174,12 +186,14 @@ export function CommandMenu({
     activeRole,
     businesses,
     mvpFocusMode,
+    motionPreference,
     onToggleAi,
     resetDemo,
     resolvedTheme,
     router,
     setActiveAgentId,
     setActiveRole,
+    setMotionPreference,
     setOnboardingOpen,
     startFeatureTour,
     setThemePreference,

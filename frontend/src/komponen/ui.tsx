@@ -296,7 +296,7 @@ export function SegmentedControl<T extends string>({
         ref={thumbRef}
         aria-hidden="true"
         style={{ opacity: 0 }}
-        className="pointer-events-none absolute left-0 top-0 z-0 rounded-[var(--fk-radius-inner)] bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-control)] transition-[transform,width,height,opacity] duration-[180ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+        className="fk-motion-safe pointer-events-none absolute left-0 top-0 z-0 rounded-[var(--fk-radius-inner)] bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-control)] transition-[transform,width,height,opacity] duration-[200ms] ease-[var(--fk-ease-flow)]"
       />
       {options.map((opt, index) => {
         const active = value === opt.key;
@@ -565,7 +565,7 @@ export function WorkspaceTabs<T extends string>({
         ref={indicatorRef}
         aria-hidden="true"
         style={{ opacity: 0 }}
-        className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-t-full bg-[var(--fk-blue-600)] transition-[transform,width,opacity] duration-[190ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+        className="fk-motion-safe pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-t-full bg-[var(--fk-blue-600)] transition-[transform,width,opacity] duration-[210ms] ease-[var(--fk-ease-flow)]"
       />
       {tabs.map((tab, index) => {
         const active = activeTab === tab.key;

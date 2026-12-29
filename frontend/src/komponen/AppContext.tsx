@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -111,18 +112,26 @@ import { buildAgenticStrategyAction } from "./StrategyAiAgent";
 import { formatDurationSeconds } from "./copilotMedia";
 import {
   computeNextThemePreference,
+  notifyMotionSubscribers,
   notifyThemeSubscribers,
+  persistMotionPreference,
   persistThemePreference,
+  readStoredMotionPreference,
   readStoredThemePreference,
   readSystemDark,
+  readSystemReducedMotion,
   resolveTheme,
   runThemeCircularReveal,
+  subscribeMotionPreference,
   subscribeSystemDark,
+  subscribeSystemReducedMotion,
   subscribeThemePreference,
   syncColorSchemeMeta,
+  syncMotionDataset,
   type ResolvedTheme,
   type ThemePreference,
 } from "./theme";
+import { resolveMotionEnabled, type MotionPreference } from "./motionPhysics";
 
 export interface ToastItem {
   id: string;
@@ -296,6 +305,10 @@ interface AppState {
   markSubscriptionExpired: (subscriptionId: string) => void;
   themePreference: ThemePreference;
   resolvedTheme: ResolvedTheme;
+  motionPreference: MotionPreference;
+  motionEnabled: boolean;
+  systemReducedMotion: boolean;
+  setMotionPreference: (pref: MotionPreference) => void;
   setThemePreference: (
     pref: ThemePreference,
     origin?: { x: number; y: number },
@@ -658,6 +671,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const resolvedTheme = resolveTheme(themePreference, systemDark);
 
+  const motionPreference = useSyncExternalStore(
+    subscribeMotionPreference,
+    readStoredMotionPreference,
+    () => "system" as const,
+  );
+  const systemReducedMotion = useSyncExternalStore(
+    subscribeSystemReducedMotion,
+    readSystemReducedMotion,
+    () => false,
+  );
+  const motionEnabled = resolveMotionEnabled(motionPreference, systemReducedMotion);
+
+  useEffect(() => {
+    syncMotionDataset(motionPreference);
+  }, [motionPreference, systemReducedMotion]);
+
   const setThemePreference = useCallback(
     (pref: ThemePreference, origin?: { x: number; y: number }) => {
       runThemeCircularReveal({
@@ -703,6 +732,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setToasts((prev) => [item, ...prev].slice(0, 3));
     },
     [nextId],
+  );
+
+  const setMotionPreference = useCallback(
+    (pref: MotionPreference) => {
+      persistMotionPreference(pref);
+      syncMotionDataset(pref);
+      notifyMotionSubscribers();
+      const label =
+        pref === "full"
+          ? "Animasi penuh diaktifkan di aplikasi."
+          : pref === "reduced"
+            ? "Gerak aplikasi dikurangi."
+            : "Mode gerak mengikuti pengaturan perangkat.";
+      pushToast(label);
+    },
+    [pushToast],
   );
 
   const updateActiveBusiness = useCallback(
@@ -5418,6 +5463,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markSubscriptionExpired,
       themePreference,
       resolvedTheme,
+      motionPreference,
+      motionEnabled,
+      systemReducedMotion,
+      setMotionPreference,
       setThemePreference,
       toggleTheme,
       viewMode,
@@ -5580,6 +5629,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reindexRagDocuments,
       resetDemo,
       resolvedTheme,
+      motionPreference,
+      motionEnabled,
+      systemReducedMotion,
+      setMotionPreference,
       runCopilotPrompt,
       sendMeetingMessage,
       sendRoleChat,

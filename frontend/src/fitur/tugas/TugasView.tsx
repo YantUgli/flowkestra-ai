@@ -167,7 +167,7 @@ export function TugasView() {
             className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--fk-bg-subtle)]"
           >
             <div
-              className="h-full rounded-full bg-[var(--fk-green-700)] transition-[width] duration-[var(--fk-dur-progress)] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+              className="fk-motion-safe h-full rounded-full bg-[var(--fk-green-700)] transition-[width] duration-[var(--fk-dur-progress)] ease-[var(--fk-ease-flow)]"
               style={{ width: `${pct}%` }}
             />
           </div>

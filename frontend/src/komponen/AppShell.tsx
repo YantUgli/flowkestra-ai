@@ -47,7 +47,7 @@ import { isPointInSafeTriangle } from "./safeTriangle";
 import { ThemeToggle } from "./ThemeToggle";
 import { TransitionLink } from "./TransitionLink";
 import { UndoToast } from "./UndoToast";
-import { Badge } from "./ui";
+import { Badge, Button, StatusBanner } from "./ui";
 
 interface NavItem {
   href: string;
@@ -756,8 +756,16 @@ function SidebarContent({
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { authSession, activeBusiness, signOutSession, setCommandOpen, setViewMode } =
-    useAppState();
+  const {
+    authSession,
+    activeBusiness,
+    signOutSession,
+    setCommandOpen,
+    setViewMode,
+    motionPreference,
+    systemReducedMotion,
+    setMotionPreference,
+  } = useAppState();
 
   const leftDialogRef = useRef<HTMLDialogElement>(null);
   const leftScrollerRef = useRef<HTMLDivElement>(null);
@@ -1116,7 +1124,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="fk-main-canvas mx-auto w-full max-w-[1120px] min-w-0 flex-1 px-4 py-6 outline-none sm:px-8 sm:py-8"
           >
-            {children}
+            {systemReducedMotion && motionPreference === "system" ? (
+              <StatusBanner
+                tone="info"
+                action={
+                  <Button
+                    variant="primary"
+                    className="h-8 px-3 text-xs sm:h-8"
+                    onClick={() => setMotionPreference("full")}
+                  >
+                    Aktifkan animasi di aplikasi
+                  </Button>
+                }
+              >
+                Animasi Windows sedang nonaktif sehingga gerak aplikasi dijeda otomatis.
+              </StatusBanner>
+            ) : null}
+            <div key={pathname} className="fk-route-enter">
+              {children}
+            </div>
           </main>
         </div>
 
@@ -1279,7 +1305,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="fk-main-canvas mx-auto w-full max-w-[1160px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-7 sm:py-6"
         >
-          {children}
+          {systemReducedMotion && motionPreference === "system" ? (
+            <StatusBanner
+              tone="info"
+              action={
+                <Button
+                  variant="primary"
+                  className="h-8 px-3 text-xs sm:h-8"
+                  onClick={() => setMotionPreference("full")}
+                >
+                  Aktifkan animasi di aplikasi
+                </Button>
+              }
+            >
+              Animasi Windows sedang nonaktif sehingga gerak aplikasi dijeda otomatis.
+            </StatusBanner>
+          ) : null}
+          <div key={pathname} className="fk-route-enter">
+            {children}
+          </div>
         </main>
       </div>
 

@@ -1,3 +1,14 @@
+export type MotionPreference = "system" | "full" | "reduced";
+
+export function resolveMotionEnabled(
+  preference: MotionPreference,
+  systemReduced: boolean,
+): boolean {
+  if (preference === "full") return true;
+  if (preference === "reduced") return false;
+  return !systemReduced;
+}
+
 export type OdometerToken =
   | { kind: "digit"; digit: number }
   | { kind: "static"; char: string };
