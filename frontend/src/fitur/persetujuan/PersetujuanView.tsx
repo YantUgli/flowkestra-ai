@@ -32,6 +32,9 @@ export function PersetujuanView() {
   const {
     activeRole,
     setActiveRole,
+    campaigns,
+    activeCampaignId,
+    selectCampaign,
     briefs,
     activeBriefIndex,
     setActiveBriefIndex,
@@ -163,8 +166,8 @@ export function PersetujuanView() {
         onChange={setActiveTab}
         tabs={[
           { key: "brief", label: "Persetujuan Brief" },
-          { key: "antrean", label: "Antrean Lintas Divisi", count: crossQueueCount },
-          { key: "automasi", label: "Aturan Automasi" },
+          { key: "antrean", label: "Antrean Lintas Divisi (Usulan)", count: crossQueueCount },
+          { key: "automasi", label: "Aturan Automasi (Usulan)" },
         ]}
       />
 
@@ -434,6 +437,29 @@ export function PersetujuanView() {
             <span>{rule.label}</span>
           </span>
         ))}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="persetujuan-campaign-select" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
+            Campaign:
+          </label>
+          <select
+            id="persetujuan-campaign-select"
+            value={activeCampaignId}
+            onChange={(e) => selectCampaign(e.target.value)}
+            className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
+          >
+            {campaigns.map((camp) => (
+              <option key={camp.id} value={camp.id}>
+                {camp.nama} ({camp.status})
+              </option>
+            ))}
+          </select>
+        </div>
+        <p className="text-xs text-[var(--fk-text-secondary)]">
+          Saat versi baru disetujui, versi sebelumnya otomatis menjadi Digantikan dan aset belum terpakai menjadi Kedaluwarsa.
+        </p>
       </div>
 
       <div

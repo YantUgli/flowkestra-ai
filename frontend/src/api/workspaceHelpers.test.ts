@@ -4,8 +4,11 @@ import {
   buildCsvString,
   calculateUnitEconomics,
   evaluateCaptionGuardrails,
+  formatAuditTimestamp,
+  getMissingMandatoryProfileFields,
   parseNumericRupiah,
   parseOrderCsvText,
+  SAMPLE_ORDER_CSV_85,
 } from "./workspaceHelpers.ts";
 
 describe("workspace business helpers (finance, guardrails, csv)", () => {
@@ -83,5 +86,42 @@ describe("workspace business helpers (finance, guardrails, csv)", () => {
     const csv = buildCsvString(["Nama", "Catatan"], [["=SUM(A1)", 'Halo "Tim"']]);
     assert.match(csv, /"'=SUM\(A1\)"/);
     assert.match(csv, /"Halo ""Tim"""/);
+  });
+
+  it("parses §8.5 CSV format with dedup, §7.3 segmentation, and promo revenue summary", () => {
+    const res = parseOrderCsvText(SAMPLE_ORDER_CSV_85, "contoh-85.csv");
+    assert.equal(res.ok, true);
+    assert.ok(res.report);
+    assert.equal(res.report.duplikatDilewati, 1);
+    assert.equal(res.report.orderTersimpan, 6);
+    assert.equal(res.report.pelangganTanpaIzin, 1);
+    const glow = res.report.promoSummary.find((p) => p.kodePromo === "GLOW10");
+    assert.ok(glow);
+    assert.equal(glow.jumlahOrder, 4);
+    assert.equal(glow.totalOmzet, 580500);
+    const budi = res.customers.find((c) => c.nama === "Budi");
+    assert.equal(budi?.segmen, "data_kurang");
+    const sari = res.customers.find((c) => c.nama === "Sari");
+    assert.equal(sari?.segmen, "perlu_manusia");
+  });
+
+  it("formats WIB audit timestamps and validates mandatory profile fields", () => {
+    const ts = formatAuditTimestamp(new Date("2026-12-29T02:15:00Z"));
+    assert.equal(ts, "29 Des 2026, 09:15 WIB");
+
+    const missing = getMissingMandatoryProfileFields(
+      {
+        status: "draf",
+        versi: 1,
+        diperbarui_oleh: null,
+        url_halaman: "",
+        bagian: [
+          { kunci: "nama", label: "Nama perusahaan", nilai: "Brand A", sumber: "Owner", wajib: true },
+          { kunci: "no_wa", label: "Nomor WhatsApp", nilai: "Belum diisi", sumber: "Menunggu", wajib: true },
+        ],
+      },
+      [],
+    );
+    assert.deepEqual(missing, ["Nomor WhatsApp", "Daftar produk & baseline batas diskon"]);
   });
 });

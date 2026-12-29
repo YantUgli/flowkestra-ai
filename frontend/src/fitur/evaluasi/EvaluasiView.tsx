@@ -21,6 +21,7 @@ export function EvaluasiView() {
   const {
     activeBusiness,
     activeRole,
+    campaigns,
     links,
     addLink,
     deleteLink,
@@ -35,24 +36,37 @@ export function EvaluasiView() {
   const [tujuanDraft, setTujuanDraft] = useState<"whatsapp" | "halaman">("whatsapp");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const defaultEvalCamp =
+    campaigns.find((c) => c.evaluation.selesai)?.id ?? campaigns[0]?.id ?? "";
+  const [selectedCampId, setSelectedCampId] = useState(defaultEvalCamp);
+
+  const activeCamp =
+    campaigns.find((c) => c.id === selectedCampId) ??
+    campaigns.find((c) => c.evaluation.selesai) ??
+    campaigns[0];
+  const activeEval = activeCamp?.evaluation ?? evaluation;
 
   const canManageLinks = activeRole === "marketing" || activeRole === "owner";
   const isOwner = activeRole === "owner";
 
   const funnelData = useMemo(
-    () => buildFunnelComparisonData(activeBusiness),
-    [activeBusiness],
+    () =>
+      buildFunnelComparisonData({
+        ...activeBusiness,
+        evaluation: activeEval,
+      }),
+    [activeBusiness, activeEval],
   );
 
-  const tofuHasil = evaluation.tahap.find((t) => t.tahap === "TOFU")?.hasil ?? 0;
-  const mofuHasil = evaluation.tahap.find((t) => t.tahap === "MOFU")?.hasil ?? 0;
-  const bofuHasil = evaluation.tahap.find((t) => t.tahap === "BOFU")?.hasil ?? 0;
+  const tofuHasil = activeEval.tahap.find((t) => t.tahap === "TOFU")?.hasil ?? 0;
+  const mofuHasil = activeEval.tahap.find((t) => t.tahap === "MOFU")?.hasil ?? 0;
+  const bofuHasil = activeEval.tahap.find((t) => t.tahap === "BOFU")?.hasil ?? 0;
 
   const tofuToMofuPct =
     tofuHasil > 0 ? ((mofuHasil / tofuHasil) * 100).toFixed(2) : "0.00";
   const mofuToBofuPct =
     mofuHasil > 0 ? ((bofuHasil / mofuHasil) * 100).toFixed(1) : "0.0";
-  const aov = bofuHasil > 0 ? Math.round(evaluation.omzet / bofuHasil) : 0;
+  const aov = bofuHasil > 0 ? Math.round(activeEval.omzet / bofuHasil) : 0;
 
   const linkColumns = useMemo<ColumnDef<CampaignLinkItem, unknown>[]>(
     () => [
@@ -177,15 +191,29 @@ export function EvaluasiView() {
     <>
       <PageHeader
         title="Tautan & Evaluasi"
-        description="Rasio konversi funnel, nilai rata-rata pesanan (AOV), dan daftar tautan pelacakan per kanal."
+        description="Rasio konversi funnel, nilai rata-rata pesanan (AOV), saran evaluasi AI, dan tautan pelacakan per kanal."
         actions={
-          <Button
-            variant="ai"
-            disabled={!isOwner}
-            onClick={generateEvaluationSummary}
-          >
-            Buat ringkasan AI
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pilih campaign untuk evaluasi"
+              value={activeCamp?.id ?? ""}
+              onChange={(e) => setSelectedCampId(e.target.value)}
+              className="min-h-[36px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
+            >
+              {campaigns.map((camp) => (
+                <option key={camp.id} value={camp.id}>
+                  {camp.nama} ({camp.evaluation.selesai ? "Selesai" : camp.status})
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="ai"
+              disabled={!isOwner}
+              onClick={() => generateEvaluationSummary(activeCamp?.id)}
+            >
+              Buat ringkasan AI
+            </Button>
+          </div>
         }
       />
 
@@ -230,7 +258,7 @@ export function EvaluasiView() {
               {formatRupiah(aov)}
             </p>
             <p className="font-numeric mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
-              Omzet {formatRupiah(evaluation.omzet)} / {formatNumberId(bofuHasil)} order
+              Omzet {formatRupiah(activeEval.omzet)} / {formatNumberId(bofuHasil)} order
             </p>
           </div>
         </div>
@@ -242,10 +270,10 @@ export function EvaluasiView() {
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
               <div>
                 <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                  Target vs hasil campaign Desember (%)
+                  Target vs hasil {activeCamp?.nama ?? "campaign"} (%)
                 </h2>
                 <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                  {evaluation.campaign_id} · Status: Selesai
+                  {activeEval.campaign_id} · Status: {activeEval.selesai ? "Selesai" : "Berjalan"}
                 </p>
               </div>
             </div>
@@ -253,7 +281,7 @@ export function EvaluasiView() {
             <FunnelTargetBarChart data={funnelData} heightClass="h-[220px]" />
 
             <div className="mt-4 divide-y divide-[var(--fk-border-default)] border-t border-[var(--fk-border-default)]">
-              {evaluation.tahap.map((item) => {
+              {activeEval.tahap.map((item) => {
                 const meta = EVALUATION_STATUS_META[item.status];
                 const info = EVALUATION_STAGE_LABELS[item.ukuran];
                 return (
@@ -284,13 +312,13 @@ export function EvaluasiView() {
           <div className="space-y-4">
             <Card dark>
               <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Omzet campaign Desember
+                Omzet {activeCamp?.nama ?? "campaign"}
               </p>
               <p className="font-numeric mt-1.5 text-2xl font-medium text-[var(--fk-text-primary)]">
-                {formatRupiah(evaluation.omzet)}
+                {formatRupiah(activeEval.omzet)}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
-                Dihitung dari order berkode promo pada laporan evaluasi Desember.
+                Dihitung dari order berkode promo pada laporan evaluasi.
               </p>
             </Card>
 
@@ -298,14 +326,31 @@ export function EvaluasiView() {
               <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
                 Ringkasan evaluasi
               </h2>
-              {evaluation.penjelasan ? (
-                <p className="mt-2 text-[13px] leading-relaxed text-[var(--fk-text-primary)]">
-                  {evaluation.penjelasan}
-                </p>
+              {activeEval.penjelasan ? (
+                <div className="mt-2.5 space-y-3 text-[13px]">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fk-text-secondary)]">
+                      Penjelasan hasil
+                    </p>
+                    <p className="mt-1 leading-relaxed text-[var(--fk-text-primary)]">
+                      {activeEval.penjelasan}
+                    </p>
+                  </div>
+                  {activeEval.saran ? (
+                    <div className="border-t border-[var(--fk-border-default)] pt-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fk-text-secondary)]">
+                        Saran langkah berikutnya
+                      </p>
+                      <p className="mt-1 leading-relaxed text-[var(--fk-text-primary)]">
+                        {activeEval.saran}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
               ) : (
                 <p className="mt-2 text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
                   {isOwner
-                    ? "Klik Buat ringkasan AI di atas untuk menyusun penjelasan dari angka evaluasi."
+                    ? "Klik Buat ringkasan AI di atas untuk menyusun penjelasan dan saran langkah berikutnya dari angka evaluasi."
                     : "Ganti peran ke Owner untuk membuat ringkasan AI."}
                 </p>
               )}

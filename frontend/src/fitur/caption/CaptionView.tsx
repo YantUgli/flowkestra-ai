@@ -2,13 +2,14 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE } from "@/api/mock";
-import type { AssetItem } from "@/api/types";
+import type { AssetItem, BriefResponse } from "@/api/types";
 import {
   evaluateCaptionGuardrails,
   type CaptionPlatform,
 } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck, IconCopy } from "@/komponen/icons";
+import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
   Button,
@@ -49,6 +50,8 @@ const CAPTION_STEPS = [
 function CaptionWorkspacePanel({
   captionAsset,
   isMarketing,
+  hasApprovedBrief,
+  refBrief,
   briefDiskonPersen,
   kodePromo,
   kataTerlarangCsv,
@@ -61,6 +64,8 @@ function CaptionWorkspacePanel({
 }: {
   captionAsset: AssetItem;
   isMarketing: boolean;
+  hasApprovedBrief: boolean;
+  refBrief: BriefResponse | null;
   briefDiskonPersen: number | null;
   kodePromo: string | null;
   kataTerlarangCsv: string;
@@ -85,8 +90,18 @@ function CaptionWorkspacePanel({
         kodePromo,
         kataTerlarangCsv,
         platform,
+        brief: refBrief,
+        enforceApprovedBrief: true,
       }),
-    [briefDiskonPersen, kataTerlarangCsv, kodePromo, parsedDiscount, platform, textDraft],
+    [
+      briefDiskonPersen,
+      kataTerlarangCsv,
+      kodePromo,
+      parsedDiscount,
+      platform,
+      refBrief,
+      textDraft,
+    ],
   );
 
   function handleSubmit(event: FormEvent) {
@@ -209,6 +224,7 @@ function CaptionWorkspacePanel({
               variant="primary"
               disabled={
                 !isMarketing ||
+                !hasApprovedBrief ||
                 captionAsset.status === "ditahan" ||
                 captionAsset.status === "dipakai"
               }
@@ -218,7 +234,7 @@ function CaptionWorkspacePanel({
             </Button>
             <Button
               variant="secondary"
-              disabled={!isMarketing || captionAsset.status !== "disetujui"}
+              disabled={!isMarketing || !hasApprovedBrief || captionAsset.status !== "disetujui"}
               onClick={onMarkUsed}
             >
               Tandai sudah diunggah
@@ -365,7 +381,9 @@ export function CaptionView() {
   );
 
   const isMarketing = activeRole === "marketing";
-  const currentBrief = briefs[activeBriefIndex] ?? briefs[0];
+  const approvedBrief = briefs.find((b) => b.status === "disetujui") ?? null;
+  const currentBrief = approvedBrief ?? briefs[activeBriefIndex] ?? briefs[0] ?? null;
+  const hasApprovedBrief = Boolean(approvedBrief);
   const kataTerlarangCsv =
     profile.bagian.find((b) => b.kunci === "kata_terlarang")?.nilai ?? "";
 
@@ -398,7 +416,11 @@ export function CaptionView() {
       return { ok: false, error: "Diskon tidak valid." };
     }
     setErrorText(null);
-    updateCaption(isi, parsedDiscount);
+    const res = updateCaption(isi, parsedDiscount);
+    if (!res.ok) {
+      setErrorText(res.error ?? "Caption gagal diperiksa.");
+      return res;
+    }
     return { ok: true };
   }
 
@@ -424,15 +446,16 @@ export function CaptionView() {
   return (
     <>
       <PageHeader
-        title="Konten & Kalender Marketing"
-        description="Periksa caption terhadap aturan brief, atur jadwal konten lintas kanal, dan kelola kode promo dalam batas diskon."
+        title="Caption (TOFU)"
+        description="Caption diperiksa penuh terhadap aturan P-01 sampai P-08 dari brief yang disetujui Owner."
         actions={
           <Button
             variant="ai"
+            disabled={!isMarketing}
             onClick={() =>
               runCopilotPrompt(
                 "/caption",
-                "Perbaiki draf caption agar sesuai diskon campaign 10%",
+                "Perbaiki draf caption agar sesuai diskon campaign aktif",
               )
             }
           >
@@ -440,6 +463,23 @@ export function CaptionView() {
           </Button>
         }
       />
+
+      {!hasApprovedBrief ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-col gap-2 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-4 py-3 text-[13px] text-[var(--fk-text-primary)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>
+            <strong>Satu Acuan (BRIEF_BELUM_DISETUJUI):</strong> Brief campaign aktif belum disetujui Owner. Persetujuan dan unggah caption dikunci sementara.
+          </span>
+          <TransitionLink
+            href="/persetujuan"
+            className="shrink-0 text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
+          >
+            Buka Persetujuan Brief
+          </TransitionLink>
+        </div>
+      ) : null}
 
       <RoleNotice
         activeRole={activeRole}
@@ -454,10 +494,10 @@ export function CaptionView() {
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { key: "caption", label: "Caption & Guardrail" },
-          { key: "widget", label: "Widget & UTM" },
-          { key: "kalender", label: "Kalender Konten" },
-          { key: "promo", label: "Promo & Voucher" },
+          { key: "caption", label: "Caption (TOFU)" },
+          { key: "widget", label: "Widget & UTM (Usulan)" },
+          { key: "kalender", label: "Kalender Konten (Usulan)" },
+          { key: "promo", label: "Promo & Voucher (Usulan)" },
         ]}
       />
 
@@ -486,9 +526,11 @@ export function CaptionView() {
       ) : null}
 
       <CaptionWorkspacePanel
-        key={`${captionAsset.isi}|${captionAsset.diskon_persen}`}
+        key={`${captionAsset.id}|${captionAsset.isi}|${captionAsset.diskon_persen}|${currentBrief?.status ?? "none"}`}
         captionAsset={captionAsset}
         isMarketing={isMarketing}
+        hasApprovedBrief={hasApprovedBrief}
+        refBrief={currentBrief}
         briefDiskonPersen={currentBrief?.isi.diskon_persen ?? null}
         kodePromo={currentBrief?.isi.kode_promo ?? null}
         kataTerlarangCsv={kataTerlarangCsv}
@@ -500,7 +542,7 @@ export function CaptionView() {
         onAskAiFix={() =>
           runCopilotPrompt(
             "/caption",
-            "Perbaiki draf caption agar sesuai diskon campaign 10%",
+            "Perbaiki draf caption agar sesuai diskon campaign aktif",
           )
         }
       />

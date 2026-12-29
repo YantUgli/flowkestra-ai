@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { MOCK_ERROR_SAMPLE } from "@/api/mock";
+import { formatRupiah, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { BUSINESS_MODEL_META } from "@/api/roleModules";
 import type { BusinessModel } from "@/api/types";
+import { getMissingMandatoryProfileFields } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
-import { IconPencil } from "@/komponen/icons";
+import { IconPencil, IconPlus, IconTrash } from "@/komponen/icons";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function ProfilView() {
@@ -15,6 +16,10 @@ export function ProfilView() {
     modelBisnis,
     setBusinessModel,
     profile,
+    products,
+    addProduct,
+    updateProduct,
+    deleteProduct,
     toggleProfileConfirm,
     updateProfileField,
     setOnboardingOpen,
@@ -26,6 +31,16 @@ export function ProfilView() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const [newProdName, setNewProdName] = useState("");
+  const [newProdPrice, setNewProdPrice] = useState("");
+  const [newProdCap, setNewProdCap] = useState("15");
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [editProdDraft, setEditProdDraft] = useState({
+    nama: "",
+    hargaNormal: "",
+    batasDiskonPersen: "",
+  });
 
   if (viewMode !== "normal") {
     return (
@@ -56,10 +71,52 @@ export function ProfilView() {
   const filledCount = profile.bagian.filter(
     (b) => !b.nilai.startsWith("Belum diisi"),
   ).length;
+  const missingMandatory = getMissingMandatoryProfileFields(profile, products);
   const completenessPct =
     profile.bagian.length > 0
       ? Math.round((filledCount / profile.bagian.length) * 100)
       : 0;
+
+  function handleConfirmToggle() {
+    const res = toggleProfileConfirm();
+    if (!res.ok) {
+      setErrorText(res.error ?? "Profil belum dapat dikonfirmasi.");
+      return;
+    }
+    setErrorText(null);
+  }
+
+  function handleAddProduct(event: FormEvent) {
+    event.preventDefault();
+    const res = addProduct({
+      nama: newProdName,
+      hargaNormal: Number(newProdPrice.replace(/[^\d]/g, "")),
+      batasDiskonPersen: Number(newProdCap.replace(/[^\d]/g, "")),
+    });
+    if (!res.ok) {
+      setErrorText(res.error ?? "Gagal menambah produk.");
+      return;
+    }
+    setErrorText(null);
+    setNewProdName("");
+    setNewProdPrice("");
+    setNewProdCap("15");
+  }
+
+  function handleSaveProduct(event: FormEvent, id: string) {
+    event.preventDefault();
+    const res = updateProduct(id, {
+      nama: editProdDraft.nama,
+      hargaNormal: Number(editProdDraft.hargaNormal.replace(/[^\d]/g, "")),
+      batasDiskonPersen: Number(editProdDraft.batasDiskonPersen.replace(/[^\d]/g, "")),
+    });
+    if (!res.ok) {
+      setErrorText(res.error ?? "Gagal menyimpan perubahan produk.");
+      return;
+    }
+    setErrorText(null);
+    setEditingProdId(null);
+  }
 
   function handleStartEdit(kunci: string, currentVal: string) {
     setEditingKey(kunci);
@@ -106,7 +163,7 @@ export function ProfilView() {
             <Button
               variant={profile.status === "dikonfirmasi" ? "secondary" : "primary"}
               disabled={!isOwner}
-              onClick={toggleProfileConfirm}
+              onClick={handleConfirmToggle}
             >
               {profile.status === "dikonfirmasi"
                 ? "Kembalikan ke draf"
@@ -187,6 +244,168 @@ export function ProfilView() {
             style={{ width: `${completenessPct}%` }}
           />
         </div>
+        {profile.status !== "dikonfirmasi" && missingMandatory.length > 0 ? (
+          <p className="mt-2.5 text-xs font-medium text-[var(--fk-red-700)]">
+            Belum bisa dikonfirmasi. Kolom wajib kosong: {missingMandatory.join(", ")}.
+          </p>
+        ) : null}
+      </Card>
+
+      {/* Multi-Product Catalog & Per-Product Baseline Discount Cap */}
+      <Card className="mb-5">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Daftar Produk &amp; Baseline Batas Diskon
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+              Setiap produk memiliki harga normal dan batas diskon maksimal sendiri. Brief campaign Tim Kreatif tidak boleh melewati baseline produk yang dipilih.
+            </p>
+          </div>
+          <Badge tone="neutral">{products.length} produk</Badge>
+        </div>
+
+        <div className="divide-y divide-[var(--fk-border-default)] text-[13px]">
+          {products.map((prod) => {
+            const isEditingProd = editingProdId === prod.id;
+            return (
+              <div key={prod.id} className="py-3 first:pt-1">
+                {isEditingProd ? (
+                  <form
+                    onSubmit={(e) => handleSaveProduct(e, prod.id)}
+                    className="grid gap-2 sm:grid-cols-[1fr_140px_110px_auto]"
+                  >
+                    <input
+                      type="text"
+                      aria-label="Nama produk"
+                      value={editProdDraft.nama}
+                      onChange={(e) =>
+                        setEditProdDraft((p) => ({ ...p, nama: e.target.value }))
+                      }
+                      className="min-h-[36px] rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] px-2.5 text-[13px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      aria-label="Harga normal produk"
+                      value={editProdDraft.hargaNormal}
+                      onChange={(e) =>
+                        setEditProdDraft((p) => ({ ...p, hargaNormal: e.target.value }))
+                      }
+                      className="font-numeric min-h-[36px] rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] px-2.5 text-[13px]"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      aria-label="Baseline batas diskon persen"
+                      value={editProdDraft.batasDiskonPersen}
+                      onChange={(e) =>
+                        setEditProdDraft((p) => ({
+                          ...p,
+                          batasDiskonPersen: e.target.value,
+                        }))
+                      }
+                      className="font-numeric min-h-[36px] rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] px-2.5 text-[13px]"
+                    />
+                    <div className="flex gap-1.5">
+                      <Button type="submit" variant="primary" className="min-h-[34px] px-2.5 text-xs sm:min-h-[32px]">
+                        Simpan
+                      </Button>
+                      <Button variant="secondary" className="min-h-[34px] px-2.5 text-xs sm:min-h-[32px]" onClick={() => setEditingProdId(null)}>
+                        Batal
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[var(--fk-text-primary)]">
+                        {prod.nama}
+                      </p>
+                      <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                        Harga normal {formatRupiah(prod.hargaNormal)} · Baseline maks diskon{" "}
+                        <strong className="text-[var(--fk-text-primary)]">
+                          {prod.batasDiskonPersen}%
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        disabled={!isOwner}
+                        className="min-h-[32px] px-2 text-xs sm:min-h-[30px]"
+                        onClick={() => {
+                          setEditingProdId(prod.id);
+                          setEditProdDraft({
+                            nama: prod.nama,
+                            hargaNormal: String(prod.hargaNormal),
+                            batasDiskonPersen: String(prod.batasDiskonPersen),
+                          });
+                        }}
+                      >
+                        <IconPencil className="h-3.5 w-3.5" />
+                        Sunting
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={!isOwner || products.length <= 1}
+                        aria-label={`Hapus produk ${prod.nama}`}
+                        className="min-h-[32px] px-2 text-xs text-[var(--fk-red-700)] hover:bg-[var(--fk-red-50)] sm:min-h-[30px]"
+                        onClick={() => {
+                          const res = deleteProduct(prod.id);
+                          if (!res.ok) setErrorText(res.error ?? "Produk tidak dapat dihapus.");
+                        }}
+                      >
+                        <IconTrash className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <form
+          onSubmit={handleAddProduct}
+          className="mt-3 grid gap-2 border-t border-[var(--fk-border-default)] pt-3 sm:grid-cols-[1fr_140px_110px_auto]"
+        >
+          <input
+            type="text"
+            aria-label="Nama produk baru"
+            disabled={!isOwner}
+            value={newProdName}
+            onChange={(e) => setNewProdName(e.target.value)}
+            placeholder="Tambah produk baru..."
+            className="min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+          />
+          <input
+            type="number"
+            min={1000}
+            aria-label="Harga normal produk baru"
+            disabled={!isOwner}
+            value={newProdPrice}
+            onChange={(e) => setNewProdPrice(e.target.value)}
+            placeholder="Harga (Rp)"
+            className="font-numeric min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+          />
+          <input
+            type="number"
+            min={0}
+            max={100}
+            aria-label="Batas diskon produk baru persen"
+            disabled={!isOwner}
+            value={newProdCap}
+            onChange={(e) => setNewProdCap(e.target.value)}
+            placeholder="Maks %"
+            className="font-numeric min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] disabled:opacity-60"
+          />
+          <Button type="submit" variant="primary" disabled={!isOwner}>
+            <IconPlus className="h-3.5 w-3.5" />
+            Tambah
+          </Button>
+        </form>
       </Card>
 
       <Card className="mb-5 p-0 sm:p-0">

@@ -56,51 +56,50 @@ interface NavItem {
 
 const WORKSPACE_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", icon: IconHome },
-  { href: "/strategi", label: "Strategi", icon: IconCompass },
   { href: "/profil", label: "Profil Bisnis", icon: IconBuilding },
 ];
 
 const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   owner: [
-    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
+    { href: "/persetujuan", label: "Persetujuan Brief", icon: IconCheckShield },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
-    { href: "/finance", label: "Finance & Kas", icon: IconWallet },
     { href: "/riwayat", label: "Riwayat", icon: IconHistory },
   ],
   kreatif: [
-    { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
-    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
+    { href: "/brief", label: "Brief Campaign", icon: IconBrief },
+    { href: "/persetujuan", label: "Persetujuan Brief", icon: IconCheckShield },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   marketing: [
-    { href: "/caption", label: "Konten & Kalender", icon: IconCaption },
+    { href: "/caption", label: "Caption (TOFU)", icon: IconCaption },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
   ],
   sales: [
-    { href: "/penjualan", label: "CRM & Pipeline", icon: IconMessage },
+    { href: "/penjualan", label: "CRM & Pesan WA", icon: IconMessage },
     { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
-    { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
+    { href: "/brief", label: "Brief Campaign", icon: IconBrief },
   ],
   finance: [
     { href: "/finance", label: "Finance & Kas", icon: IconWallet },
     { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
-    { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
+    { href: "/persetujuan", label: "Persetujuan Brief", icon: IconCheckShield },
   ],
 };
 
-const ALL_ROUTE_ITEMS: NavItem[] = [
-  { href: "/brief", label: "Brief & Brand Kit", icon: IconBrief },
-  { href: "/persetujuan", label: "Pusat Persetujuan", icon: IconCheckShield },
+const MVP_ROUTE_ITEMS: NavItem[] = [
+  { href: "/brief", label: "Brief Campaign", icon: IconBrief },
+  { href: "/persetujuan", label: "Persetujuan Brief", icon: IconCheckShield },
   { href: "/tugas", label: "Tugas & Chat", icon: IconTasks },
-  { href: "/caption", label: "Konten & Kalender", icon: IconCaption },
-  { href: "/penjualan", label: "CRM & Pipeline", icon: IconMessage },
-  { href: "/finance", label: "Finance & Kas", icon: IconWallet },
+  { href: "/caption", label: "Caption (TOFU)", icon: IconCaption },
+  { href: "/penjualan", label: "CRM & Pesan WA", icon: IconMessage },
   { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
   { href: "/riwayat", label: "Riwayat", icon: IconHistory },
 ];
 
-const COLLAB_ITEMS: NavItem[] = [
+const EXPANSION_ITEMS: NavItem[] = [
+  { href: "/strategi", label: "Strategi", icon: IconCompass },
+  { href: "/finance", label: "Finance & Kas", icon: IconWallet },
   { href: "/meeting", label: "Meeting Tim", icon: IconUsers },
   { href: "/subagent", label: "Sub-Agent", icon: IconLayers },
   { href: "/pengaturan", label: "Pengaturan", icon: IconSettings },
@@ -108,18 +107,18 @@ const COLLAB_ITEMS: NavItem[] = [
 
 const PAGE_TITLES: Record<string, string> = {
   "/": "Dashboard",
-  "/strategi": "Strategi",
+  "/strategi": "Strategi (Ekspansi)",
   "/profil": "Profil Bisnis",
-  "/brief": "Brief & Brand Kit",
-  "/persetujuan": "Pusat Persetujuan",
+  "/brief": "Brief Campaign",
+  "/persetujuan": "Persetujuan Brief",
   "/tugas": "Tugas & Chat",
-  "/caption": "Konten & Kalender",
-  "/penjualan": "CRM & Pipeline",
+  "/caption": "Caption (TOFU)",
+  "/penjualan": "CRM & Pesan WA (BOFU)",
   "/evaluasi": "Evaluasi",
-  "/finance": "Finance & Kas",
-  "/meeting": "Meeting Tim",
-  "/subagent": "Sub-Agent",
-  "/pengaturan": "Pengaturan",
+  "/finance": "Finance & Kas (Ekspansi)",
+  "/meeting": "Meeting Tim (Ekspansi)",
+  "/subagent": "Sub-Agent (Ekspansi)",
+  "/pengaturan": "Pengaturan (Ekspansi)",
   "/admin": "Beranda Admin",
   "/masuk": "Masuk & Daftar",
   "/riwayat": "Riwayat",
@@ -421,35 +420,81 @@ function RoleFlyout({
           className="absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
         >
           <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-text-secondary)]">
-            Ganti peran
+            Peran MVP
           </p>
-          {accounts.map((acc) => {
-            const selected = acc.peran === activeRole;
-            return (
-              <button
-                key={acc.peran}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                onClick={() => {
-                  setActiveRole(acc.peran);
-                  setOpen(false);
-                }}
-                className={`fk-interactive flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
-                  selected
-                    ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-                }`}
-              >
-                <span className="truncate">{ROLE_META[acc.peran].label}</span>
-                {selected ? (
-                  <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
-                    ✓
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+          {accounts
+            .filter((acc) => !acc.usulan)
+            .map((acc) => {
+              const selected = acc.peran === activeRole;
+              return (
+                <button
+                  key={acc.peran}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setActiveRole(acc.peran);
+                    setOpen(false);
+                  }}
+                  className={`fk-interactive flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
+                    selected
+                      ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
+                      : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  }`}
+                >
+                  <span className="truncate">{ROLE_META[acc.peran].label}</span>
+                  {selected ? (
+                    <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
+                      ✓
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          <div className="my-1 border-t border-[var(--fk-border-default)]" />
+          <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-[var(--fk-text-secondary)]">
+            Usulan (Di luar MVP)
+          </p>
+          {accounts
+            .filter((acc) => Boolean(acc.usulan))
+            .map((acc) => {
+              const selected = acc.peran === activeRole;
+              return (
+                <button
+                  key={acc.peran}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setActiveRole(acc.peran);
+                    setOpen(false);
+                  }}
+                  className={`fk-interactive flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
+                    selected
+                      ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
+                      : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                  }`}
+                >
+                  <span className="truncate">{ROLE_META[acc.peran].label}</span>
+                  {selected ? (
+                    <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
+                      ✓
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          <TransitionLink
+            href="/masuk"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+            }}
+            className="fk-interactive flex min-h-[38px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+          >
+            Masuk / Beli paket (Usulan)
+          </TransitionLink>
           <div className="my-1 border-t border-[var(--fk-border-default)]" />
           <button
             type="button"
@@ -459,21 +504,10 @@ function RoleFlyout({
               onNavigate?.();
               setOnboardingOpen(true);
             }}
-            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+            className="fk-interactive flex min-h-[38px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
           >
             Setup profil bisnis
           </button>
-          <TransitionLink
-            href="/masuk"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onNavigate?.();
-            }}
-            className="fk-interactive flex min-h-[40px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-          >
-            Masuk / Beli paket
-          </TransitionLink>
           <button
             type="button"
             role="menuitem"
@@ -508,11 +542,15 @@ function SidebarContent({
 }) {
   const pathname = usePathname();
   const { activeRole } = useAppState();
+  const isOnExpansionRoute = EXPANSION_ITEMS.some((item) =>
+    pathname.startsWith(item.href),
+  );
   const [showOther, setShowOther] = useState(false);
+  const [showExpansion, setShowExpansion] = useState(isOnExpansionRoute);
 
   const roleItems = ROLE_NAV_ITEMS[activeRole];
   const roleHrefs = new Set(roleItems.map((item) => item.href));
-  const extraItems = ALL_ROUTE_ITEMS.filter((item) => !roleHrefs.has(item.href));
+  const extraItems = MVP_ROUTE_ITEMS.filter((item) => !roleHrefs.has(item.href));
 
   return (
     <div
@@ -581,7 +619,7 @@ function SidebarContent({
         <div>
           {collapsed ? null : (
             <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
-              Ruang Kerja
+              Inti MVP
             </p>
           )}
           <ul className="space-y-0.5">
@@ -624,8 +662,8 @@ function SidebarContent({
               >
                 <span>
                   {showOther
-                    ? "Tutup modul lain"
-                    : `Modul tim lain (${extraItems.length})`}
+                    ? "Tutup modul MVP lain"
+                    : `Modul MVP lain (${extraItems.length})`}
                 </span>
                 <span aria-hidden="true">{showOther ? "−" : "+"}</span>
               </button>
@@ -646,23 +684,47 @@ function SidebarContent({
           )}
         </div>
 
-        <div>
-          {collapsed ? null : (
-            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
-              Kolaborasi &amp; Sistem
-            </p>
+        <div className="border-t border-[var(--fk-border-default)] pt-3">
+          {collapsed ? (
+            <ul className="space-y-0.5">
+              {EXPANSION_ITEMS.map((item) => (
+                <NavRow
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  collapsed={collapsed}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </ul>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={showExpansion || isOnExpansionRoute}
+                onClick={() => setShowExpansion((prev) => !prev)}
+                className="fk-interactive flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+              >
+                <span>Ekspansi (Di luar MVP)</span>
+                <span aria-hidden="true">
+                  {showExpansion || isOnExpansionRoute ? "−" : "+"}
+                </span>
+              </button>
+              {showExpansion || isOnExpansionRoute ? (
+                <ul className="mt-1 space-y-0.5">
+                  {EXPANSION_ITEMS.map((item) => (
+                    <NavRow
+                      key={item.href}
+                      item={item}
+                      pathname={pathname}
+                      collapsed={collapsed}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </>
           )}
-          <ul className="space-y-0.5">
-            {COLLAB_ITEMS.map((item) => (
-              <NavRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </ul>
         </div>
       </nav>
 

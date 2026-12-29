@@ -1,4 +1,14 @@
-import type { CustomerItem, CustomerSegment } from "./types.ts";
+import { checkAsset } from "./assetChecker.ts";
+import type {
+  BriefResponse,
+  CsvImportReport,
+  CsvProblemRow,
+  CsvPromoSummaryItem,
+  CustomerItem,
+  CustomerSegment,
+  ProductCatalogItem,
+  ProfileMock,
+} from "./types.ts";
 
 export interface UnitEconomicsInput {
   hargaNormal: number;
@@ -20,6 +30,51 @@ export interface UnitEconomicsResult {
   projectedRevenue: number;
   projectedNetProfit: number | null;
   safeMaxDiscountPercent: number | null;
+}
+
+const ID_SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+export function formatAuditTimestamp(date: Date = new Date()): string {
+  // Format deterministik WIB (UTC+7)
+  const wibMs = date.getTime() + 7 * 3_600_000;
+  const wib = new Date(wibMs);
+  const dd = String(wib.getUTCDate()).padStart(2, "0");
+  const mon = ID_SHORT_MONTHS[wib.getUTCMonth()] ?? "Jan";
+  const yyyy = wib.getUTCFullYear();
+  const hh = String(wib.getUTCHours()).padStart(2, "0");
+  const mm = String(wib.getUTCMinutes()).padStart(2, "0");
+  return `${dd} ${mon} ${yyyy}, ${hh}:${mm} WIB`;
+}
+
+export function getMissingMandatoryProfileFields(
+  profile: ProfileMock,
+  products: ProductCatalogItem[],
+): string[] {
+  const missing: string[] = [];
+  for (const field of profile.bagian) {
+    if (!field.wajib) continue;
+    const val = field.nilai.trim();
+    if (!val || /^belum diisi/i.test(val)) {
+      missing.push(field.label);
+    }
+  }
+  if (products.length === 0) {
+    missing.push("Daftar produk & baseline batas diskon");
+  }
+  return missing;
 }
 
 export function parseNumericRupiah(raw: string): number | null {
@@ -107,11 +162,103 @@ export function evaluateCaptionGuardrails(input: {
   kodePromo: string | null;
   kataTerlarangCsv: string;
   platform: CaptionPlatform;
+  brief?: BriefResponse | null;
+  enforceApprovedBrief?: boolean;
 }): CaptionGuardrailResult {
   const text = input.isi ?? "";
   const lower = text.toLowerCase();
   const charCount = text.trim().length;
   const charLimit = PLATFORM_CHAR_LIMITS[input.platform];
+  const withinLimit = charCount > 0 && charCount <= charLimit;
+
+  if (input.brief) {
+    const violations = checkAsset({
+      jenis: "caption",
+      isi: text,
+      diskonPersen: input.diskonPersen,
+      brief: input.brief,
+      kataTerlarangCsv: input.kataTerlarangCsv,
+      enforceApprovedBrief: input.enforceApprovedBrief ?? false,
+    });
+    const byRule = (rule: string) => violations.filter((v) => v.aturan === rule);
+    const cleanCode = (input.kodePromo ?? "").trim();
+    const hasCode = !cleanCode || lower.includes(cleanCode.toLowerCase());
+
+    const checks: GuardrailCheckItem[] = [
+      {
+        id: "P-01",
+        label: "P-01 Diskon input sesuai brief",
+        pass: byRule("P-01").length === 0,
+        detail:
+          byRule("P-01")[0]?.pesan ?? `Sesuai (${input.diskonPersen}%)`,
+      },
+      {
+        id: "P-02",
+        label: "P-02 Persentase di teks sesuai",
+        pass: byRule("P-02").length === 0,
+        detail:
+          byRule("P-02")[0]?.pesan ?? "Persentase di teks cocok dengan diskon aset",
+      },
+      {
+        id: "P-03",
+        label: "P-03 Harga di teks sesuai brief",
+        pass: byRule("P-03").length === 0,
+        detail:
+          byRule("P-03")[0]?.pesan ?? "Tidak ada harga yang menyimpang",
+      },
+      {
+        id: "P-04",
+        label: "P-04 Kode promo konsisten",
+        pass: byRule("P-04").length === 0 && hasCode,
+        detail:
+          byRule("P-04")[0]?.pesan ??
+          (!cleanCode
+            ? "Brief belum menetapkan kode promo"
+            : hasCode
+              ? `Kode ${cleanCode} sesuai`
+              : `Tambahkan kode ${cleanCode}`),
+      },
+      {
+        id: "P-05",
+        label: "P-05 Tanggal sesuai periode",
+        pass: byRule("P-05").length === 0,
+        detail:
+          byRule("P-05")[0]?.pesan ?? "Tidak ada tanggal di luar periode campaign",
+      },
+      {
+        id: "P-06",
+        label: "P-06 Bebas kata terlarang",
+        pass: byRule("P-06").length === 0,
+        detail:
+          byRule("P-06")[0]?.pesan ?? "Tidak ada klaim terlarang terdeteksi",
+      },
+      {
+        id: "panjang_karakter",
+        label: `Batas karakter (${input.platform})`,
+        pass: withinLimit,
+        detail:
+          charCount === 0
+            ? "Teks caption masih kosong"
+            : `${charCount} / ${charLimit} karakter`,
+      },
+    ];
+
+    if (input.enforceApprovedBrief) {
+      checks.push({
+        id: "P-08",
+        label: "P-08 Brief acuan disetujui",
+        pass: byRule("P-08").length === 0,
+        detail: byRule("P-08")[0]?.pesan ?? "Brief aktif sudah disetujui Owner",
+      });
+    }
+
+    return {
+      checks,
+      charCount,
+      charLimit,
+      allPass: checks.every((c) => c.pass),
+    };
+  }
 
   const discountMatch =
     input.briefDiskonPersen === null ||
@@ -125,8 +272,6 @@ export function evaluateCaptionGuardrails(input: {
     .map((term) => term.trim().toLowerCase())
     .filter((term) => term.length >= 2 && !term.startsWith("belum diisi"));
   const hitForbidden = forbiddenTerms.filter((term) => lower.includes(term));
-
-  const withinLimit = charCount > 0 && charCount <= charLimit;
 
   const checks: GuardrailCheckItem[] = [
     {
@@ -199,9 +344,38 @@ function splitCsvLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
-export function parseOrderCsvText(csvText: string): {
+export const SAMPLE_ORDER_CSV_85 = [
+  "nomor,tanggal,nama,no_hp,boleh_dihubungi,produk,jumlah,total,kode_promo,dikomplain",
+  "ORD-1001,2026-10-01,Dewi,080000000101,ya,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+  "ORD-1002,2026-11-02,Dewi,080000000101,ya,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+  "ORD-1003,2026-11-23,Dewi,080000000101,ya,Serum Contoh 30 ml,2,232200,GLOW10,tidak",
+  "ORD-1004,2026-08-10,Budi,080000000102,ya,Toner Hydrating 100 ml,1,85500,TONER10,tidak",
+  "ORD-1005,2026-12-20,Sari,080000000103,ya,Serum Contoh 30 ml,1,129000,,ya",
+  "ORD-1006,2026-12-18,Andi,080000000104,tidak,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+  "ORD-1003,2026-11-23,Dewi,080000000101,ya,Serum Contoh 30 ml,2,232200,GLOW10,tidak",
+].join("\n");
+
+function parseMoneyCell(raw: string): number | null {
+  const cleaned = raw.trim().replace(/[^0-9]/g, "");
+  if (!cleaned) return null;
+  const val = Number(cleaned);
+  return Number.isFinite(val) && val >= 0 ? Math.round(val) : null;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function parseOrderCsvText(
+  csvText: string,
+  fileName = "order.csv",
+): {
   ok: boolean;
   customers: Omit<CustomerItem, "id">[];
+  report?: CsvImportReport;
   error?: string;
 } {
   const lines = csvText
@@ -215,7 +389,7 @@ export function parseOrderCsvText(csvText: string): {
     return {
       ok: false,
       customers: [],
-      error: "CSV minimal harus memuat baris header dan 1 baris data pelanggan.",
+      error: "CSV minimal harus memuat baris header dan 1 baris data order.",
     };
   }
 
@@ -234,73 +408,199 @@ export function parseOrderCsvText(csvText: string): {
       error: "Kolom wajib 'nama' tidak ditemukan pada header CSV.",
     };
   }
-  const izinIdx = headers.findIndex((h) => h.includes("izin"));
-  const komplainIdx = headers.findIndex((h) => h.includes("komplain"));
+  const nomorIdx = headers.findIndex((h) => h === "nomor" || h.includes("no_order"));
   const tanggalIdx = headers.findIndex((h) => h.includes("tanggal") || h.includes("tgl"));
+  const hpIdx = headers.findIndex((h) => h.includes("hp") || h.includes("wa") || h.includes("telp"));
+  const izinIdx = headers.findIndex(
+    (h) => h.includes("boleh_dihubungi") || h.includes("izin"),
+  );
   const produkIdx = headers.findIndex((h) => h.includes("produk"));
+  const totalIdx = headers.findIndex((h) => h.includes("total") || h.includes("omzet"));
+  const kodeIdx = headers.findIndex((h) => h.includes("kode_promo") || h === "kode");
+  const komplainIdx = headers.findIndex((h) => h.includes("komplain"));
 
+  const isRichFormat = nomorIdx >= 0 || totalIdx >= 0 || kodeIdx >= 0;
   const nowMs = Date.parse("2026-12-28T00:00:00Z");
-  const parsed: Omit<CustomerItem, "id">[] = [];
+
+  const seenDedup = new Set<string>();
+  const bermasalah: CsvProblemRow[] = [];
+  const promoMap = new Map<string, { count: number; total: number }>();
+
+  interface CustomerAgg {
+    nama: string;
+    bolehDihubungi: boolean;
+    adaKomplain: boolean;
+    produkTerakhir: string;
+    orderDates: number[];
+    dateLabels: string[];
+  }
+  const customerMap = new Map<string, CustomerAgg>();
+
+  let duplikatDilewati = 0;
+  let orderTersimpan = 0;
+  let totalOmzet = 0;
+  let pelangganTanpaIzin = 0;
 
   for (let i = 1; i < lines.length; i += 1) {
     const cells = splitCsvLine(lines[i], delimiter);
     const nama = (cells[nameIdx] ?? "").trim();
-    if (!nama) continue;
+    if (!nama) {
+      bermasalah.push({ baris: i + 1, alasan: "Kolom nama kosong." });
+      continue;
+    }
+    const nomor = nomorIdx >= 0 ? (cells[nomorIdx] ?? "").trim() : "";
+    const produk = produkIdx >= 0 ? (cells[produkIdx] ?? "").trim() : "";
+    if (nomor) {
+      const dedupKey = `${nomor.toLowerCase()}::${produk.toLowerCase()}`;
+      if (seenDedup.has(dedupKey)) {
+        duplikatDilewati += 1;
+        continue;
+      }
+      seenDedup.add(dedupKey);
+    }
+
+    const totalVal = totalIdx >= 0 ? parseMoneyCell(cells[totalIdx] ?? "") : 0;
+    if (totalIdx >= 0 && totalVal === null) {
+      bermasalah.push({ baris: i + 1, alasan: `Nilai total tidak valid untuk ${nama}.` });
+      continue;
+    }
 
     const izinRaw = izinIdx >= 0 ? (cells[izinIdx] ?? "").trim().toLowerCase() : "";
     const bolehDihubungi = ["ya", "yes", "true", "1", "izin", "mengizinkan"].includes(
       izinRaw,
     );
+    if (!bolehDihubungi) pelangganTanpaIzin += 1;
 
     const komplainRaw =
       komplainIdx >= 0 ? (cells[komplainIdx] ?? "").trim().toLowerCase() : "";
     const adaKomplain = ["ya", "yes", "true", "1"].includes(komplainRaw);
 
     const tanggalRaw = tanggalIdx >= 0 ? (cells[tanggalIdx] ?? "").trim() : "";
-    const produkRaw = produkIdx >= 0 ? (cells[produkIdx] ?? "").trim() : "";
+    const parsedTs = tanggalRaw ? Date.parse(tanggalRaw) : Number.NaN;
 
+    const kodeRaw =
+      kodeIdx >= 0 ? (cells[kodeIdx] ?? "").trim().toUpperCase() : "";
+    const promoKey = kodeRaw || "(Tanpa kode)";
+    const amount = totalVal ?? 0;
+
+    orderTersimpan += 1;
+    totalOmzet += amount;
+
+    const existingPromo = promoMap.get(promoKey) ?? { count: 0, total: 0 };
+    existingPromo.count += 1;
+    existingPromo.total += amount;
+    promoMap.set(promoKey, existingPromo);
+
+    const hpKey = hpIdx >= 0 ? (cells[hpIdx] ?? "").trim() : "";
+    const custKey = isRichFormat
+      ? `${nama.toLowerCase()}::${hpKey}`
+      : `${nama.toLowerCase()}::row_${i}`;
+    const existing = customerMap.get(custKey) ?? {
+      nama,
+      bolehDihubungi,
+      adaKomplain: false,
+      produkTerakhir: produk,
+      orderDates: [],
+      dateLabels: [],
+    };
+    existing.bolehDihubungi = existing.bolehDihubungi && bolehDihubungi;
+    if (izinRaw === "") existing.bolehDihubungi = false;
+    existing.adaKomplain = existing.adaKomplain || adaKomplain;
+    if (produk) existing.produkTerakhir = produk;
+    if (Number.isFinite(parsedTs)) {
+      existing.orderDates.push(parsedTs);
+      existing.dateLabels.push(tanggalRaw);
+    }
+    customerMap.set(custKey, existing);
+  }
+
+  const parsedCustomers: Omit<CustomerItem, "id">[] = [];
+  for (const agg of customerMap.values()) {
     let segmen: CustomerSegment = "waktunya_beli";
-    let alasan = produkRaw
-      ? `Diimpor dari CSV (${produkRaw})`
+    let alasan = agg.produkTerakhir
+      ? `Diimpor dari CSV (${agg.produkTerakhir})`
       : "Diimpor dari berkas CSV order";
 
-    if (adaKomplain) {
+    if (agg.adaKomplain) {
       segmen = "perlu_manusia";
       alasan = "Ada catatan komplain pada CSV, perlu tinjauan manual Sales";
-    } else if (tanggalRaw) {
-      const ts = Date.parse(tanggalRaw);
-      if (Number.isFinite(ts)) {
-        const days = Math.max(0, Math.floor((nowMs - ts) / 86_400_000));
-        if (days > 90) {
-          segmen = "lama_hilang";
-          alasan = `Terakhir order ${days} hari lalu (${tanggalRaw})`;
-        } else if (days < 20) {
-          segmen = "belum_waktunya";
-          alasan = `Order masih baru (${days} hari lalu)`;
-        } else {
-          segmen = "waktunya_beli";
-          alasan = `Berjarak ${days} hari sejak order terakhir`;
+    } else if (isRichFormat) {
+      const uniqueDates = [...new Set(agg.orderDates)].sort((a, b) => a - b);
+      if (uniqueDates.length < 3) {
+        segmen = "data_kurang";
+        alasan = `Baru tercatat ${uniqueDates.length} tanggal order (minimal 3 untuk hitung median)`;
+      } else {
+        const gaps: number[] = [];
+        for (let idx = 1; idx < uniqueDates.length; idx += 1) {
+          gaps.push(Math.max(1, Math.round((uniqueDates[idx] - uniqueDates[idx - 1]) / 86_400_000)));
         }
+        const med = median(gaps);
+        const lastTs = uniqueDates[uniqueDates.length - 1];
+        const daysSince = Math.max(0, Math.floor((nowMs - lastTs) / 86_400_000));
+        const ratio = med > 0 ? daysSince / med : 1;
+        if (ratio < 0.9) {
+          segmen = "belum_waktunya";
+          alasan = `Median ${Math.round(med)} hari, order terakhir ${daysSince} hari lalu (rasio ${ratio.toFixed(2)})`;
+        } else if (ratio <= 1.5) {
+          segmen = "waktunya_beli";
+          alasan = `Median ${Math.round(med)} hari, order terakhir ${daysSince} hari lalu (rasio ${ratio.toFixed(2)})`;
+        } else {
+          segmen = "lama_hilang";
+          alasan = `Median ${Math.round(med)} hari, order terakhir ${daysSince} hari lalu (rasio ${ratio.toFixed(2)})`;
+        }
+      }
+    } else if (agg.orderDates.length > 0) {
+      const lastTs = agg.orderDates[agg.orderDates.length - 1];
+      const days = Math.max(0, Math.floor((nowMs - lastTs) / 86_400_000));
+      if (days > 90) {
+        segmen = "lama_hilang";
+        alasan = `Terakhir order ${days} hari lalu (${agg.dateLabels[agg.dateLabels.length - 1]})`;
+      } else if (days < 20) {
+        segmen = "belum_waktunya";
+        alasan = `Order masih baru (${days} hari lalu)`;
+      } else {
+        segmen = "waktunya_beli";
+        alasan = `Berjarak ${days} hari sejak order terakhir`;
       }
     }
 
-    parsed.push({
-      nama,
+    parsedCustomers.push({
+      nama: agg.nama,
       segmen,
       alasan,
-      boleh_dihubungi: bolehDihubungi,
+      boleh_dihubungi: agg.bolehDihubungi,
     });
   }
 
-  if (parsed.length === 0) {
+  if (orderTersimpan === 0) {
     return {
       ok: false,
       customers: [],
-      error: "Tidak ada baris pelanggan valid yang dapat diimpor.",
+      error: "Tidak ada baris order valid yang dapat diimpor.",
     };
   }
 
-  return { ok: true, customers: parsed };
+  const promoSummary: CsvPromoSummaryItem[] = [...promoMap.entries()]
+    .map(([kodePromo, stats]) => ({
+      kodePromo,
+      jumlahOrder: stats.count,
+      totalOmzet: stats.total,
+    }))
+    .sort((a, b) => b.totalOmzet - a.totalOmzet || b.jumlahOrder - a.jumlahOrder);
+
+  const report: CsvImportReport = {
+    namaBerkas: fileName,
+    totalBaris: lines.length - 1,
+    orderTersimpan,
+    duplikatDilewati,
+    pelangganTersegmen: parsedCustomers.length,
+    pelangganTanpaIzin,
+    totalOmzet,
+    promoSummary,
+    bermasalah,
+  };
+
+  return { ok: true, customers: parsedCustomers, report };
 }
 
 export function sanitizeCsvCell(value: string | number): string {

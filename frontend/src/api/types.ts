@@ -123,6 +123,62 @@ export interface EvaluationResponse {
   tahap: EvaluationStage[];
   omzet: number;
   penjelasan: string | null;
+  saran: string | null;
+}
+
+export interface ProductCatalogItem {
+  id: string;
+  nama: string;
+  hargaNormal: number;
+  batasDiskonPersen: number;
+}
+
+export interface ResearchFindingItem {
+  id: string;
+  judul: string;
+  ringkasan: string;
+  sumber: string;
+  url: string;
+  terverifikasi: boolean;
+}
+
+export interface CsvPromoSummaryItem {
+  kodePromo: string;
+  jumlahOrder: number;
+  totalOmzet: number;
+}
+
+export interface CsvProblemRow {
+  baris: number;
+  alasan: string;
+}
+
+export interface CsvImportReport {
+  namaBerkas: string;
+  totalBaris: number;
+  orderTersimpan: number;
+  duplikatDilewati: number;
+  pelangganTersegmen: number;
+  pelangganTanpaIzin: number;
+  totalOmzet: number;
+  promoSummary: CsvPromoSummaryItem[];
+  bermasalah: CsvProblemRow[];
+}
+
+export interface CampaignItem {
+  id: string;
+  nama: string;
+  status: "draf" | "berjalan" | "selesai";
+  briefs: BriefResponse[];
+  activeBriefIndex: number;
+  briefChat: ChatMessage[];
+  streamSteps: StreamStep[];
+  researchFindings: ResearchFindingItem[];
+  tasks: TaskItem[];
+  captionAsset: AssetItem;
+  salesMessage: AssetItem;
+  links: CampaignLinkItem[];
+  evaluation: EvaluationResponse;
 }
 
 export interface StreamStep {
@@ -553,6 +609,11 @@ export interface BusinessWorkspace {
   modelBisnis: BusinessModel;
   onboardingDone: boolean;
   tourDone: boolean;
+  products: ProductCatalogItem[];
+  campaigns: CampaignItem[];
+  activeCampaignId: string;
+  researchFindings: ResearchFindingItem[];
+  lastCsvReport: CsvImportReport | null;
   profile: ProfileMock;
   strategyBlocks: StrategyBlock[];
   briefs: BriefResponse[];

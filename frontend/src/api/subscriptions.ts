@@ -1,10 +1,4 @@
-import type {
-  BusinessModel,
-  BusinessWorkspace,
-  PlanTier,
-  SubscriptionStatus,
-  TenantSubscription,
-} from "./types.ts";
+import { createEmptyBrief } from "./briefChatEngine.ts";
 import { buildDefaultGrowthWorkbench } from "./growthWorkbench.ts";
 import { buildDefaultRoleModules } from "./roleModules.ts";
 import {
@@ -12,6 +6,15 @@ import {
   buildDefaultRagDocuments,
   createDefaultRagSettings,
 } from "./settingsRag.ts";
+import { formatAuditTimestamp } from "./workspaceHelpers.ts";
+import type {
+  BusinessModel,
+  BusinessWorkspace,
+  PlanTier,
+  ProductCatalogItem,
+  SubscriptionStatus,
+  TenantSubscription,
+} from "./types.ts";
 
 export const PLAN_META: Record<
   PlanTier,
@@ -105,14 +108,96 @@ export function buildBlankBusinessWorkspace(input: {
   hargaNormalRupiah: number;
   batasDiskonPersen: number;
   modelBisnis?: BusinessModel;
+  extraProducts?: { nama: string; hargaNormal: number; batasDiskonPersen: number }[];
 }): BusinessWorkspace {
   const cleanName = input.nama.trim() || "Perusahaan Baru";
   const modelBisnis: BusinessModel = input.modelBisnis ?? "umkm";
   const price = Math.max(1000, Math.round(input.hargaNormalRupiah || 100000));
   const cap = Math.max(0, Math.min(100, Math.round(input.batasDiskonPersen || 15)));
-  const promoDiscount = Math.min(10, cap);
-  const promoPrice = Math.round(price * (1 - promoDiscount / 100));
-  const promoCode = `${cleanName.replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "PROMO"}${promoDiscount}`;
+  const mainProductName = input.produkUtama.trim() || "Produk Utama";
+  const createdTs = formatAuditTimestamp();
+
+  const products: ProductCatalogItem[] = [
+    {
+      id: `${input.id}_prd_1`,
+      nama: mainProductName,
+      hargaNormal: price,
+      batasDiskonPersen: cap,
+    },
+    ...(input.extraProducts ?? [])
+      .filter((p) => p.nama.trim().length > 0 && p.hargaNormal > 0)
+      .map((p, idx) => ({
+        id: `${input.id}_prd_${idx + 2}`,
+        nama: p.nama.trim(),
+        hargaNormal: Math.round(p.hargaNormal),
+        batasDiskonPersen: Math.max(0, Math.min(100, Math.round(p.batasDiskonPersen))),
+      })),
+  ];
+
+  const productSummary = products
+    .map(
+      (p) =>
+        `${p.nama} (Rp${new Intl.NumberFormat("id-ID").format(p.hargaNormal)}, maks ${p.batasDiskonPersen}%)`,
+    )
+    .join(", ");
+
+  const firstCampaignId = `${input.id}_cmp_1`;
+  const firstBriefId = `${input.id}_brf_1`;
+  const blankBrief = createEmptyBrief({
+    id: firstBriefId,
+    campaignId: firstCampaignId,
+    namaCampaign: null,
+    batasDiskonPersen: cap,
+  });
+
+  const blankCaption = {
+    id: `${input.id}_ast_1`,
+    jenis: "caption" as const,
+    brief_id: firstBriefId,
+    brief_versi: 1,
+    pelanggan: null,
+    isi: "",
+    diskon_persen: 0,
+    status: "ditahan" as const,
+    pelanggaran: [
+      {
+        aturan: "P-08",
+        pesan: "Brief campaign perdana masih kosong dan belum disetujui Owner.",
+      },
+    ],
+  };
+
+  const blankSalesMessage = {
+    id: `${input.id}_ast_2`,
+    jenis: "pesan" as const,
+    brief_id: firstBriefId,
+    brief_versi: 1,
+    pelanggan: null,
+    isi: "",
+    diskon_persen: 0,
+    status: "ditahan" as const,
+    pelanggaran: [
+      {
+        aturan: "P-08",
+        pesan: "Brief campaign perdana masih kosong dan belum disetujui Owner.",
+      },
+    ],
+  };
+
+  const blankEvaluation = {
+    campaign_id: firstCampaignId,
+    selesai: false,
+    tahap: [
+      { tahap: "TOFU" as const, ukuran: "reach" as const, target: 0, hasil: null, status: "belum_bisa_dinilai" as const },
+      { tahap: "MOFU" as const, ukuran: "klik_wa" as const, target: 0, hasil: null, status: "belum_bisa_dinilai" as const },
+      { tahap: "BOFU" as const, ukuran: "order" as const, target: 0, hasil: null, status: "belum_bisa_dinilai" as const },
+    ],
+    omzet: 0,
+    penjelasan: null,
+    saran: null,
+  };
+
+  const promoCodeSeed = `${cleanName.replace(/[^a-zA-Z]/g, "").slice(0, 4).toUpperCase() || "PROMO"}${Math.min(10, cap)}`;
 
   return {
     id: input.id,
@@ -122,8 +207,37 @@ export function buildBlankBusinessWorkspace(input: {
     modelBisnis,
     onboardingDone: false,
     tourDone: false,
+    products,
+    campaigns: [
+      {
+        id: firstCampaignId,
+        nama: "Campaign 1 (Draf)",
+        status: "draf",
+        briefs: [blankBrief],
+        activeBriefIndex: 0,
+        briefChat: [
+          {
+            id: `${input.id}_bc_1`,
+            pengirim: "ai",
+            nama: "Flowkestra",
+            teks: `Ruang kerja ${cleanName} siap. Ceritakan campaign perdana Anda (produk, audiens, tujuan, diskon, kode promo, kanal, tanggal, anggaran, dan target). Saya tidak akan mengarang angka yang belum Anda sebut.`,
+            waktu: createdTs,
+          },
+        ],
+        streamSteps: [],
+        researchFindings: [],
+        tasks: [],
+        captionAsset: blankCaption,
+        salesMessage: blankSalesMessage,
+        links: [],
+        evaluation: blankEvaluation,
+      },
+    ],
+    activeCampaignId: firstCampaignId,
+    researchFindings: [],
+    lastCsvReport: null,
     profile: {
-      status: "dikonfirmasi",
+      status: "draf",
       versi: 1,
       diperbarui_oleh: "Owner",
       url_halaman: "",
@@ -138,7 +252,7 @@ export function buildBlankBusinessWorkspace(input: {
         {
           kunci: "produk",
           label: "Produk utama dan harga normal",
-          nilai: `${input.produkUtama.trim() || "Produk Utama"} (Rp${new Intl.NumberFormat("id-ID").format(price)})`,
+          nilai: productSummary,
           sumber: "Input tambah bisnis",
           wajib: true,
         },
@@ -152,7 +266,7 @@ export function buildBlankBusinessWorkspace(input: {
         {
           kunci: "pembeli_utama",
           label: "Pembeli utama",
-          nilai: "Belum diisi (lengkapi lewat AI atau Setup bisnis)",
+          nilai: "Belum diisi (lengkapi sebelum konfirmasi profil)",
           sumber: "Menunggu input",
           wajib: true,
         },
@@ -177,6 +291,13 @@ export function buildBlankBusinessWorkspace(input: {
           sumber: "Menunggu input",
           wajib: true,
         },
+        {
+          kunci: "no_wa",
+          label: "Nomor WhatsApp bisnis",
+          nilai: "Belum diisi",
+          sumber: "Menunggu input",
+          wajib: true,
+        },
       ],
     },
     strategyBlocks: [
@@ -185,7 +306,7 @@ export function buildBlankBusinessWorkspace(input: {
         tahap: "audit",
         kerangka: "SWOT",
         judul: `Kekuatan & batasan ${cleanName}`,
-        isi: `Produk utama: ${input.produkUtama.trim() || "Produk Utama"}. Batas diskon perusahaan ${cap}%. Gunakan Bangun pakai AI untuk melengkapi analisis.`,
+        isi: `Produk terdaftar: ${productSummary}. Batas diskon perusahaan ${cap}%. Lengkapi profil lalu gunakan Bangun pakai AI untuk analisis.`,
         diubahOleh: "contoh",
       },
       {
@@ -201,7 +322,7 @@ export function buildBlankBusinessWorkspace(input: {
         tahap: "execute",
         kerangka: "4Ps + AIDA",
         judul: "Penawaran awal",
-        isi: `Harga promo Rp${new Intl.NumberFormat("id-ID").format(promoPrice)} (diskon ${promoDiscount}%, kode ${promoCode}).`,
+        isi: "Belum diisi. Susun brief campaign pertama untuk mengunci penawaran.",
         diubahOleh: "contoh",
       },
       {
@@ -213,72 +334,26 @@ export function buildBlankBusinessWorkspace(input: {
         diubahOleh: "contoh",
       },
     ],
-    briefs: [
-      {
-        id: `${input.id}_brf_1`,
-        campaign_id: `${input.id}_cmp_1`,
-        versi: 1,
-        status: "draf",
-        isi: {
-          nama_campaign: `Promo Perdana ${cleanName}`,
-          tujuan: "Menarik pembeli baru dan mengenalkan penawaran",
-          audiens: "Pembeli potensial lokal dan online",
-          produk: input.produkUtama.trim() || "Produk Utama",
-          harga_normal: price,
-          diskon_persen: promoDiscount,
-          diskon_sales_maks_persen: cap,
-          kode_promo: promoCode,
-          channel: ["Instagram", "WhatsApp"],
-          anggaran_rupiah: null,
-          tanggal_mulai: "2027-01-18",
-          tanggal_selesai: "2027-01-25",
-          target_reach: 10000,
-          target_klik_wa: 200,
-          target_order: 40,
-        },
-        hitungan: {
-          harga_promo: promoPrice,
-          batas_diskon_persen: cap,
-          bagian_kosong: ["anggaran_rupiah"],
-          bisa_diajukan: false,
-        },
-        catatan: null,
-        diputuskan_oleh: null,
-        diputuskan_pada: null,
-      },
-    ],
+    briefs: [blankBrief],
     activeBriefIndex: 0,
     briefChat: [
       {
         id: `${input.id}_bc_1`,
         pengirim: "ai",
         nama: "Flowkestra",
-        teks: `Ruang kerja ${cleanName} siap. Lengkapi anggaran pada draf brief perdana untuk diajukan ke Owner.`,
-        waktu: "Baru dibuat",
+        teks: `Ruang kerja ${cleanName} siap. Ceritakan campaign perdana Anda (produk, audiens, tujuan, diskon, kode promo, kanal, tanggal, anggaran, dan target). Saya tidak akan mengarang angka yang belum Anda sebut.`,
+        waktu: createdTs,
       },
     ],
-    tasks: [
-      {
-        id: `${input.id}_t_1`,
-        peran: "marketing",
-        judul: `Susun caption promo ${promoCode} dengan diskon ${promoDiscount}%`,
-        selesai: false,
-      },
-      {
-        id: `${input.id}_t_2`,
-        peran: "sales",
-        judul: "Impor daftar pelanggan awal untuk segmentasi CRM",
-        selesai: false,
-      },
-    ],
+    tasks: [],
     roleChat: {
       marketing: [
         {
           id: `${input.id}_mc_1`,
           pengirim: "ai",
           nama: "Flowkestra",
-          teks: `Siap membantu tim Marketing ${cleanName}.`,
-          waktu: "Siap",
+          teks: `Siap membantu tim Marketing ${cleanName}. Tunggu brief disetujui Owner sebelum membuat caption.`,
+          waktu: createdTs,
         },
       ],
       sales: [
@@ -286,61 +361,23 @@ export function buildBlankBusinessWorkspace(input: {
           id: `${input.id}_sc_1`,
           pengirim: "ai",
           nama: "Flowkestra",
-          teks: `Siap membantu tim Sales ${cleanName} dengan batas diskon ${cap}%.`,
-          waktu: "Siap",
+          teks: `Siap membantu tim Sales ${cleanName}. Batas diskon perusahaan saat ini ${cap}%.`,
+          waktu: createdTs,
         },
       ],
     },
-    captionAsset: {
-      id: `${input.id}_ast_1`,
-      jenis: "caption",
-      brief_id: `${input.id}_brf_1`,
-      brief_versi: 1,
-      pelanggan: null,
-      isi: `Promo spesial ${cleanName}! Pakai kode ${promoCode} untuk hemat ${promoDiscount}%.`,
-      diskon_persen: promoDiscount,
-      status: "lolos",
-      pelanggaran: [],
-    },
+    captionAsset: blankCaption,
     customers: [],
-    salesMessage: {
-      id: `${input.id}_ast_2`,
-      jenis: "pesan",
-      brief_id: `${input.id}_brf_1`,
-      brief_versi: 1,
-      pelanggan: "Pelanggan Contoh",
-      isi: `Halo, ada promo ${promoDiscount}% untuk ${input.produkUtama.trim() || "produk kami"} dengan kode ${promoCode}.`,
-      diskon_persen: promoDiscount,
-      status: "lolos",
-      pelanggaran: [],
-    },
-    links: [
-      {
-        id: `${input.id}_lnk_1`,
-        kode: `${promoCode.toLowerCase()}-ig`,
-        kanal: "Instagram",
-        tujuan: "whatsapp",
-        kunjungan: null,
-      },
-    ],
-    evaluation: {
-      campaign_id: `${input.id}_cmp_0`,
-      selesai: false,
-      tahap: [
-        { tahap: "TOFU", ukuran: "reach", target: 10000, hasil: null, status: "belum_bisa_dinilai" },
-        { tahap: "MOFU", ukuran: "klik_wa", target: 200, hasil: null, status: "belum_bisa_dinilai" },
-        { tahap: "BOFU", ukuran: "order", target: 40, hasil: null, status: "belum_bisa_dinilai" },
-      ],
-      omzet: 0,
-      penjelasan: null,
-    },
+    salesMessage: blankSalesMessage,
+    links: [],
+    evaluation: blankEvaluation,
     subAgents: [
       {
         id: "agent_utama",
         nama: "Flowkestra Utama",
         peranSasaran: "semua",
         ringkasan: `Asisten utama untuk memori perusahaan ${cleanName}.`,
-        aturan: `Selalu patuhi batas diskon ${cap}% dan jangan memutuskan persetujuan secara otomatis.`,
+        aturan: `Selalu patuhi batas diskon produk dan perusahaan (maks ${cap}%) serta jangan memutuskan persetujuan secara otomatis.`,
         bawaan: true,
       },
     ],
@@ -350,13 +387,13 @@ export function buildBlankBusinessWorkspace(input: {
         id: `${input.id}_mt_1`,
         pelaku: "Owner",
         peran: "owner",
-        teks: `Ruang kerja ${cleanName} baru dibuat. Silakan koordinasikan campaign perdana.`,
-        waktu: "Baru saja",
+        teks: `Ruang kerja ${cleanName} baru dibuat. Lengkapi profil bisnis lalu susun brief campaign perdana.`,
+        waktu: createdTs,
       },
     ],
-    meetingNotes: `1. Lengkapi memori bisnis ${cleanName}.\n2. Tentukan anggaran campaign perdana.`,
+    meetingNotes: `1. Lengkapi kolom wajib profil bisnis ${cleanName}.\n2. Susun brief campaign perdana dari chat bersama AI.`,
     financeNote: {
-      catatanAnggaran: `Batas diskon ${cleanName} terkunci di ${cap}%.`,
+      catatanAnggaran: `Batas diskon perusahaan ${cleanName} terkunci di ${cap}%.`,
       biayaProduksiPerUnit: "Belum diisi",
       targetBatasDiskon: `${cap}%`,
       statusTinjauan: "menunggu",
@@ -365,24 +402,24 @@ export function buildBlankBusinessWorkspace(input: {
       idPrefix: input.id,
       modelBisnis,
       companyName: cleanName,
-      mainProduct: input.produkUtama.trim() || "Produk Utama",
+      mainProduct: mainProductName,
       unitPrice: price,
       discountCap: cap,
-      promoCode,
+      promoCode: promoCodeSeed,
     }),
     ...buildDefaultGrowthWorkbench({
       idPrefix: input.id,
       modelBisnis,
       companyName: cleanName,
-      mainProduct: input.produkUtama.trim() || "Produk Utama",
+      mainProduct: mainProductName,
       unitPrice: price,
-      discountPct: promoDiscount,
-      promoCode,
+      discountPct: Math.min(10, cap),
+      promoCode: promoCodeSeed,
     }),
     ragSettings: createDefaultRagSettings(),
     ragDocuments: buildDefaultRagDocuments(
       cleanName,
-      `${input.produkUtama.trim() || "Produk Utama"} (Rp${new Intl.NumberFormat("id-ID").format(price)})`,
+      productSummary,
       cap,
     ),
     integrations: buildDefaultIntegrations(cleanName, false),
@@ -392,8 +429,8 @@ export function buildBlankBusinessWorkspace(input: {
         kategori: "profil",
         pelaku: "Owner",
         peran: "owner",
-        aksi: `Membuat ruang kerja perusahaan ${cleanName}.`,
-        waktu: "Baru saja",
+        aksi: `Membuat ruang kerja perusahaan ${cleanName} dengan ${products.length} produk.`,
+        waktu: createdTs,
       },
     ],
     copilotMessages: [
@@ -402,8 +439,8 @@ export function buildBlankBusinessWorkspace(input: {
         pengirim: "ai",
         agentNama: "Flowkestra Utama",
         konteksRoute: "/",
-        teks: `Memori ${cleanName} aktif (${input.produkUtama.trim() || "Produk Utama"}, batas diskon ${cap}%). Saya siap membantu menyusun draf di setiap menu.`,
-        waktu: "Siap",
+        teks: `Memori ${cleanName} aktif (${products.length} produk terdaftar, profil masih draf). Lengkapi kolom wajib profil agar siap dikonfirmasi.`,
+        waktu: createdTs,
       },
     ],
   };

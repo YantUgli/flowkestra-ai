@@ -31,9 +31,20 @@ import {
   FEATURE_TOUR_STEPS,
   searchRagSnippets,
 } from "@/api/settingsRag";
+import { checkAsset } from "@/api/assetChecker";
+import {
+  answerRoleQuestion,
+  createEmptyBrief,
+  parseBriefChatMessage,
+  recomputeBriefCalculated,
+} from "@/api/briefChatEngine";
 import { generateAiLandingDraft } from "@/api/growthWorkbench";
 import { calculateQuotationTotals, DEAL_STAGE_META } from "@/api/roleModules";
-import { parseOrderCsvText } from "@/api/workspaceHelpers";
+import {
+  formatAuditTimestamp,
+  getMissingMandatoryProfileFields,
+  parseOrderCsvText,
+} from "@/api/workspaceHelpers";
 import type {
   AccountInfo,
   AssetItem,
@@ -43,6 +54,7 @@ import type {
   BriefResponse,
   BusinessModel,
   BusinessWorkspace,
+  CampaignItem,
   CampaignLinkItem,
   CashflowCategory,
   CashflowEntryItem,
@@ -56,13 +68,14 @@ import type {
   CopilotMessage,
   CreativeAssetItem,
   CreativeAssetStatus,
+  CsvImportReport,
   CustomerItem,
   CustomerSegment,
   DashboardRangeKey,
   DealStage,
   EvaluationResponse,
-  FinanceInvoiceItem,
   FinanceNote,
+  FinanceInvoiceItem,
   LandingPageDraft,
   LandingTemplateType,
   LeadWidgetConfig,
@@ -70,12 +83,14 @@ import type {
   MeetingMessage,
   OnboardingInput,
   PlanTier,
+  ProductCatalogItem,
   ProfileMock,
   PromoCodeItem,
   QuickReplyTemplate,
   RagDocumentCategory,
   RagDocumentItem,
   RagSettings,
+  ResearchFindingItem,
   Role,
   SalesDealItem,
   SalesQuotationItem,
@@ -125,7 +140,25 @@ interface AppState {
     hargaNormalRupiah: number;
     batasDiskonPersen: number;
     modelBisnis?: BusinessModel;
+    extraProducts?: { nama: string; hargaNormal: number; batasDiskonPersen: number }[];
   }) => { ok: boolean; error?: string; businessId?: string };
+  products: ProductCatalogItem[];
+  addProduct: (input: {
+    nama: string;
+    hargaNormal: number;
+    batasDiskonPersen: number;
+  }) => { ok: boolean; error?: string };
+  updateProduct: (
+    id: string,
+    patch: { nama: string; hargaNormal: number; batasDiskonPersen: number },
+  ) => { ok: boolean; error?: string };
+  deleteProduct: (id: string) => { ok: boolean; error?: string };
+  campaigns: CampaignItem[];
+  activeCampaignId: string;
+  selectCampaign: (campaignId: string) => void;
+  createCampaign: (nama?: string) => { ok: boolean; error?: string; campaignId?: string };
+  researchFindings: ResearchFindingItem[];
+  lastCsvReport: CsvImportReport | null;
   modelBisnis: BusinessModel;
   setBusinessModel: (model: BusinessModel) => void;
   brandSwatches: BrandSwatch[];
@@ -270,7 +303,7 @@ interface AppState {
   dismissToast: () => void;
   pushToast: (message: string, onUndo?: () => void, undoLabel?: string) => void;
   profile: ProfileMock;
-  toggleProfileConfirm: () => void;
+  toggleProfileConfirm: () => { ok: boolean; error?: string };
   updateProfileField: (kunci: string, nilai: string) => { ok: boolean; error?: string };
   onboardingDone: boolean;
   onboardingOpen: boolean;
@@ -366,7 +399,7 @@ interface AppState {
   roleChat: Record<"marketing" | "sales", ChatMessage[]>;
   sendRoleChat: (role: "marketing" | "sales", text: string) => void;
   captionAsset: AssetItem;
-  updateCaption: (isi: string, diskonPersen: number) => void;
+  updateCaption: (isi: string, diskonPersen: number) => { ok: boolean; error?: string };
   advanceCaptionStatus: (
     status: "disetujui" | "dipakai",
   ) => { ok: boolean; error?: string };
@@ -379,9 +412,11 @@ interface AppState {
   }) => { ok: boolean; error?: string };
   importCustomersCsv: (
     csvText: string,
+    fileName?: string,
   ) => { ok: boolean; count?: number; error?: string };
   selectSalesCustomer: (customerId: string) => { ok: boolean; error?: string };
   salesMessage: AssetItem;
+  updateSalesMessage: (isi: string, diskonPersen: number) => { ok: boolean; error?: string };
   approveSalesMessage: () => { ok: boolean; error?: string };
   markSalesMessageUsed: () => { ok: boolean; error?: string };
   links: CampaignLinkItem[];
@@ -391,7 +426,7 @@ interface AppState {
   ) => { ok: boolean; error?: string };
   deleteLink: (id: string) => void;
   evaluation: EvaluationResponse;
-  generateEvaluationSummary: () => void;
+  generateEvaluationSummary: (campaignId?: string) => void;
   subAgents: SubAgentItem[];
   activeAgentId: string;
   setActiveAgentId: (id: string) => void;
@@ -451,13 +486,53 @@ function createInitialSession(): AuthSession {
   };
 }
 
-function extractBudgetFromPrompt(text: string): number | null {
-  const match = text.match(/(\d[\d.\s]{2,})/);
-  if (!match) return null;
-  const digits = match[1].replace(/[^\d]/g, "");
-  const num = Number(digits);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return Math.round(num);
+function isBriefEditable(status: BriefResponse["status"]): boolean {
+  return status === "draf" || status === "perlu_revisi";
+}
+
+function getApprovedBrief(briefs: BriefResponse[]): BriefResponse | null {
+  return briefs.find((b) => b.status === "disetujui") ?? null;
+}
+
+function getProfileFieldText(profile: ProfileMock, key: string): string {
+  return profile.bagian.find((b) => b.kunci === key)?.nilai ?? "";
+}
+
+function formatProductSummaryLine(products: ProductCatalogItem[]): string {
+  if (products.length === 0) return "Belum diisi";
+  return products
+    .map(
+      (p) =>
+        `${p.nama} (Rp${new Intl.NumberFormat("id-ID").format(p.hargaNormal)}, maks ${p.batasDiskonPersen}%)`,
+    )
+    .join(", ");
+}
+
+function syncActiveCampaignFields(ws: BusinessWorkspace): BusinessWorkspace {
+  const activeIdx = ws.campaigns.findIndex((c) => c.id === ws.activeCampaignId);
+  if (activeIdx < 0) return ws;
+  const activeCamp = ws.campaigns[activeIdx];
+  const updatedCamp: CampaignItem = {
+    ...activeCamp,
+    briefs: ws.briefs,
+    activeBriefIndex: ws.activeBriefIndex,
+    briefChat: ws.briefChat,
+    researchFindings: ws.researchFindings,
+    tasks: ws.tasks,
+    captionAsset: ws.captionAsset,
+    salesMessage: ws.salesMessage,
+    links: ws.links,
+  };
+  const nextCampaigns = ws.campaigns.map((c, idx) =>
+    idx === activeIdx ? updatedCamp : c,
+  );
+  return { ...ws, campaigns: nextCampaigns };
+}
+
+function readCompanyDiscountCap(profile: ProfileMock): number {
+  const raw = getProfileFieldText(profile, "batas_diskon_persen");
+  const num = Number(raw.replace(/[^\d]/g, ""));
+  return Number.isFinite(num) && num >= 0 && num <= 100 ? num : 15;
 }
 
 function getRouteContextLabel(route: string, stage: StrategyStageKey): string {
@@ -510,7 +585,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lastAiEditedBlockId, setLastAiEditedBlockId] = useState<string | null>(null);
   const [activeStrategyStage, setActiveStrategyStage] =
     useState<StrategyStageKey>("audit");
-  const [streamSteps] = useState<StreamStep[]>(() =>
+  const [streamSteps, setStreamSteps] = useState<StreamStep[]>(() =>
     structuredClone(MOCK_STREAM_STEPS),
   );
 
@@ -581,7 +656,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (updater: (current: BusinessWorkspace) => BusinessWorkspace) => {
       setBusinesses((prev) =>
         prev.map((item) =>
-          item.id === activeBusiness.id ? updater(item) : item,
+          item.id === activeBusiness.id
+            ? syncActiveCampaignFields(updater(item))
+            : item,
         ),
       );
     },
@@ -596,7 +673,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         pelaku: ROLE_META[role].label,
         peran: role,
         aksi,
-        waktu: "Baru saja",
+        waktu: formatAuditTimestamp(),
       };
       updateActiveBusiness((ws) => ({
         ...ws,
@@ -630,6 +707,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       hargaNormalRupiah: number;
       batasDiskonPersen: number;
       modelBisnis?: BusinessModel;
+      extraProducts?: { nama: string; hargaNormal: number; batasDiskonPersen: number }[];
     }) => {
       const cleanName = input.nama.trim();
       if (!cleanName) {
@@ -649,14 +727,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         hargaNormalRupiah: input.hargaNormalRupiah,
         batasDiskonPersen: input.batasDiskonPersen,
         modelBisnis: input.modelBisnis,
+        extraProducts: input.extraProducts,
       });
 
       setBusinesses((prev) => [...prev, newWs]);
       setActiveBusinessId(newId);
+      setStreamSteps([]);
       setDashboardAiNote(null);
       setBriefAiFeasibility(null);
       setOnboardingOpen(true);
-      pushToast(`Perusahaan ${cleanName} dibuat. Lengkapi pengenalan AI bertahap.`, () => {
+      pushToast(`Perusahaan ${cleanName} dibuat (profil draf, brief kosong).`, () => {
         setOnboardingOpen(false);
         setBusinesses(prevBusinesses);
         setActiveBusinessId(prevActiveId);
@@ -664,6 +744,345 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true, businessId: newId };
     },
     [activeBusiness.id, businesses, nextId, pushToast],
+  );
+
+  const addProduct = useCallback(
+    (input: { nama: string; hargaNormal: number; batasDiskonPersen: number }) => {
+      if (activeRole !== "owner") {
+        return { ok: false, error: "Hanya Owner yang dapat menambah katalog produk." };
+      }
+      const cleanName = input.nama.trim();
+      if (!cleanName) return { ok: false, error: "Nama produk wajib diisi." };
+      if (!Number.isFinite(input.hargaNormal) || input.hargaNormal <= 0) {
+        return { ok: false, error: "Harga normal produk harus lebih dari Rp0." };
+      }
+      if (
+        !Number.isFinite(input.batasDiskonPersen) ||
+        input.batasDiskonPersen < 0 ||
+        input.batasDiskonPersen > 100
+      ) {
+        return { ok: false, error: "Baseline batas diskon harus antara 0% sampai 100%." };
+      }
+      const prevProducts = structuredClone(activeBusiness.products);
+      const prevProfile = structuredClone(activeBusiness.profile);
+      const newProd: ProductCatalogItem = {
+        id: nextId("prd"),
+        nama: cleanName,
+        hargaNormal: Math.round(input.hargaNormal),
+        batasDiskonPersen: Math.round(input.batasDiskonPersen),
+      };
+      updateActiveBusiness((ws) => {
+        const nextProducts = [...ws.products, newProd];
+        return {
+          ...ws,
+          products: nextProducts,
+          profile: {
+            ...ws.profile,
+            versi: ws.profile.versi + 1,
+            diperbarui_oleh: "Owner",
+            bagian: ws.profile.bagian.map((f) =>
+              f.kunci === "produk"
+                ? {
+                    ...f,
+                    nilai: formatProductSummaryLine(nextProducts),
+                    sumber: "Katalog produk Owner",
+                  }
+                : f,
+            ),
+          },
+        };
+      });
+      appendLog(
+        "profil",
+        `Menambah produk ${cleanName} (Rp${new Intl.NumberFormat("id-ID").format(newProd.hargaNormal)}, maks diskon ${newProd.batasDiskonPersen}%).`,
+        activeRole,
+      );
+      pushToast(`Produk ${cleanName} ditambahkan.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          products: prevProducts,
+          profile: prevProfile,
+        })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+  );
+
+  const updateProduct = useCallback(
+    (
+      id: string,
+      patch: { nama: string; hargaNormal: number; batasDiskonPersen: number },
+    ) => {
+      if (activeRole !== "owner") {
+        return { ok: false, error: "Hanya Owner yang dapat menyunting katalog produk." };
+      }
+      const cleanName = patch.nama.trim();
+      if (!cleanName) return { ok: false, error: "Nama produk wajib diisi." };
+      if (!Number.isFinite(patch.hargaNormal) || patch.hargaNormal <= 0) {
+        return { ok: false, error: "Harga normal produk harus lebih dari Rp0." };
+      }
+      if (
+        !Number.isFinite(patch.batasDiskonPersen) ||
+        patch.batasDiskonPersen < 0 ||
+        patch.batasDiskonPersen > 100
+      ) {
+        return { ok: false, error: "Baseline batas diskon harus antara 0% sampai 100%." };
+      }
+      const prevProducts = structuredClone(activeBusiness.products);
+      const prevProfile = structuredClone(activeBusiness.profile);
+      updateActiveBusiness((ws) => {
+        const nextProducts = ws.products.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                nama: cleanName,
+                hargaNormal: Math.round(patch.hargaNormal),
+                batasDiskonPersen: Math.round(patch.batasDiskonPersen),
+              }
+            : p,
+        );
+        return {
+          ...ws,
+          products: nextProducts,
+          profile: {
+            ...ws.profile,
+            versi: ws.profile.versi + 1,
+            diperbarui_oleh: "Owner",
+            bagian: ws.profile.bagian.map((f) =>
+              f.kunci === "produk"
+                ? {
+                    ...f,
+                    nilai: formatProductSummaryLine(nextProducts),
+                    sumber: "Katalog produk Owner",
+                  }
+                : f,
+            ),
+          },
+        };
+      });
+      appendLog(
+        "profil",
+        `Memperbarui produk ${cleanName} (baseline diskon ${Math.round(patch.batasDiskonPersen)}%).`,
+        activeRole,
+      );
+      pushToast(`Produk ${cleanName} diperbarui.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          products: prevProducts,
+          profile: prevProfile,
+        })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const deleteProduct = useCallback(
+    (id: string) => {
+      if (activeRole !== "owner") {
+        return { ok: false, error: "Hanya Owner yang dapat menghapus produk." };
+      }
+      if (activeBusiness.products.length <= 1) {
+        return { ok: false, error: "Minimal harus ada 1 produk terdaftar pada perusahaan." };
+      }
+      const target = activeBusiness.products.find((p) => p.id === id);
+      if (!target) return { ok: false, error: "Produk tidak ditemukan." };
+      const prevProducts = structuredClone(activeBusiness.products);
+      const prevProfile = structuredClone(activeBusiness.profile);
+      updateActiveBusiness((ws) => {
+        const nextProducts = ws.products.filter((p) => p.id !== id);
+        return {
+          ...ws,
+          products: nextProducts,
+          profile: {
+            ...ws.profile,
+            versi: ws.profile.versi + 1,
+            diperbarui_oleh: "Owner",
+            bagian: ws.profile.bagian.map((f) =>
+              f.kunci === "produk"
+                ? {
+                    ...f,
+                    nilai: formatProductSummaryLine(nextProducts),
+                    sumber: "Katalog produk Owner",
+                  }
+                : f,
+            ),
+          },
+        };
+      });
+      appendLog("profil", `Menghapus produk ${target.nama} dari katalog.`, activeRole);
+      pushToast(`Produk ${target.nama} dihapus.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          products: prevProducts,
+          profile: prevProfile,
+        })),
+      );
+      return { ok: true };
+    },
+    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+  );
+
+  const selectCampaign = useCallback(
+    (campaignId: string) => {
+      const target = activeBusiness.campaigns.find((c) => c.id === campaignId);
+      if (!target || target.id === activeBusiness.activeCampaignId) return;
+      setBusinesses((prev) =>
+        prev.map((ws) => {
+          if (ws.id !== activeBusiness.id) return ws;
+          const synced = syncActiveCampaignFields(ws);
+          const nextCamp = synced.campaigns.find((c) => c.id === campaignId);
+          if (!nextCamp) return synced;
+          return {
+            ...synced,
+            activeCampaignId: nextCamp.id,
+            briefs: nextCamp.briefs,
+            activeBriefIndex: nextCamp.activeBriefIndex,
+            briefChat: nextCamp.briefChat,
+            researchFindings: nextCamp.researchFindings,
+            tasks: nextCamp.tasks,
+            captionAsset: nextCamp.captionAsset,
+            salesMessage: nextCamp.salesMessage,
+            links: nextCamp.links,
+            evaluation: nextCamp.evaluation.selesai
+              ? nextCamp.evaluation
+              : synced.evaluation,
+          };
+        }),
+      );
+      setStreamSteps(target.streamSteps);
+      setBriefAiFeasibility(null);
+      pushToast(`Beralih ke campaign ${target.nama}.`);
+    },
+    [activeBusiness.activeCampaignId, activeBusiness.campaigns, activeBusiness.id, pushToast],
+  );
+
+  const createCampaign = useCallback(
+    (nama?: string) => {
+      const cleanName =
+        nama?.trim() || `Campaign ${activeBusiness.campaigns.length + 1} (Draf)`;
+      const campaignId = nextId("cmp");
+      const briefId = nextId("brf");
+      const cap = readCompanyDiscountCap(activeBusiness.profile);
+      const blankBrief = createEmptyBrief({
+        id: briefId,
+        campaignId,
+        namaCampaign: nama?.trim() || null,
+        batasDiskonPersen: cap,
+      });
+      const ts = formatAuditTimestamp();
+      const blankCaption: AssetItem = {
+        id: nextId("ast"),
+        jenis: "caption",
+        brief_id: briefId,
+        brief_versi: 1,
+        pelanggan: null,
+        isi: "",
+        diskon_persen: 0,
+        status: "ditahan",
+        pelanggaran: [
+          {
+            aturan: "P-08",
+            pesan: "Brief campaign baru belum disetujui Owner.",
+          },
+        ],
+      };
+      const blankSalesMsg: AssetItem = {
+        id: nextId("ast"),
+        jenis: "pesan",
+        brief_id: briefId,
+        brief_versi: 1,
+        pelanggan: null,
+        isi: "",
+        diskon_persen: 0,
+        status: "ditahan",
+        pelanggaran: [
+          {
+            aturan: "P-08",
+            pesan: "Brief campaign baru belum disetujui Owner.",
+          },
+        ],
+      };
+      const newCampaign: CampaignItem = {
+        id: campaignId,
+        nama: cleanName,
+        status: "draf",
+        briefs: [blankBrief],
+        activeBriefIndex: 0,
+        briefChat: [
+          {
+            id: nextId("bc"),
+            pengirim: "ai",
+            nama: "Flowkestra",
+            teks: `Draf brief kosong dibuat untuk ${cleanName}. Sebutkan produk, audiens, diskon, kode promo, kanal, tanggal, anggaran, dan target melalui chat. Saya tidak akan mengisi angka yang belum Anda sebut.`,
+            waktu: ts,
+          },
+        ],
+        streamSteps: [],
+        researchFindings: [],
+        tasks: [],
+        captionAsset: blankCaption,
+        salesMessage: blankSalesMsg,
+        links: [],
+        evaluation: {
+          campaign_id: campaignId,
+          selesai: false,
+          tahap: [
+            { tahap: "TOFU", ukuran: "reach", target: 0, hasil: null, status: "belum_bisa_dinilai" },
+            { tahap: "MOFU", ukuran: "klik_wa", target: 0, hasil: null, status: "belum_bisa_dinilai" },
+            { tahap: "BOFU", ukuran: "order", target: 0, hasil: null, status: "belum_bisa_dinilai" },
+          ],
+          omzet: 0,
+          penjelasan: null,
+          saran: null,
+        },
+      };
+
+      const prevCampaigns = structuredClone(activeBusiness.campaigns);
+      const prevActiveCampId = activeBusiness.activeCampaignId;
+      setBusinesses((prev) =>
+        prev.map((ws) => {
+          if (ws.id !== activeBusiness.id) return ws;
+          const synced = syncActiveCampaignFields(ws);
+          return {
+            ...synced,
+            campaigns: [...synced.campaigns, newCampaign],
+            activeCampaignId: campaignId,
+            briefs: newCampaign.briefs,
+            activeBriefIndex: 0,
+            briefChat: newCampaign.briefChat,
+            researchFindings: [],
+            tasks: [],
+            captionAsset: newCampaign.captionAsset,
+            salesMessage: newCampaign.salesMessage,
+            links: [],
+          };
+        }),
+      );
+      setStreamSteps([]);
+      setBriefAiFeasibility(null);
+      appendLog("brief", `Membuat campaign baru "${cleanName}" dengan brief v1 kosong.`, activeRole);
+      pushToast(`Campaign "${cleanName}" dibuat dengan brief kosong.`, () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          campaigns: prevCampaigns,
+          activeCampaignId: prevActiveCampId,
+        })),
+      );
+      return { ok: true, campaignId };
+    },
+    [
+      activeBusiness.activeCampaignId,
+      activeBusiness.campaigns,
+      activeBusiness.id,
+      activeBusiness.profile,
+      activeRole,
+      appendLog,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   /* Auth & subscription actions */
@@ -874,17 +1293,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const toggleProfileConfirm = useCallback(() => {
-    if (activeRole !== "owner") return;
+    if (activeRole !== "owner") {
+      return { ok: false, error: "Hanya Owner yang dapat mengonfirmasi profil perusahaan." };
+    }
+    const nextStatus =
+      activeBusiness.profile.status === "dikonfirmasi" ? "draf" : "dikonfirmasi";
+    if (nextStatus === "dikonfirmasi") {
+      const missingFields = getMissingMandatoryProfileFields(
+        activeBusiness.profile,
+        activeBusiness.products,
+      );
+      if (missingFields.length > 0) {
+        return {
+          ok: false,
+          error: `PROFIL_BELUM_LENGKAP: Lengkapi kolom wajib terlebih dahulu (${missingFields.join(", ")}).`,
+        };
+      }
+    }
     if (
       !guardRef.current.tryAcquire(
         `profile-confirm:${activeBusiness.id}:${activeBusiness.profile.status}`,
       )
     ) {
-      return;
+      return { ok: true };
     }
     const prevSnapshot = structuredClone(activeBusiness.profile);
-    const nextStatus =
-      activeBusiness.profile.status === "dikonfirmasi" ? "draf" : "dikonfirmasi";
     updateActiveBusiness((ws) => ({
       ...ws,
       profile: {
@@ -910,7 +1343,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           profile: prevSnapshot,
         })),
     );
-  }, [activeBusiness.id, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
+    return { ok: true };
+  }, [activeBusiness.id, activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
 
   const updateProfileField = useCallback(
     (kunci: string, nilai: string) => {
@@ -1299,7 +1733,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...ws,
         integrations: ws.integrations.map((item) =>
           item.id === id
-            ? { ...item, terakhirSinkron: "Baru saja disinkronkan" }
+            ? { ...item, terakhirSinkron: `${formatAuditTimestamp()} (sinkron)` }
             : item,
         ),
       }));
@@ -1451,6 +1885,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (activeRole !== "kreatif") {
         return { ok: false, error: "Hanya Tim Kreatif yang dapat mengubah draf brief." };
       }
+      const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
+      if (!current) return { ok: false, error: "Brief tidak ditemukan." };
+      if (!isBriefEditable(current.status)) {
+        return {
+          ok: false,
+          error: `Brief v${current.versi} berstatus "${current.status}" dan terkunci. Klik Buat versi baru untuk mengubahnya.`,
+        };
+      }
       if (!Number.isFinite(amount) || amount <= 0) {
         return { ok: false, error: "Masukkan anggaran lebih dari 0 rupiah." };
       }
@@ -1463,21 +1905,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const prevBriefs = structuredClone(activeBusiness.briefs);
       const msgId = nextId("msg");
+      const ts = formatAuditTimestamp();
       updateActiveBusiness((ws) => ({
         ...ws,
         briefs: ws.briefs.map((brief, idx) => {
           if (idx !== ws.activeBriefIndex) return brief;
-          const remaining = brief.hitungan.bagian_kosong.filter(
-            (field) => field !== "anggaran_rupiah",
-          );
+          const nextIsi = { ...brief.isi, anggaran_rupiah: Math.round(amount) };
           return {
             ...brief,
-            isi: { ...brief.isi, anggaran_rupiah: Math.round(amount) },
-            hitungan: {
-              ...brief.hitungan,
-              bagian_kosong: remaining,
-              bisa_diajukan: remaining.length === 0,
-            },
+            isi: nextIsi,
+            hitungan: recomputeBriefCalculated(nextIsi, brief.hitungan.batas_diskon_persen),
           };
         }),
         briefChat: [
@@ -1487,11 +1924,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pengirim: "pengguna",
             nama: "Tim Kreatif",
             teks: `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(Math.round(amount))}.`,
-            waktu: "Baru saja",
+            waktu: ts,
           },
         ],
       }));
-      appendLog("brief", "Melengkapi anggaran pada draf brief.", activeRole);
+      appendLog("brief", `Melengkapi anggaran pada brief v${current.versi}.`, activeRole);
       pushToast("Anggaran brief disimpan.", () =>
         updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
       );
@@ -1510,12 +1947,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
       if (!current) return { ok: false, error: "Brief tidak ditemukan." };
-      const cap = current.hitungan.batas_diskon_persen;
+      if (!isBriefEditable(current.status)) {
+        return {
+          ok: false,
+          error: `Brief v${current.versi} berstatus "${current.status}" dan terkunci. Klik Buat versi baru untuk mengubahnya.`,
+        };
+      }
       const nextIsi = { ...current.isi, ...patch };
+      let cap = current.hitungan.batas_diskon_persen;
+      if (patch.produk) {
+        const matched = activeBusiness.products.find(
+          (p) => p.nama.toLowerCase() === patch.produk?.toLowerCase(),
+        );
+        if (matched) {
+          nextIsi.produk = matched.nama;
+          nextIsi.harga_normal = matched.hargaNormal;
+          cap = matched.batasDiskonPersen;
+        }
+      }
       if (nextIsi.diskon_persen !== null && nextIsi.diskon_persen > cap) {
         return {
           ok: false,
-          error: `Diskon campaign (${nextIsi.diskon_persen}%) melewati batas perusahaan (${cap}%).`,
+          error: `Diskon campaign (${nextIsi.diskon_persen}%) melewati baseline batas diskon produk (${cap}%).`,
         };
       }
       if (
@@ -1524,23 +1977,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ) {
         return {
           ok: false,
-          error: `Batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%) melewati batas perusahaan (${cap}%).`,
+          error: `Batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%) melewati baseline batas diskon produk (${cap}%).`,
+        };
+      }
+      if (
+        nextIsi.diskon_persen !== null &&
+        nextIsi.diskon_sales_maks_persen !== null &&
+        nextIsi.diskon_persen > nextIsi.diskon_sales_maks_persen
+      ) {
+        return {
+          ok: false,
+          error: `Diskon campaign (${nextIsi.diskon_persen}%) tidak boleh melebihi batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%).`,
         };
       }
       const prevBriefs = structuredClone(activeBusiness.briefs);
-      const nextPrice =
-        nextIsi.harga_normal !== null && nextIsi.diskon_persen !== null
-          ? Math.round(nextIsi.harga_normal * (1 - nextIsi.diskon_persen / 100))
-          : null;
-      const missing: string[] = [];
-      if (!nextIsi.nama_campaign?.trim()) missing.push("nama_campaign");
-      if (!nextIsi.produk?.trim()) missing.push("produk");
-      if (!nextIsi.tujuan?.trim()) missing.push("tujuan");
-      if (!nextIsi.audiens?.trim()) missing.push("audiens");
-      if (!nextIsi.kode_promo?.trim()) missing.push("kode_promo");
-      if (!nextIsi.anggaran_rupiah || nextIsi.anggaran_rupiah <= 0) {
-        missing.push("anggaran_rupiah");
-      }
+      const nextCalc = recomputeBriefCalculated(nextIsi, cap);
 
       updateActiveBusiness((ws) => ({
         ...ws,
@@ -1549,14 +2000,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? {
                 ...brief,
                 isi: nextIsi,
-                hitungan: {
-                  ...brief.hitungan,
-                  harga_promo: nextPrice,
-                  bagian_kosong: missing,
-                  bisa_diajukan: missing.length === 0,
-                },
+                hitungan: nextCalc,
               }
             : brief,
+        ),
+        campaigns: ws.campaigns.map((c) =>
+          c.id === ws.activeCampaignId && nextIsi.nama_campaign
+            ? { ...c, nama: nextIsi.nama_campaign }
+            : c,
         ),
       }));
       appendLog("brief", `Menyunting detail brief versi ${current.versi}.`, activeRole);
@@ -1565,7 +2016,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.products, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const sendBriefChat = useCallback(
@@ -1575,33 +2026,107 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
       const userId = nextId("bc_u");
       const aiId = nextId("bc_a");
-      const statusText = current
-        ? current.hitungan.bagian_kosong.length > 0
-          ? `Brief v${current.versi} masih menunggu: ${current.hitungan.bagian_kosong.join(", ")}.`
-          : `Brief v${current.versi} lengkap dan siap diajukan ke Owner.`
-        : "Belum ada brief aktif.";
+      const ts = formatAuditTimestamp();
+
+      if (!current) {
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          briefChat: [
+            ...ws.briefChat,
+            { id: userId, pengirim: "pengguna", nama: ROLE_META[activeRole].label, teks: trimmed, waktu: ts },
+            { id: aiId, pengirim: "ai", nama: "Flowkestra", teks: "Belum ada brief aktif. Klik Buat campaign baru terlebih dahulu.", waktu: ts },
+          ],
+        }));
+        return;
+      }
+
+      if (!isBriefEditable(current.status)) {
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          briefChat: [
+            ...ws.briefChat,
+            { id: userId, pengirim: "pengguna", nama: ROLE_META[activeRole].label, teks: trimmed, waktu: ts },
+            {
+              id: aiId,
+              pengirim: "ai",
+              nama: "Flowkestra",
+              teks: `Brief v${current.versi} berstatus "${current.status}" sehingga terkunci dan tidak dapat diubah langsung. Klik Buat versi baru (v${activeBusiness.briefs[activeBusiness.briefs.length - 1].versi + 1}) agar perubahan Anda masuk sebagai draf baru.`,
+              waktu: ts,
+            },
+          ],
+        }));
+        return;
+      }
+
+      if (activeRole !== "kreatif") {
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          briefChat: [
+            ...ws.briefChat,
+            { id: userId, pengirim: "pengguna", nama: ROLE_META[activeRole].label, teks: trimmed, waktu: ts },
+            {
+              id: aiId,
+              pengirim: "ai",
+              nama: "Flowkestra",
+              teks: `Peran aktif Anda ${ROLE_META[activeRole].label}. Beralih ke Tim Kreatif untuk menyusun atau mengubah draf brief.`,
+              waktu: ts,
+            },
+          ],
+        }));
+        return;
+      }
+
+      const parsed = parseBriefChatMessage({
+        text: trimmed,
+        brief: current,
+        products: activeBusiness.products,
+        companyDiscountCap: readCompanyDiscountCap(activeBusiness.profile),
+        companyName: activeBusiness.nama,
+      });
+
+      if (parsed.streamSteps) setStreamSteps(parsed.streamSteps);
+
       updateActiveBusiness((ws) => ({
         ...ws,
+        briefs: ws.briefs.map((b, idx) =>
+          idx === ws.activeBriefIndex ? parsed.updatedBrief : b,
+        ),
+        researchFindings: parsed.researchFindings ?? ws.researchFindings,
+        campaigns: ws.campaigns.map((c) =>
+          c.id === ws.activeCampaignId
+            ? {
+                ...c,
+                nama: parsed.updatedBrief.isi.nama_campaign ?? c.nama,
+                streamSteps: parsed.streamSteps ?? c.streamSteps,
+              }
+            : c,
+        ),
         briefChat: [
           ...ws.briefChat,
-          {
-            id: userId,
-            pengirim: "pengguna",
-            nama: ROLE_META[activeRole].label,
-            teks: trimmed,
-            waktu: "Baru saja",
-          },
-          {
-            id: aiId,
-            pengirim: "ai",
-            nama: "Flowkestra",
-            teks: `Catatan tersimpan. ${statusText}`,
-            waktu: "Baru saja",
-          },
+          { id: userId, pengirim: "pengguna", nama: ROLE_META[activeRole].label, teks: trimmed, waktu: ts },
+          { id: aiId, pengirim: "ai", nama: "Flowkestra", teks: parsed.replyText, waktu: ts },
         ],
       }));
+      if (parsed.changedFields.length > 0) {
+        appendLog(
+          "brief",
+          `Memperbarui brief v${current.versi} lewat chat AI (${parsed.changedFields.length} kolom).`,
+          activeRole,
+        );
+      }
+      setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, nextId, updateActiveBusiness],
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.nama,
+      activeBusiness.products,
+      activeBusiness.profile,
+      activeRole,
+      appendLog,
+      nextId,
+      updateActiveBusiness,
+    ],
   );
 
   const submitBrief = useCallback(() => {
@@ -1658,6 +2183,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       const prevBriefs = structuredClone(activeBusiness.briefs);
+      const prevCaption = structuredClone(activeBusiness.captionAsset);
+      const prevSalesMsg = structuredClone(activeBusiness.salesMessage);
+      const prevTasks = structuredClone(activeBusiness.tasks);
       const nextStatus =
         decision === "setujui"
           ? "disetujui"
@@ -1665,39 +2193,118 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? "perlu_revisi"
             : "ditolak";
 
-      updateActiveBusiness((ws) => ({
-        ...ws,
-        briefs: ws.briefs.map((b, idx) => {
-          if (
-            decision === "setujui" &&
-            b.status === "disetujui" &&
-            idx !== ws.activeBriefIndex
-          ) {
-            return { ...b, status: "digantikan" };
+      const isApproving = decision === "setujui";
+      const approvedDisc = current.isi.diskon_persen ?? 0;
+      const approvedCode = current.isi.kode_promo ?? "-";
+      const approvedName = current.isi.nama_campaign ?? `Brief v${current.versi}`;
+
+      updateActiveBusiness((ws) => {
+        const nextBriefs = ws.briefs.map((b, idx) => {
+          if (isApproving && b.status === "disetujui" && idx !== ws.activeBriefIndex) {
+            return { ...b, status: "digantikan" as const };
           }
           if (idx !== ws.activeBriefIndex) return b;
           return {
             ...b,
-            status: nextStatus,
+            status: nextStatus as BriefResponse["status"],
             catatan: trimmed || null,
             diputuskan_oleh: "usr_owner_mock",
             diputuskan_pada: new Date().toISOString(),
           };
-        }),
-      }));
+        });
+
+        let nextCaption = ws.captionAsset;
+        let nextSalesMsg = ws.salesMessage;
+        let nextTasks = ws.tasks;
+        let nextCampaigns = ws.campaigns;
+
+        if (isApproving) {
+          const hadOlderApproved = ws.briefs.some(
+            (b, idx) => b.status === "disetujui" && idx !== ws.activeBriefIndex,
+          );
+          if (hadOlderApproved || ws.captionAsset.brief_id !== current.id) {
+            if (ws.captionAsset.status !== "dipakai" && ws.captionAsset.brief_id !== current.id) {
+              nextCaption = { ...ws.captionAsset, status: "kedaluwarsa" };
+            }
+            if (ws.salesMessage.status !== "dipakai" && ws.salesMessage.brief_id !== current.id) {
+              nextSalesMsg = { ...ws.salesMessage, status: "kedaluwarsa" };
+            }
+          }
+          // Sinkronkan tugas Marketing & Sales otomatis saat brief disetujui (FR-08)
+          const generatedTasks: TaskItem[] = [
+            {
+              id: `${current.id}_t_mkt_1`,
+              peran: "marketing",
+              judul: `Susun caption ${approvedName} (diskon ${approvedDisc}%, kode ${approvedCode})`,
+              selesai: false,
+            },
+            {
+              id: `${current.id}_t_mkt_2`,
+              peran: "marketing",
+              judul: `Buat tautan pelacakan MOFU untuk ${approvedName}`,
+              selesai: false,
+            },
+            {
+              id: `${current.id}_t_sls_1`,
+              peran: "sales",
+              judul: `Siapkan pesan WhatsApp ${approvedName} (kode ${approvedCode}, maks Sales ${current.isi.diskon_sales_maks_persen ?? approvedDisc}%)`,
+              selesai: false,
+            },
+          ];
+          const existingIds = new Set(ws.tasks.map((t) => t.id));
+          nextTasks = [
+            ...generatedTasks.filter((t) => !existingIds.has(t.id)),
+            ...ws.tasks,
+          ];
+          nextCampaigns = ws.campaigns.map((c) =>
+            c.id === ws.activeCampaignId ? { ...c, status: "berjalan" as const } : c,
+          );
+        }
+
+        return {
+          ...ws,
+          briefs: nextBriefs,
+          captionAsset: nextCaption,
+          salesMessage: nextSalesMsg,
+          tasks: nextTasks,
+          campaigns: nextCampaigns,
+        };
+      });
       const label =
         decision === "setujui"
           ? "disetujui"
           : decision === "revisi"
             ? "diminta revisi"
             : "ditolak";
-      appendLog("brief", `Brief versi ${current.versi} ${label}.`, activeRole);
+      appendLog(
+        "brief",
+        isApproving
+          ? `Brief versi ${current.versi} disetujui (versi lama digantikan & tugas tim diperbarui).`
+          : `Brief versi ${current.versi} ${label}.`,
+        activeRole,
+      );
       pushToast(`Brief versi ${current.versi} ${label}.`, () =>
-        updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          briefs: prevBriefs,
+          captionAsset: prevCaption,
+          salesMessage: prevSalesMsg,
+          tasks: prevTasks,
+        })),
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.captionAsset,
+      activeBusiness.salesMessage,
+      activeBusiness.tasks,
+      activeRole,
+      appendLog,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const createNewBriefVersion = useCallback(() => {
@@ -1813,6 +2420,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const userMsgId = nextId("u");
       const aiMsgId = nextId("a");
+      const ts = formatAuditTimestamp();
+      const activeBrief =
+        getApprovedBrief(activeBusiness.briefs) ??
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
+        activeBusiness.briefs[0] ??
+        null;
+      const answer = answerRoleQuestion({
+        role,
+        text: trimmed,
+        companyName: activeBusiness.nama,
+        profile: activeBusiness.profile,
+        products: activeBusiness.products,
+        brief: activeBrief,
+      });
       updateActiveBusiness((ws) => ({
         ...ws,
         roleChat: {
@@ -1824,77 +2445,98 @@ export function AppProvider({ children }: { children: ReactNode }) {
               pengirim: "pengguna",
               nama: ROLE_META[role].label,
               teks: trimmed,
-              waktu: "Baru saja",
+              waktu: ts,
             },
             {
               id: aiMsgId,
               pengirim: "ai",
               nama: "Flowkestra",
-              teks: `Tercatat untuk ${ws.nama}. Jawaban mengacu pada profil terkonfirmasi dan brief aktif.`,
-              waktu: "Baru saja",
+              teks: answer,
+              waktu: ts,
             },
           ],
         },
       }));
       setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
     },
-    [activeBusiness.id, nextId, updateActiveBusiness],
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.id,
+      activeBusiness.nama,
+      activeBusiness.products,
+      activeBusiness.profile,
+      nextId,
+      updateActiveBusiness,
+    ],
   );
 
   const updateCaption = useCallback(
     (isi: string, diskonPersen: number) => {
+      if (activeRole !== "marketing") {
+        return {
+          ok: false,
+          error: "Hanya Tim Marketing yang dapat menyunting dan memeriksa caption.",
+        };
+      }
       if (
         !guardRef.current.tryAcquire(
           `caption:${activeBusiness.id}:${diskonPersen}:${isi}`,
         )
       ) {
-        return;
+        return { ok: true };
       }
       const prevSnapshot = structuredClone(activeBusiness.captionAsset);
-      const activeBrief =
+      const refBrief =
+        getApprovedBrief(activeBusiness.briefs) ??
         activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
-        activeBusiness.briefs[0];
-      const expectedDiscount = activeBrief?.isi.diskon_persen ?? 10;
-      const matches = diskonPersen === expectedDiscount;
-      const wrongTwenty =
-        expectedDiscount !== 20 && /20\s*%/.test(isi);
-      const hasViolation = !matches || wrongTwenty;
+        activeBusiness.briefs[0] ??
+        null;
+      const forbiddenCsv = getProfileFieldText(activeBusiness.profile, "kata_terlarang");
+      const violations = checkAsset({
+        jenis: "caption",
+        isi,
+        diskonPersen,
+        brief: refBrief,
+        kataTerlarangCsv: forbiddenCsv,
+        enforceApprovedBrief: true,
+      });
+      const hasViolation = violations.length > 0;
 
       updateActiveBusiness((ws) => ({
         ...ws,
         captionAsset: {
           ...ws.captionAsset,
+          brief_id: refBrief?.id ?? ws.captionAsset.brief_id,
+          brief_versi: refBrief?.versi ?? ws.captionAsset.brief_versi,
           isi,
           diskon_persen: diskonPersen,
           status: hasViolation ? "ditahan" : "lolos",
-          pelanggaran: hasViolation
-            ? [
-                {
-                  aturan: "P-01",
-                  pesan: `Diskon caption harus sama dengan diskon campaign (${expectedDiscount}%).`,
-                },
-              ]
-            : [],
+          pelanggaran: violations,
         },
       }));
       appendLog(
         "aset",
         hasViolation
-          ? "Caption diperiksa ulang: masih ditahan."
+          ? `Caption diperiksa ulang: ditahan (${violations.map((v) => v.aturan).join(", ")}).`
           : "Caption diperiksa ulang: lolos pemeriksaan.",
         activeRole,
       );
       pushToast(
-        hasViolation ? "Caption masih ditahan (P-01)." : "Caption lolos pemeriksaan.",
+        hasViolation
+          ? `Caption ditahan (${[...new Set(violations.map((v) => v.aturan))].join(", ")}).`
+          : "Caption lolos pemeriksaan.",
         () =>
           updateActiveBusiness((ws) => ({ ...ws, captionAsset: prevSnapshot })),
       );
+      return { ok: true };
     },
     [
       activeBusiness.activeBriefIndex,
       activeBusiness.briefs,
       activeBusiness.captionAsset,
       activeBusiness.id,
+      activeBusiness.profile,
       activeRole,
       appendLog,
       pushToast,
@@ -1908,6 +2550,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: "Hanya Tim Marketing yang dapat menyetujui caption.",
+        };
+      }
+      const approvedBrief = getApprovedBrief(activeBusiness.briefs);
+      if (!approvedBrief) {
+        return {
+          ok: false,
+          error:
+            "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Ajukan dan setujui brief terlebih dahulu.",
         };
       }
       if (status === "disetujui" && activeBusiness.captionAsset.status === "ditahan") {
@@ -1944,12 +2594,105 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.captionAsset, activeBusiness.id, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.briefs,
+      activeBusiness.captionAsset,
+      activeBusiness.id,
+      activeRole,
+      appendLog,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
+
+  const updateSalesMessage = useCallback(
+    (isi: string, diskonPersen: number) => {
+      if (activeRole !== "sales") {
+        return {
+          ok: false,
+          error: "Hanya Tim Sales yang dapat menyunting pesan WhatsApp.",
+        };
+      }
+      const refBrief =
+        getApprovedBrief(activeBusiness.briefs) ??
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
+        activeBusiness.briefs[0] ??
+        null;
+      const recipient = activeBusiness.customers.find(
+        (c) => c.nama === activeBusiness.salesMessage.pelanggan,
+      );
+      const forbiddenCsv = getProfileFieldText(activeBusiness.profile, "kata_terlarang");
+      const violations = checkAsset({
+        jenis: "pesan",
+        isi,
+        diskonPersen,
+        brief: refBrief,
+        kataTerlarangCsv: forbiddenCsv,
+        recipient: recipient
+          ? { boleh_dihubungi: recipient.boleh_dihubungi, segmen: recipient.segmen }
+          : undefined,
+        enforceApprovedBrief: true,
+      });
+      const prevSnapshot = structuredClone(activeBusiness.salesMessage);
+      const hasViolation = violations.length > 0;
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        salesMessage: {
+          ...ws.salesMessage,
+          brief_id: refBrief?.id ?? ws.salesMessage.brief_id,
+          brief_versi: refBrief?.versi ?? ws.salesMessage.brief_versi,
+          isi,
+          diskon_persen: diskonPersen,
+          status: hasViolation ? "ditahan" : "lolos",
+          pelanggaran: violations,
+        },
+      }));
+      appendLog(
+        "aset",
+        hasViolation
+          ? `Pesan WhatsApp diperbarui dan ditahan (${violations.map((v) => v.aturan).join(", ")}).`
+          : "Pesan WhatsApp diperbarui, status dikembalikan ke lolos pemeriksaan untuk persetujuan ulang.",
+        activeRole,
+      );
+      pushToast(
+        hasViolation
+          ? `Pesan ditahan (${[...new Set(violations.map((v) => v.aturan))].join(", ")}).`
+          : "Pesan diperbarui. Setujui ulang sebelum membuka WhatsApp.",
+        () =>
+          updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevSnapshot })),
+      );
+      return { ok: true };
+    },
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.customers,
+      activeBusiness.profile,
+      activeBusiness.salesMessage,
+      activeRole,
+      appendLog,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const approveSalesMessage = useCallback(() => {
     if (activeRole !== "sales") {
       return { ok: false, error: "Hanya Tim Sales yang dapat menyetujui pesan." };
+    }
+    const approvedBrief = getApprovedBrief(activeBusiness.briefs);
+    if (!approvedBrief) {
+      return {
+        ok: false,
+        error:
+          "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Setujui brief sebelum menyetujui pesan WhatsApp.",
+      };
+    }
+    if (activeBusiness.salesMessage.status === "ditahan") {
+      return {
+        ok: false,
+        error: "Pesan yang ditahan belum dapat disetujui. Perbaiki pelanggaran terlebih dahulu.",
+      };
     }
     if (!guardRef.current.tryAcquire(`approve-msg:${activeBusiness.salesMessage.id}`)) {
       return { ok: true };
@@ -1968,13 +2711,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevSnapshot })),
     );
     return { ok: true };
-  }, [activeBusiness.salesMessage, activeRole, appendLog, pushToast, updateActiveBusiness]);
+  }, [
+    activeBusiness.briefs,
+    activeBusiness.salesMessage,
+    activeRole,
+    appendLog,
+    pushToast,
+    updateActiveBusiness,
+  ]);
 
   const markSalesMessageUsed = useCallback(() => {
     if (activeRole !== "sales") {
       return {
         ok: false,
         error: "Hanya Tim Sales yang dapat menandai pesan dikirim.",
+      };
+    }
+    if (!getApprovedBrief(activeBusiness.briefs)) {
+      return {
+        ok: false,
+        error: "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner.",
       };
     }
     if (activeBusiness.salesMessage.status !== "disetujui") {
@@ -1993,7 +2749,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevSnapshot })),
     );
     return { ok: true };
-  }, [activeBusiness.salesMessage, activeRole, appendLog, pushToast, updateActiveBusiness]);
+  }, [
+    activeBusiness.briefs,
+    activeBusiness.salesMessage,
+    activeRole,
+    appendLog,
+    pushToast,
+    updateActiveBusiness,
+  ]);
 
   const addCustomer = useCallback(
     (input: {
@@ -2032,16 +2795,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const importCustomersCsv = useCallback(
-    (csvText: string) => {
+    (csvText: string, fileName = "order.csv") => {
       if (activeRole !== "sales" && activeRole !== "owner") {
         return {
           ok: false,
           error: "Hanya Tim Sales atau Owner yang dapat mengimpor CSV order.",
         };
       }
-      const parsed = parseOrderCsvText(csvText);
+      const parsed = parseOrderCsvText(csvText, fileName);
       if (!parsed.ok) return { ok: false, error: parsed.error };
       const prevCustomers = structuredClone(activeBusiness.customers);
+      const prevReport = activeBusiness.lastCsvReport;
       const appended: CustomerItem[] = parsed.customers.map((item) => ({
         ...item,
         id: nextId("cust"),
@@ -2049,18 +2813,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveBusiness((ws) => ({
         ...ws,
         customers: [...appended, ...ws.customers],
+        lastCsvReport: parsed.report ?? null,
       }));
+      const promoInfo =
+        parsed.report && parsed.report.promoSummary.length > 0
+          ? ` (${parsed.report.promoSummary.length} kode promo, ${parsed.report.orderTersimpan} order)`
+          : "";
       appendLog(
         "aset",
-        `Mengimpor ${appended.length} pelanggan dari berkas CSV order.`,
+        `Mengimpor ${fileName}: ${appended.length} pelanggan${promoInfo}.`,
         activeRole,
       );
-      pushToast(`${appended.length} pelanggan berhasil diimpor dari CSV.`, () =>
-        updateActiveBusiness((ws) => ({ ...ws, customers: prevCustomers })),
+      pushToast(
+        `${parsed.report?.orderTersimpan ?? appended.length} order & ${appended.length} pelanggan diimpor dari CSV.`,
+        () =>
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            customers: prevCustomers,
+            lastCsvReport: prevReport,
+          })),
       );
       return { ok: true, count: appended.length };
     },
-    [activeBusiness.customers, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.customers,
+      activeBusiness.lastCsvReport,
+      activeRole,
+      appendLog,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const selectSalesCustomer = useCallback(
@@ -2073,10 +2856,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
           error: `${customer.nama} tidak mengizinkan dihubungi via WhatsApp.`,
         };
       }
-      const brief = activeBusiness.briefs[activeBusiness.activeBriefIndex] ?? activeBusiness.briefs[0];
-      const disc = brief?.isi.diskon_persen ?? 10;
+      const brief =
+        getApprovedBrief(activeBusiness.briefs) ??
+        activeBusiness.briefs[activeBusiness.activeBriefIndex] ??
+        activeBusiness.briefs[0] ??
+        null;
+      const disc = brief?.isi.diskon_persen ?? 0;
       const code = brief?.isi.kode_promo ?? "PROMO";
       const product = brief?.isi.produk ?? "produk kami";
+      const draftText = `Halo ${customer.nama}, ada penawaran khusus ${product} diskon ${disc}% dengan kode ${code}. Balas pesan ini jika ingin kami siapkan.`;
+      const violations = checkAsset({
+        jenis: "pesan",
+        isi: draftText,
+        diskonPersen: disc,
+        brief,
+        kataTerlarangCsv: getProfileFieldText(activeBusiness.profile, "kata_terlarang"),
+        recipient: { boleh_dihubungi: customer.boleh_dihubungi, segmen: customer.segmen },
+        enforceApprovedBrief: true,
+      });
       const prevMsg = structuredClone(activeBusiness.salesMessage);
       updateActiveBusiness((ws) => ({
         ...ws,
@@ -2084,10 +2881,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ...ws.salesMessage,
           pelanggan: customer.nama,
           diskon_persen: disc,
+          brief_id: brief?.id ?? ws.salesMessage.brief_id,
           brief_versi: brief?.versi ?? 1,
-          status: "lolos",
-          pelanggaran: [],
-          isi: `Halo ${customer.nama}, ada penawaran khusus ${product} hemat ${disc}% dengan kode ${code}. Balas pesan ini jika ingin kami siapkan.`,
+          status: violations.length > 0 ? "ditahan" : "lolos",
+          pelanggaran: violations,
+          isi: draftText,
         },
       }));
       pushToast(`Draf pesan disiapkan untuk ${customer.nama}.`, () =>
@@ -2095,7 +2893,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.customers, activeBusiness.salesMessage, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.activeBriefIndex,
+      activeBusiness.briefs,
+      activeBusiness.customers,
+      activeBusiness.profile,
+      activeBusiness.salesMessage,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const addLink = useCallback(
@@ -2104,6 +2910,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           error: "Hanya Tim Marketing yang dapat membuat tautan.",
+        };
+      }
+      if (!getApprovedBrief(activeBusiness.briefs)) {
+        return {
+          ok: false,
+          error:
+            "BRIEF_BELUM_DISETUJUI: Brief campaign aktif belum disetujui Owner. Setujui brief sebelum membuat tautan campaign.",
         };
       }
       const trimmed = kanal.trim();
@@ -2131,7 +2944,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.id, activeBusiness.links, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+    [
+      activeBusiness.briefs,
+      activeBusiness.id,
+      activeBusiness.links,
+      activeRole,
+      appendLog,
+      nextId,
+      pushToast,
+      updateActiveBusiness,
+    ],
   );
 
   const deleteLink = useCallback(
@@ -2151,29 +2973,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeBusiness.links, activeRole, pushToast, updateActiveBusiness],
   );
 
-  const generateEvaluationSummary = useCallback(() => {
-    if (!guardRef.current.tryAcquire(`eval-summary:${activeBusiness.id}`)) return;
-    const prevEval = structuredClone(activeBusiness.evaluation);
-    const tofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "TOFU");
-    const mofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "MOFU");
-    const bofuStage = activeBusiness.evaluation.tahap.find((t) => t.tahap === "BOFU");
-    const summaryText = `Jangkauan (${tofuStage?.hasil ?? 0} dari ${tofuStage?.target ?? 0}) ${
-      tofuStage?.status === "tercapai" ? "tercapai" : "belum mencapai target"
-    }, klik WA (${mofuStage?.hasil ?? 0}/${mofuStage?.target ?? 0}) dan pesanan (${bofuStage?.hasil ?? 0}/${bofuStage?.target ?? 0}) tercatat dengan omzet Rp${new Intl.NumberFormat("id-ID").format(activeBusiness.evaluation.omzet)}.`;
+  const generateEvaluationSummary = useCallback(
+    (campaignId?: string) => {
+      const targetCamp = campaignId
+        ? activeBusiness.campaigns.find((c) => c.id === campaignId)
+        : undefined;
+      const targetEval = targetCamp?.evaluation ?? activeBusiness.evaluation;
+      if (!guardRef.current.tryAcquire(`eval-summary:${activeBusiness.id}:${targetEval.campaign_id}`)) {
+        return;
+      }
+      const prevEval = structuredClone(activeBusiness.evaluation);
+      const prevCampaigns = structuredClone(activeBusiness.campaigns);
+      const fmt = (n: number | null | undefined) =>
+        n === null || n === undefined ? "belum ada data" : new Intl.NumberFormat("id-ID").format(n);
+      const tofuStage = targetEval.tahap.find((t) => t.tahap === "TOFU");
+      const mofuStage = targetEval.tahap.find((t) => t.tahap === "MOFU");
+      const bofuStage = targetEval.tahap.find((t) => t.tahap === "BOFU");
+      const summaryText = `Jangkauan TOFU ${fmt(tofuStage?.hasil)} dari target ${fmt(tofuStage?.target)} (${
+        tofuStage?.status === "tercapai"
+          ? "tercapai"
+          : tofuStage?.status === "tidak_tercapai"
+            ? "belum tercapai"
+            : "belum bisa dinilai"
+      }), klik WA MOFU ${fmt(mofuStage?.hasil)}/${fmt(mofuStage?.target)}, dan pesanan BOFU ${fmt(bofuStage?.hasil)}/${fmt(bofuStage?.target)} dengan omzet Rp${new Intl.NumberFormat("id-ID").format(targetEval.omzet)}.`;
 
-    updateActiveBusiness((ws) => ({
-      ...ws,
-      evaluation: {
-        ...ws.evaluation,
+      const saranParts: string[] = [];
+      if (tofuStage?.status === "tidak_tercapai") {
+        saranParts.push(
+          "Perluas jangkauan TOFU dengan variasi hook video pendek, uji waktu unggah baru, dan tambah kanal distribusi organik.",
+        );
+      }
+      if (mofuStage?.status === "tidak_tercapai") {
+        saranParts.push(
+          "Perjelas ajakan klik WhatsApp di caption dan tautkan langsung ke /t/kode per kanal.",
+        );
+      }
+      if (bofuStage?.status === "tidak_tercapai") {
+        saranParts.push(
+          "Tinjau ulang kecepatan balasan Sales dan pastikan kode promo serta harga promo terlihat jelas pada pesan follow-up.",
+        );
+      }
+      if (
+        mofuStage?.status === "tercapai" &&
+        bofuStage?.status === "tercapai"
+      ) {
+        saranParts.push(
+          "Pertahankan struktur penawaran MOFU dan skrip penutupan BOFU karena rasio klik ke pesanan sudah melampaui target.",
+        );
+      }
+      if (saranParts.length === 0) {
+        saranParts.push(
+          "Impor hasil reach konten dan CSV order berkode promo terlebih dahulu agar evaluasi dapat memberi rekomendasi yang terukur.",
+        );
+      }
+      const nextEval: EvaluationResponse = {
+        ...targetEval,
         penjelasan: summaryText,
-      },
-    }));
-    setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
-    appendLog("sistem", `Menyusun penjelasan evaluasi ${activeBusiness.nama}.`, activeRole);
-    pushToast("Ringkasan evaluasi dibuat.", () =>
-      updateActiveBusiness((ws) => ({ ...ws, evaluation: prevEval })),
-    );
-  }, [activeBusiness.evaluation, activeBusiness.id, activeBusiness.nama, activeRole, appendLog, pushToast, updateActiveBusiness]);
+        saran: saranParts.join(" "),
+      };
+
+      updateActiveBusiness((ws) => ({
+        ...ws,
+        evaluation:
+          targetEval.campaign_id === ws.evaluation.campaign_id ? nextEval : ws.evaluation,
+        campaigns: ws.campaigns.map((c) =>
+          c.evaluation.campaign_id === targetEval.campaign_id
+            ? { ...c, evaluation: nextEval }
+            : c,
+        ),
+      }));
+      setSisaProsesAi((prev) => (prev > 0 ? prev - 1 : 0));
+      appendLog(
+        "sistem",
+        `Menyusun penjelasan & saran evaluasi ${targetCamp?.nama ?? activeBusiness.nama}.`,
+        activeRole,
+      );
+      pushToast("Ringkasan & saran evaluasi dibuat.", () =>
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          evaluation: prevEval,
+          campaigns: prevCampaigns,
+        })),
+      );
+    },
+    [
+      activeBusiness.campaigns,
+      activeBusiness.evaluation,
+      activeBusiness.id,
+      activeBusiness.nama,
+      activeRole,
+      appendLog,
+      pushToast,
+      updateActiveBusiness,
+    ],
+  );
 
   const setActiveAgentId = useCallback(
     (id: string) => {
@@ -2320,7 +3213,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
             teks: trimmed,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
         ],
       }));
@@ -2399,7 +3292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         teks: userDisplayText,
         gambar: attachments?.gambar,
         suara: attachments?.suara,
-        waktu: "Baru saja",
+        waktu: formatAuditTimestamp(),
       };
 
       const forbidden =
@@ -2417,7 +3310,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             `Membaca konteks ${contextLabel}`,
             "Menolak eksekusi otomatis (wajib manusia)",
           ],
-          waktu: "Baru saja",
+          waktu: formatAuditTimestamp(),
         };
         updateActiveBusiness((ws) => ({
           ...ws,
@@ -2573,35 +3466,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
           );
         }
       } else if (route.startsWith("/brief")) {
-        const parsedAmount = extractBudgetFromPrompt(effectivePrompt) ?? 2500000;
-        if (
-          lower.includes("anggaran") ||
-          lower.includes("budget") ||
-          lower.includes("optimalkan") ||
-          extractBudgetFromPrompt(effectivePrompt)
-        ) {
-          if (activeRole === "kreatif") {
-            const snapshot = structuredClone(activeBusiness.briefs);
-            const res = fillBriefBudget(parsedAmount);
-            if (res.ok) {
-              steps = [
-                ...steps,
-                `Mengisi anggaran Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}`,
-              ];
-              replyText = `Anggaran diisi Rp${new Intl.NumberFormat("id-ID").format(parsedAmount)}. Brief siap Anda ajukan ke Owner.`;
-              pushToast("Anggaran brief diisi AI.", () =>
-                updateActiveBusiness((ws) => ({ ...ws, briefs: snapshot })),
-              );
-            } else {
-              replyText = res.error ?? "Anggaran belum dapat diisi.";
-            }
-          } else {
-            replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif untuk mengubah anggaran brief.`;
-          }
-        } else if (hasImages) {
+        if (!currentBrief) {
+          replyText = "Belum ada brief aktif. Klik Buat campaign baru di halaman Brief.";
+        } else if (!isBriefEditable(currentBrief.status)) {
+          replyText = `Brief v${currentBrief.versi} berstatus "${currentBrief.status}" dan terkunci. Klik Buat versi baru untuk menyuntingnya.`;
+        } else if (activeRole !== "kreatif") {
+          replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Kreatif untuk menyusun atau mengubah draf brief.`;
+        } else if (hasImages && !spokenText) {
           replyText = `${agent.nama} mencatat lampiran gambar sebagai referensi brief ${activeBusiness.nama}.`;
         } else {
-          replyText = `${agent.nama} siap membantu brief ${activeBusiness.nama}.`;
+          const parsed = parseBriefChatMessage({
+            text: effectivePrompt,
+            brief: currentBrief,
+            products: activeBusiness.products,
+            companyDiscountCap: readCompanyDiscountCap(activeBusiness.profile),
+            companyName: activeBusiness.nama,
+          });
+          if (parsed.streamSteps) {
+            setStreamSteps(parsed.streamSteps);
+            steps = [...steps, ...parsed.streamSteps.map((s) => s.ringkasan)];
+          }
+          const prevBriefs = structuredClone(activeBusiness.briefs);
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            briefs: ws.briefs.map((b, idx) =>
+              idx === ws.activeBriefIndex ? parsed.updatedBrief : b,
+            ),
+            researchFindings: parsed.researchFindings ?? ws.researchFindings,
+            campaigns: ws.campaigns.map((c) =>
+              c.id === ws.activeCampaignId
+                ? {
+                    ...c,
+                    nama: parsed.updatedBrief.isi.nama_campaign ?? c.nama,
+                    streamSteps: parsed.streamSteps ?? c.streamSteps,
+                  }
+                : c,
+            ),
+          }));
+          if (parsed.changedFields.length > 0) {
+            appendLog(
+              "brief",
+              `Memperbarui brief v${currentBrief.versi} lewat Asisten AI (${parsed.changedFields.length} kolom).`,
+              activeRole,
+            );
+            pushToast("Draf brief diperbarui AI.", () =>
+              updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
+            );
+          }
+          replyText = parsed.replyText;
         }
       } else if (
         route.startsWith("/persetujuan") &&
@@ -2650,7 +3562,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 pengirim: "ai",
                 nama: agent.nama,
                 teks: advice,
-                waktu: "Baru saja",
+                waktu: formatAuditTimestamp(),
               },
             ],
           },
@@ -2661,43 +3573,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
           updateActiveBusiness((ws) => ({ ...ws, roleChat: prevChat })),
         );
       } else if (route.startsWith("/caption")) {
-        const snapshot = structuredClone(activeBusiness.captionAsset);
-        const discount = currentBrief?.isi.diskon_persen ?? 10;
-        const code = currentBrief?.isi.kode_promo ?? "GLOW10";
-        updateCaption(
-          `Diskon ${discount}% khusus minggu ini! Pakai kode ${code}`,
-          discount,
-        );
-        steps = [...steps, `Menyesuaikan diskon ke ${discount}%`, "Memeriksa ulang aturan"];
-        replyText = `Draf caption ${activeBusiness.nama} diperbaiki ke diskon ${discount}% (${code}) dan lolos pemeriksaan.`;
-        pushToast("Caption diperbaiki AI.", () =>
-          updateActiveBusiness((ws) => ({ ...ws, captionAsset: snapshot })),
-        );
+        if (activeRole !== "marketing") {
+          replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Pindah ke Tim Marketing untuk mengubah caption.`;
+        } else {
+          const snapshot = structuredClone(activeBusiness.captionAsset);
+          const refBrief = getApprovedBrief(activeBusiness.briefs) ?? currentBrief;
+          const discount = refBrief?.isi.diskon_persen ?? 10;
+          const code = refBrief?.isi.kode_promo ?? "GLOW10";
+          updateCaption(
+            `Diskon ${discount}% khusus minggu ini! Pakai kode ${code}`,
+            discount,
+          );
+          steps = [...steps, `Menyesuaikan diskon ke ${discount}%`, "Memeriksa ulang aturan P-01 sampai P-08"];
+          replyText =
+            refBrief?.status === "disetujui"
+              ? `Draf caption ${activeBusiness.nama} diperbaiki ke diskon ${discount}% (${code}) dan diperiksa ulang.`
+              : `Draf caption diperbaiki ke ${discount}% (${code}), tetapi masih ditahan (P-08) sampai Owner menyetujui brief.`;
+          pushToast("Caption diperbaiki AI.", () =>
+            updateActiveBusiness((ws) => ({ ...ws, captionAsset: snapshot })),
+          );
+        }
       } else if (
         route.startsWith("/penjualan") &&
         !hasImages &&
         (!hasAudio || Boolean(spokenText))
       ) {
-        const prevMsg = structuredClone(activeBusiness.salesMessage);
-        const discount = currentBrief?.isi.diskon_persen ?? 10;
-        const code = currentBrief?.isi.kode_promo ?? "GLOW10";
-        const promoPrice = new Intl.NumberFormat("id-ID").format(
-          currentBrief?.hitungan.harga_promo ?? 116100,
-        );
-        updateActiveBusiness((ws) => ({
-          ...ws,
-          salesMessage: {
-            ...ws.salesMessage,
-            isi: `Halo ${ws.salesMessage.pelanggan ?? "pelanggan"}, ada promo ${ws.nama} diskon ${discount}% (kode ${code}, Rp${promoPrice}). Kabari kalau mau dibantu pesan ulang ya.`,
-            status: ws.salesMessage.status === "dipakai" ? "lolos" : ws.salesMessage.status,
-          },
-        }));
-        appendLog("aset", `Memperbarui draf pesan follow-up dengan ${agent.nama}.`, activeRole);
-        steps = [...steps, `Menyusun ulang draf WhatsApp (${discount}%, ${code})`];
-        replyText = `Draf pesan follow-up ${activeBusiness.nama} diperbarui.`;
-        pushToast("Draf pesan follow-up diperbarui AI.", () =>
-          updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevMsg })),
-        );
+        if (activeRole !== "sales") {
+          replyText = `Peran aktif Anda ${ROLE_META[activeRole].label}. Hanya Tim Sales yang dapat menyusun ulang pesan WhatsApp.`;
+        } else {
+          const prevMsg = structuredClone(activeBusiness.salesMessage);
+          const refBrief = getApprovedBrief(activeBusiness.briefs) ?? currentBrief;
+          const discount = refBrief?.isi.diskon_persen ?? 10;
+          const code = refBrief?.isi.kode_promo ?? "GLOW10";
+          const promoPrice = new Intl.NumberFormat("id-ID").format(
+            refBrief?.hitungan.harga_promo ?? 116100,
+          );
+          const newText = `Halo ${activeBusiness.salesMessage.pelanggan ?? "pelanggan"}, ada promo ${activeBusiness.nama} diskon ${discount}% (kode ${code}, Rp${promoPrice}). Kabari kalau mau dibantu pesan ulang ya.`;
+          const recipient = activeBusiness.customers.find(
+            (c) => c.nama === activeBusiness.salesMessage.pelanggan,
+          );
+          const violations = checkAsset({
+            jenis: "pesan",
+            isi: newText,
+            diskonPersen: discount,
+            brief: refBrief ?? null,
+            kataTerlarangCsv: getProfileFieldText(activeBusiness.profile, "kata_terlarang"),
+            recipient: recipient
+              ? { boleh_dihubungi: recipient.boleh_dihubungi, segmen: recipient.segmen }
+              : undefined,
+            enforceApprovedBrief: true,
+          });
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            salesMessage: {
+              ...ws.salesMessage,
+              isi: newText,
+              diskon_persen: discount,
+              status: violations.length > 0 ? "ditahan" : "lolos",
+              pelanggaran: violations,
+            },
+          }));
+          appendLog(
+            "aset",
+            violations.length > 0
+              ? `Menyusun ulang draf WhatsApp dengan ${agent.nama} (ditahan: ${violations.map((v) => v.aturan).join(", ")}).`
+              : `Menyusun ulang draf WhatsApp dengan ${agent.nama}; status kembali ke lolos pemeriksaan.`,
+            activeRole,
+          );
+          steps = [...steps, `Menyusun ulang draf WhatsApp (${discount}%, ${code})`, "Memeriksa ulang aturan P-01 sampai P-08"];
+          replyText =
+            violations.length > 0
+              ? `Draf pesan diperbarui namun ditahan (${[...new Set(violations.map((v) => v.aturan))].join(", ")}).`
+              : `Draf pesan diperbarui dan status dikembalikan ke lolos pemeriksaan. Setujui ulang sebelum membuka WhatsApp.`;
+          pushToast("Draf pesan diperbarui (wajib disetujui ulang).", () =>
+            updateActiveBusiness((ws) => ({ ...ws, salesMessage: prevMsg })),
+          );
+        }
       } else if (route.startsWith("/meeting")) {
         if (lower.includes("agenda")) {
           const prevMsgs = structuredClone(activeBusiness.meetingMessages);
@@ -2711,7 +3662,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 pelaku: agent.nama,
                 peran: "ai",
                 teks: `Agenda usulan AI (${ws.nama}): (1) Finalisasi anggaran brief, (2) Pastikan materi mematuhi aturan promo, (3) Tinjau target reach.`,
-                waktu: "Baru saja",
+                waktu: formatAuditTimestamp(),
               },
             ],
           }));
@@ -2832,7 +3783,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         konteksRoute: route,
         teks: replyText,
         langkahTool: steps,
-        waktu: "Baru saja",
+        waktu: formatAuditTimestamp(),
       };
 
       updateActiveBusiness((ws) => ({
@@ -2851,7 +3802,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       briefAiFeasibility,
       dashboardAiNote,
       dashboardRange,
-      fillBriefBudget,
       generateEvaluationSummary,
       nextId,
       pushToast,
@@ -2915,7 +3865,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
             aksi: `Mengubah model bisnis menjadi ${model.toUpperCase()}.`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -2963,7 +3913,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
             aksi: `Menambahkan aset kreatif "${judul}" (${item.versi}).`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3002,7 +3952,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
             aksi: `Mengubah status aset "${target.judul}" menjadi ${status.replace("_", " ")}.`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3352,7 +4302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: ROLE_META[activeRole].label,
             peran: activeRole,
             aksi: `Mengonversi penawaran ${qt.nomor} menjadi tagihan ${newInv.nomor}.`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3445,7 +4395,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             aksi: autoLogCashflow
               ? `Menandai lunas tagihan ${target.nomor} dan mencatat kas masuk.`
               : `Menandai lunas tagihan ${target.nomor}.`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3547,7 +4497,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const clean = teks.trim();
       if (!clean) return { ok: false, error: "Tulis pesan balasan terlebih dahulu." };
       const msgId = nextId("wm");
-      const nowLabel = "Baru saja";
+      const nowLabel = formatAuditTimestamp();
       updateActiveBusiness((cur) => ({
         ...cur,
         waGateway: { ...cur.waGateway, lastEventAt: nowLabel },
@@ -3601,7 +4551,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       updateActiveBusiness((cur) => ({
         ...cur,
-        waGateway: { ...cur.waGateway, lastEventAt: "Baru saja" },
+        waGateway: { ...cur.waGateway, lastEventAt: formatAuditTimestamp() },
         waThreads: existing
           ? cur.waThreads.map((t) =>
               t.id === existing.id
@@ -3614,7 +4564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                         id: msgId,
                         arah: "masuk",
                         teks,
-                        waktu: "Baru saja",
+                        waktu: formatAuditTimestamp(),
                         statusKirim: "diterima",
                       },
                     ],
@@ -3633,7 +4583,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                     id: msgId,
                     arah: "masuk",
                     teks,
-                    waktu: "Baru saja",
+                    waktu: formatAuditTimestamp(),
                     statusKirim: "diterima",
                   },
                 ],
@@ -3661,7 +4611,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: "Webhook WA",
             peran: "sistem",
             aksi: `Event message.received dari ${nama}${syncContact ? " (sinkron ke CRM)." : "."}`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3788,7 +4738,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: "Flowkestra AI",
             peran: activeRole,
             aksi: `Menyusun ulang Landing Page AI (${nextDraft.template}).`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3904,7 +4854,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 id: nextId("wm"),
                 arah: "masuk",
                 teks: `Mengisi widget di ${input.sumberLabel}. Minta info promo / penawaran.`,
-                waktu: "Baru saja",
+                waktu: formatAuditTimestamp(),
                 statusKirim: "diterima",
               },
             ],
@@ -3918,7 +4868,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             pelaku: "Widget Lead",
             peran: "marketing",
             aksi: `Lead "${displayLabel}" dari ${input.sumberLabel} masuk ke CRM${autoDeal ? ` & Kanban (${DEAL_STAGE_META[targetStage].label}).` : "."}`,
-            waktu: "Baru saja",
+            waktu: formatAuditTimestamp(),
           },
           ...cur.logs,
         ],
@@ -3979,6 +4929,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBusiness,
       switchBusiness,
       createBusiness,
+      products: activeBusiness.products,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      campaigns: activeBusiness.campaigns,
+      activeCampaignId: activeBusiness.activeCampaignId,
+      selectCampaign,
+      createCampaign,
+      researchFindings: activeBusiness.researchFindings,
+      lastCsvReport: activeBusiness.lastCsvReport,
       modelBisnis: activeBusiness.modelBisnis,
       setBusinessModel,
       brandSwatches: activeBusiness.brandSwatches,
@@ -4109,6 +5069,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       importCustomersCsv,
       selectSalesCustomer,
       salesMessage: activeBusiness.salesMessage,
+      updateSalesMessage,
       approveSalesMessage,
       markSalesMessageUsed,
       links: activeBusiness.links,
@@ -4151,6 +5112,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeOnboarding,
       confirmSubscriptionPayment,
       createBusiness,
+      addProduct,
+      updateProduct,
+      deleteProduct,
+      selectCampaign,
+      createCampaign,
+      updateSalesMessage,
       createNewBriefVersion,
       createSubAgent,
       dashboardAiNote,

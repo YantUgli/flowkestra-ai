@@ -10,6 +10,8 @@ export function TugasView() {
   const {
     activeRole,
     setActiveRole,
+    briefs,
+    activeBriefIndex,
     tasks,
     toggleTask,
     addTask,
@@ -20,6 +22,8 @@ export function TugasView() {
     viewMode,
     setViewMode,
   } = useAppState();
+  const activeBrief =
+    briefs.find((b) => b.status === "disetujui") ?? briefs[activeBriefIndex] ?? briefs[0];
   const [tabRole, setTabRole] = useState<"marketing" | "sales">(
     activeRole === "sales" ? "sales" : "marketing",
   );
@@ -238,9 +242,16 @@ export function TugasView() {
         </Card>
 
         <Card flat className="flex flex-col">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
-            Tanya jawab {ROLE_META[tabRole].label}
-          </h2>
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Tanya jawab {ROLE_META[tabRole].label}
+            </h2>
+            {activeBrief ? (
+              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                Acuan brief: {activeBrief.isi.nama_campaign ?? "Draf"} (v{activeBrief.versi}, {activeBrief.status})
+              </p>
+            ) : null}
+          </div>
           <div className="flex-1 space-y-2.5">
             {messages.map((message) => (
               <div key={message.id} className="space-y-0.5">

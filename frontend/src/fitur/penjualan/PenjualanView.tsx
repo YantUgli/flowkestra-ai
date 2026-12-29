@@ -2,11 +2,13 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { ASSET_STATUS_META, MOCK_ERROR_SAMPLE, SEGMENT_META } from "@/api/mock";
+import { formatRupiah, ASSET_STATUS_META, MOCK_ERROR_SAMPLE, SEGMENT_META } from "@/api/mock";
 import type { CustomerItem, CustomerSegment } from "@/api/types";
+import { SAMPLE_ORDER_CSV_85 } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { DataTable } from "@/komponen/DataTable";
 import { IconCheck, IconClose, IconCopy, IconPlus } from "@/komponen/icons";
+import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
   Button,
@@ -32,12 +34,15 @@ export function PenjualanView() {
   const {
     activeRole,
     setActiveRole,
+    briefs,
     customers,
+    lastCsvReport,
     quickReplies,
     addCustomer,
     importCustomersCsv,
     selectSalesCustomer,
     salesMessage,
+    updateSalesMessage,
     approveSalesMessage,
     markSalesMessageUsed,
     pushToast,
@@ -48,11 +53,22 @@ export function PenjualanView() {
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [segmentFilter, setSegmentFilter] = useState<CustomerSegment | "semua">("semua");
-  const [activeTab, setActiveTab] = useState<"inbox" | "pipeline" | "crm" | "quotation">(
-    "inbox",
+  const [activeTab, setActiveTab] = useState<"crm" | "inbox" | "pipeline" | "quotation">(
+    "crm",
   );
   const [copiedReplyId, setCopiedReplyId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [msgDraftText, setMsgDraftText] = useState(salesMessage.isi);
+  const [msgDraftDisc, setMsgDraftDisc] = useState(String(salesMessage.diskon_persen));
+  const [lastSyncedMsgKey, setLastSyncedMsgKey] = useState(
+    `${salesMessage.id}|${salesMessage.isi}|${salesMessage.diskon_persen}`,
+  );
+  const currentMsgKey = `${salesMessage.id}|${salesMessage.isi}|${salesMessage.diskon_persen}`;
+  if (currentMsgKey !== lastSyncedMsgKey) {
+    setLastSyncedMsgKey(currentMsgKey);
+    setMsgDraftText(salesMessage.isi);
+    setMsgDraftDisc(String(salesMessage.diskon_persen));
+  }
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [newName, setNewName] = useState("");
@@ -63,6 +79,7 @@ export function PenjualanView() {
 
   const canManage = activeRole === "sales" || activeRole === "owner";
   const isSales = activeRole === "sales";
+  const hasApprovedBrief = briefs.some((b) => b.status === "disetujui");
   const msgMeta = ASSET_STATUS_META[salesMessage.status];
 
   const visibleCustomers = useMemo(
@@ -165,7 +182,7 @@ export function PenjualanView() {
     const reader = new FileReader();
     reader.onload = () => {
       const content = typeof reader.result === "string" ? reader.result : "";
-      const res = importCustomersCsv(content);
+      const res = importCustomersCsv(content, file.name);
       setErrorText(res.ok ? null : (res.error ?? "CSV tidak dapat dibaca."));
     };
     reader.onerror = () => {
@@ -198,6 +215,18 @@ export function PenjualanView() {
     }
     setModalError(null);
     dialogRef.current?.close();
+  }
+
+  function handleSaveSalesMessage(event: FormEvent) {
+    event.preventDefault();
+    const res = updateSalesMessage(msgDraftText, Number(msgDraftDisc));
+    setErrorText(res.ok ? null : (res.error ?? "Gagal memeriksa ulang pesan."));
+  }
+
+  function handleLoadSampleCsv() {
+    setSelectedFile("contoh-order-8.5.csv");
+    const res = importCustomersCsv(SAMPLE_ORDER_CSV_85, "contoh-order-8.5.csv");
+    setErrorText(res.ok ? null : (res.error ?? "Contoh CSV gagal dimuat."));
   }
 
   function handleApprove() {
@@ -238,10 +267,11 @@ export function PenjualanView() {
               </Button>
               <Button
                 variant="ai"
+                disabled={!isSales}
                 onClick={() =>
                   runCopilotPrompt(
                     "/penjualan",
-                    `Susun ulang draf pesan penjualan ${salesMessage.pelanggan} sesuai aturan brief`,
+                    `Susun ulang draf pesan penjualan ${salesMessage.pelanggan ?? "pelanggan"} sesuai aturan brief`,
                   )
                 }
               >
@@ -259,16 +289,33 @@ export function PenjualanView() {
         onSwitchRole={setActiveRole}
       />
 
+      {!hasApprovedBrief ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-col gap-2 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-4 py-3 text-[13px] text-[var(--fk-text-primary)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>
+            <strong>Satu Acuan (BRIEF_BELUM_DISETUJUI):</strong> Brief campaign aktif belum disetujui Owner. Persetujuan pesan &amp; tautan WhatsApp dikunci sampai Owner menyetujui brief.
+          </span>
+          <TransitionLink
+            href="/persetujuan"
+            className="shrink-0 text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
+          >
+            Buka Persetujuan Brief
+          </TransitionLink>
+        </div>
+      ) : null}
+
       <WorkspaceTabs
         idPrefix="sales"
         label="Modul Tim Sales"
         activeTab={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { key: "inbox", label: "Inbox WA (Open-Source)" },
-          { key: "pipeline", label: "Kanban Deal" },
-          { key: "crm", label: "CRM & Pesan WA" },
-          { key: "quotation", label: "Penawaran (Quotation)" },
+          { key: "crm", label: "CRM & Pesan WA (BOFU)" },
+          { key: "inbox", label: "Inbox WA (Usulan)" },
+          { key: "pipeline", label: "Kanban Deal (Usulan)" },
+          { key: "quotation", label: "Penawaran (Usulan)" },
         ]}
       />
 
@@ -384,7 +431,7 @@ export function PenjualanView() {
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                Pesan penjualan untuk {salesMessage.pelanggan}
+                Pesan penjualan untuk {salesMessage.pelanggan ?? "pelanggan"}
               </h2>
               <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
                 Diskon {salesMessage.diskon_persen}% · Acuan brief v{salesMessage.brief_versi}
@@ -393,11 +440,12 @@ export function PenjualanView() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
+                disabled={!isSales}
                 className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
                 onClick={() =>
                   runCopilotPrompt(
                     "/penjualan",
-                    `Susun ulang draf pesan penjualan ${salesMessage.pelanggan} sesuai aturan brief`,
+                    `Susun ulang draf pesan penjualan ${salesMessage.pelanggan ?? "pelanggan"} sesuai aturan brief`,
                   )
                 }
               >
@@ -407,15 +455,60 @@ export function PenjualanView() {
             </div>
           </div>
 
-          <p className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3.5 text-[13px] leading-relaxed text-[var(--fk-text-primary)]">
-            {salesMessage.isi}
-          </p>
+          {salesMessage.pelanggaran.length > 0 ? (
+            <div
+              role="alert"
+              className="mb-3 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] p-3 text-xs text-[var(--fk-red-700)]"
+            >
+              <p className="font-semibold">Alasan pesan ditahan:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {salesMessage.pelanggaran.map((v, i) => (
+                  <li key={`${v.aturan}-${i}`}>
+                    <span className="font-numeric font-semibold">{v.aturan}</span>: {v.pesan}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <form onSubmit={handleSaveSalesMessage} className="space-y-3">
+            <textarea
+              aria-label="Isi pesan WhatsApp penjualan"
+              rows={3}
+              disabled={!isSales}
+              value={msgDraftText}
+              onChange={(e) => setMsgDraftText(e.target.value)}
+              className="w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3 text-[13px] leading-relaxed text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)] disabled:opacity-75"
+            />
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <label htmlFor="sales-disc-input" className="block text-xs font-semibold">
+                  Diskon pesan (%)
+                </label>
+                <input
+                  id="sales-disc-input"
+                  type="number"
+                  min={0}
+                  max={100}
+                  disabled={!isSales}
+                  value={msgDraftDisc}
+                  onChange={(e) => setMsgDraftDisc(e.target.value)}
+                  className="font-numeric mt-1 min-h-[36px] w-[110px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] disabled:bg-[var(--fk-bg-secondary)]"
+                />
+              </div>
+              <Button type="submit" variant="secondary" disabled={!isSales}>
+                Simpan &amp; periksa ulang
+              </Button>
+            </div>
+          </form>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--fk-border-default)] pt-3">
             <Button
               variant="primary"
               disabled={
                 !isSales ||
+                !hasApprovedBrief ||
+                salesMessage.status === "ditahan" ||
                 salesMessage.status === "disetujui" ||
                 salesMessage.status === "dipakai"
               }
@@ -424,7 +517,8 @@ export function PenjualanView() {
               Setujui pesan
             </Button>
 
-            {salesMessage.status === "disetujui" || salesMessage.status === "dipakai" ? (
+            {hasApprovedBrief &&
+            (salesMessage.status === "disetujui" || salesMessage.status === "dipakai") ? (
               <a
                 href={waHref}
                 target="_blank"
@@ -435,13 +529,15 @@ export function PenjualanView() {
               </a>
             ) : (
               <Button variant="secondary" disabled>
-                Buka WhatsApp (setujui dulu)
+                {hasApprovedBrief
+                  ? "Buka WhatsApp (setujui dulu)"
+                  : "Buka WhatsApp (brief belum disetujui)"}
               </Button>
             )}
 
             <Button
               variant="secondary"
-              disabled={!isSales || salesMessage.status !== "disetujui"}
+              disabled={!isSales || !hasApprovedBrief || salesMessage.status !== "disetujui"}
               onClick={handleMarkSent}
             >
               Tandai sudah dikirim
@@ -449,7 +545,7 @@ export function PenjualanView() {
           </div>
           {!isSales ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--fk-text-secondary)]">
-              <span>Persetujuan akhir pesan WhatsApp dilakukan oleh peran Tim Sales.</span>
+              <span>Menyunting dan menyetujui pesan WhatsApp hanya dilakukan Tim Sales.</span>
               <button
                 type="button"
                 onClick={() => setActiveRole("sales")}
@@ -460,7 +556,7 @@ export function PenjualanView() {
             </div>
           ) : (
             <p className="mt-2.5 text-xs text-[var(--fk-text-secondary)]">
-              Pengiriman selalu manual oleh Sales. Nomor tujuan dikosongkan pada pratinjau ini.
+              Setiap perubahan isi pesan akan diperiksa ulang dan mengembalikan status ke Lolos/Ditahan sebelum dapat disetujui ulang.
             </p>
           )}
         </Card>
@@ -525,13 +621,12 @@ export function PenjualanView() {
 
         <Card flat>
           <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-            Impor CSV riwayat order
+            Impor CSV riwayat order (§8.5)
           </h2>
           <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
-            Kolom wajib: nama. Opsional: tanggal, izin dihubungi (ya/tidak), produk, komplain (ya/tidak).
-            Nilai izin kosong dianggap tidak mengizinkan.
+            Kolom §8.5: nomor, tanggal, nama, no_hp, boleh_dihubungi, produk, jumlah, total, kode_promo, dikomplain. Duplikat (nomor, produk) dilewati otomatis.
           </p>
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <label
               htmlFor="csv-order-input"
               className={`fk-interactive inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] ${
@@ -548,10 +643,88 @@ export function PenjualanView() {
               onChange={handleFileChange}
               className="sr-only"
             />
+            <Button
+              variant="secondary"
+              disabled={!canManage}
+              onClick={handleLoadSampleCsv}
+            >
+              Muat contoh CSV order (§8.5)
+            </Button>
             <span className="text-xs text-[var(--fk-text-secondary)]">
-              {selectedFile ? `Terakhir dipilih: ${selectedFile}` : "Belum ada berkas diimpor."}
+              {selectedFile ? `Terakhir diimpor: ${selectedFile}` : "Belum ada berkas diimpor."}
             </span>
           </div>
+
+          {lastCsvReport ? (
+            <div className="mt-4 space-y-3 border-t border-[var(--fk-border-default)] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--fk-text-secondary)]">
+                  Ringkasan Impor CSV: {lastCsvReport.namaBerkas}
+                </h3>
+                <span className="font-numeric text-xs font-semibold text-[var(--fk-text-primary)]">
+                  Total omzet {formatRupiah(lastCsvReport.totalOmzet)}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Order tersimpan</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{lastCsvReport.orderTersimpan}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Duplikat dilewati</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{lastCsvReport.duplikatDilewati}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Pelanggan tersegmen</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{lastCsvReport.pelangganTersegmen}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Tanpa izin WA</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{lastCsvReport.pelangganTanpaIzin}</p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]">
+                    <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">Kode promo</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Jumlah order</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">Total omzet</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--fk-border-default)]">
+                    {lastCsvReport.promoSummary.map((row) => (
+                      <tr key={row.kodePromo}>
+                        <td className="font-numeric px-3 py-2 font-semibold text-[var(--fk-text-primary)]">
+                          {row.kodePromo}
+                        </td>
+                        <td className="font-numeric px-3 py-2 text-right text-[var(--fk-text-primary)]">
+                          {row.jumlahOrder}
+                        </td>
+                        <td className="font-numeric px-3 py-2 text-right text-[var(--fk-text-primary)]">
+                          {formatRupiah(row.totalOmzet)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {lastCsvReport.bermasalah.length > 0 ? (
+                <div className="rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] p-2.5 text-xs text-[var(--fk-red-700)]">
+                  <p className="font-semibold">Baris bermasalah ({lastCsvReport.bermasalah.length}):</p>
+                  <ul className="mt-1 list-disc pl-4">
+                    {lastCsvReport.bermasalah.map((b) => (
+                      <li key={b.baris}>
+                        Baris {b.baris}: {b.alasan}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </Card>
       </div>
         </>

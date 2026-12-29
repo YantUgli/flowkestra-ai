@@ -4,8 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BUSINESS_MODEL_META } from "@/api/roleModules";
 import type { BusinessModel } from "@/api/types";
 import { useAppState } from "./AppContext";
-import { IconClose } from "./icons";
+import { IconClose, IconPlus, IconTrash } from "./icons";
 import { Button } from "./ui";
+
+interface ExtraProductDraft {
+  nama: string;
+  hargaNormal: string;
+  batasDiskon: string;
+}
 
 export function BusinessSwitcherModal({
   open,
@@ -23,6 +29,7 @@ export function BusinessSwitcherModal({
   const [modelBisnis, setModelBisnis] = useState<BusinessModel>("umkm");
   const [hargaNormal, setHargaNormal] = useState("100000");
   const [batasDiskon, setBatasDiskon] = useState("15");
+  const [extraProducts, setExtraProducts] = useState<ExtraProductDraft[]>([]);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,7 +45,15 @@ export function BusinessSwitcherModal({
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const parsedPrice = Number(hargaNormal.replace(/[^\d]/g, "")) || 100000;
-    const parsedCap = Number(batasDiskon.replace(/[^\d]/g, "")) || 15;
+    const parsedCap = Math.min(100, Math.max(0, Number(batasDiskon.replace(/[^\d]/g, "")) || 15));
+    const parsedExtras = extraProducts
+      .map((p) => ({
+        nama: p.nama.trim(),
+        hargaNormal: Number(p.hargaNormal.replace(/[^\d]/g, "")) || 0,
+        batasDiskonPersen: Math.min(100, Math.max(0, Number(p.batasDiskon.replace(/[^\d]/g, "")) || 0)),
+      }))
+      .filter((p) => p.nama.length > 0 && p.hargaNormal > 0);
+
     const res = createBusiness({
       nama,
       industri,
@@ -46,6 +61,7 @@ export function BusinessSwitcherModal({
       modelBisnis,
       hargaNormalRupiah: parsedPrice,
       batasDiskonPersen: parsedCap,
+      extraProducts: parsedExtras,
     });
     if (!res.ok) {
       setErrorText(res.error ?? "Gagal membuat perusahaan baru.");
@@ -55,6 +71,7 @@ export function BusinessSwitcherModal({
     setNama("");
     setIndustri("");
     setProdukUtama("");
+    setExtraProducts([]);
     onClose();
   }
 
@@ -69,7 +86,7 @@ export function BusinessSwitcherModal({
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className="m-auto w-[min(520px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
+      className="m-auto w-[min(560px,94dvw)] rounded-[14px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0 text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-float)] backdrop:bg-[var(--fk-backdrop)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--fk-border-default)] px-5 py-4">
         <div>
@@ -77,7 +94,7 @@ export function BusinessSwitcherModal({
             Tambah perusahaan baru
           </h2>
           <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-            Setiap bisnis memiliki memori AI, brief, aset, dan evaluasi terpisah.
+            Profil bisnis baru mulai berstatus draf dan brief perdana dibuat kosong tanpa angka karangan.
           </p>
         </div>
         <button
@@ -90,7 +107,7 @@ export function BusinessSwitcherModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
+      <form onSubmit={handleSubmit} className="max-h-[78svh] space-y-4 overflow-y-auto px-5 py-5">
         {errorText ? (
           <div
             role="alert"
@@ -175,7 +192,7 @@ export function BusinessSwitcherModal({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="biz-price" className="block text-sm font-semibold">
-              Harga normal (Rp)
+              Harga normal produk utama (Rp)
             </label>
             <input
               id="biz-price"
@@ -190,7 +207,7 @@ export function BusinessSwitcherModal({
 
           <div>
             <label htmlFor="biz-cap" className="block text-sm font-semibold">
-              Batas diskon perusahaan (%)
+              Baseline batas diskon (%)
             </label>
             <input
               id="biz-cap"
@@ -203,6 +220,85 @@ export function BusinessSwitcherModal({
               className="font-numeric mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
             />
           </div>
+        </div>
+
+        <div className="space-y-2 border-t border-[var(--fk-border-default)] pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--fk-text-secondary)]">
+              Produk tambahan (opsional)
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-[32px] gap-1 px-2.5 text-xs sm:min-h-[30px]"
+              onClick={() =>
+                setExtraProducts((prev) => [
+                  ...prev,
+                  { nama: "", hargaNormal: "50000", batasDiskon: "10" },
+                ])
+              }
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              Tambah produk
+            </Button>
+          </div>
+          {extraProducts.map((item, idx) => (
+            <div key={idx} className="grid grid-cols-[1fr_110px_76px_36px] items-center gap-2">
+              <input
+                type="text"
+                aria-label={`Nama produk tambahan ${idx + 1}`}
+                value={item.nama}
+                onChange={(e) =>
+                  setExtraProducts((prev) =>
+                    prev.map((row, r) => (r === idx ? { ...row, nama: e.target.value } : row)),
+                  )
+                }
+                placeholder="Nama produk"
+                className="min-h-[36px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-xs"
+              />
+              <input
+                type="number"
+                min={1000}
+                aria-label={`Harga produk tambahan ${idx + 1}`}
+                value={item.hargaNormal}
+                onChange={(e) =>
+                  setExtraProducts((prev) =>
+                    prev.map((row, r) =>
+                      r === idx ? { ...row, hargaNormal: e.target.value } : row,
+                    ),
+                  )
+                }
+                placeholder="Harga Rp"
+                className="font-numeric min-h-[36px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2 text-xs"
+              />
+              <input
+                type="number"
+                min={0}
+                max={100}
+                aria-label={`Batas diskon produk tambahan ${idx + 1}`}
+                value={item.batasDiskon}
+                onChange={(e) =>
+                  setExtraProducts((prev) =>
+                    prev.map((row, r) =>
+                      r === idx ? { ...row, batasDiskon: e.target.value } : row,
+                    ),
+                  )
+                }
+                placeholder="%"
+                className="font-numeric min-h-[36px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2 text-xs"
+              />
+              <button
+                type="button"
+                aria-label={`Hapus produk tambahan ${idx + 1}`}
+                onClick={() =>
+                  setExtraProducts((prev) => prev.filter((_, r) => r !== idx))
+                }
+                className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
+              >
+                <IconTrash className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-[var(--fk-border-default)] pt-4">

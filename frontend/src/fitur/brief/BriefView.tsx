@@ -9,7 +9,7 @@ import {
   MOCK_ERROR_BRIEF_INCOMPLETE,
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
-import { IconCheck, IconPencil } from "@/komponen/icons";
+import { IconCheck, IconPencil, IconPlus } from "@/komponen/icons";
 import {
   Badge,
   Button,
@@ -26,10 +26,18 @@ export function BriefView() {
   const {
     activeRole,
     setActiveRole,
+    products,
+    campaigns,
+    activeCampaignId,
+    selectCampaign,
+    createCampaign,
     briefs,
     activeBriefIndex,
+    setActiveBriefIndex,
+    createNewBriefVersion,
     briefChat,
     streamSteps,
+    researchFindings,
     fillBriefBudget,
     updateBriefFields,
     sendBriefChat,
@@ -41,12 +49,15 @@ export function BriefView() {
 
   const [budgetInput, setBudgetInput] = useState("");
   const [chatDraft, setChatDraft] = useState("");
+  const [newCampaignName, setNewCampaignName] = useState("");
+  const [showNewCampaignForm, setShowNewCampaignForm] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [activeTab, setActiveTab] = useState<"brief" | "landing" | "brandkit">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
   const isKreatif = activeRole === "kreatif";
+  const isBriefLocked = brief.status !== "draf" && brief.status !== "perlu_revisi";
   const statusMeta = BRIEF_STATUS_META[brief.status];
 
   const [formState, setFormState] = useState({
@@ -161,6 +172,24 @@ export function BriefView() {
     setErrorText(null);
   }
 
+  function handleCreateCampaign(event: FormEvent) {
+    event.preventDefault();
+    createCampaign(newCampaignName);
+    setNewCampaignName("");
+    setShowNewCampaignForm(false);
+    setEditMode(false);
+    setErrorText(null);
+  }
+
+  function handleNewVersion() {
+    const res = createNewBriefVersion();
+    if (!res.ok) {
+      setErrorText(res.error ?? "Tidak dapat membuat versi baru.");
+      return;
+    }
+    setErrorText(null);
+  }
+
   function handleChatSubmit(event: FormEvent) {
     event.preventDefault();
     if (!chatDraft.trim()) return;
@@ -168,7 +197,14 @@ export function BriefView() {
     setChatDraft("");
   }
 
-  const previewNormal = Number(formState.harga_normal.replace(/[^\d]/g, "")) || 0;
+  const selectedProductObj = products.find(
+    (p) => p.nama.toLowerCase() === formState.produk.toLowerCase(),
+  );
+  const effectiveFormCap =
+    selectedProductObj?.batasDiskonPersen ?? brief.hitungan.batas_diskon_persen;
+  const previewNormal = selectedProductObj
+    ? selectedProductObj.hargaNormal
+    : Number(formState.harga_normal.replace(/[^\d]/g, "")) || 0;
   const previewDisc = Number(formState.diskon_persen.replace(/[^\d]/g, "")) || 0;
   const previewPromoPrice =
     previewNormal > 0 ? Math.round(previewNormal * (1 - Math.min(100, previewDisc) / 100)) : 0;
@@ -230,14 +266,14 @@ export function BriefView() {
   return (
     <>
       <PageHeader
-        title="Brief & Brand Kit"
-        description="Sunting brief campaign, kelola palet warna merek, panduan klaim, dan versi aset kreatif."
+        title="Brief Campaign"
+        description="Pilih produk dari katalog (mengikuti baseline batas diskon produk), susun brief lewat chat AI, lalu ajukan ke Owner."
         actions={
           activeTab === "brief" ? (
             <>
               <Button
                 variant="secondary"
-                disabled={!isKreatif}
+                disabled={!isKreatif || isBriefLocked}
                 onClick={() => (editMode ? setEditMode(false) : openEditor())}
               >
                 <IconPencil className="h-3.5 w-3.5" />
@@ -245,13 +281,20 @@ export function BriefView() {
               </Button>
               <Button
                 variant="ai"
+                disabled={!isKreatif || isBriefLocked}
                 onClick={() => runCopilotPrompt("/brief", "Isi anggaran brief 2500000")}
               >
                 <span>Isi anggaran AI</span>
               </Button>
-              <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
-                Ajukan ke Owner
-              </Button>
+              {isBriefLocked ? (
+                <Button variant="primary" disabled={!isKreatif} onClick={handleNewVersion}>
+                  Buat versi baru
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={!isKreatif} onClick={handleSubmitBrief}>
+                  Ajukan ke Owner
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -264,8 +307,8 @@ export function BriefView() {
         onChange={setActiveTab}
         tabs={[
           { key: "brief", label: "Brief Campaign" },
-          { key: "landing", label: "Landing Page AI" },
-          { key: "brandkit", label: "Brand Kit & Aset" },
+          { key: "landing", label: "Landing Page AI (Usulan)" },
+          { key: "brandkit", label: "Brand Kit & Aset (Usulan)" },
         ]}
       />
 
@@ -293,6 +336,118 @@ export function BriefView() {
           className="mb-5 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-2.5 text-[13px] text-[var(--fk-red-700)]"
         >
           {errorText}
+        </div>
+      ) : null}
+
+      {/* Campaign switcher + creator + version tabs */}
+      <Card flat className="mb-4 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="brief-campaign-select" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
+              Campaign:
+            </label>
+            <select
+              id="brief-campaign-select"
+              value={activeCampaignId}
+              onChange={(e) => {
+                selectCampaign(e.target.value);
+                setEditMode(false);
+                setErrorText(null);
+              }}
+              className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px] font-medium text-[var(--fk-text-primary)]"
+            >
+              {campaigns.map((camp) => (
+                <option key={camp.id} value={camp.id}>
+                  {camp.nama} ({camp.status})
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              className="min-h-[34px] gap-1 px-2.5 text-xs sm:min-h-[32px]"
+              onClick={() => setShowNewCampaignForm((prev) => !prev)}
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              Buat campaign baru
+            </Button>
+          </div>
+
+          <div
+            className="inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-0.5"
+            role="tablist"
+            aria-label="Versi brief"
+          >
+            {briefs.map((item, idx) => {
+              const active = idx === activeBriefIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setActiveBriefIndex(idx);
+                    setEditMode(false);
+                  }}
+                  className={`fk-interactive inline-flex min-h-[28px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium ${
+                    active
+                      ? "bg-[var(--fk-bg-subtle)] text-[var(--fk-text-primary)]"
+                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                  }`}
+                >
+                  <span className="font-numeric">v{item.versi}</span>
+                  <span>{BRIEF_STATUS_META[item.status].label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {showNewCampaignForm ? (
+          <form
+            onSubmit={handleCreateCampaign}
+            className="mt-3 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-3 sm:flex-row"
+          >
+            <input
+              type="text"
+              aria-label="Nama campaign baru"
+              value={newCampaignName}
+              onChange={(e) => setNewCampaignName(e.target.value)}
+              placeholder="Nama campaign baru (opsional, mis. Toner Februari)"
+              className="min-h-[36px] flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px]"
+            />
+            <div className="flex gap-1.5">
+              <Button type="submit" variant="primary" className="min-h-[36px] px-3 text-xs sm:min-h-[34px]">
+                Buat brief v1 kosong
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-h-[36px] px-3 text-xs sm:min-h-[34px]"
+                onClick={() => setShowNewCampaignForm(false)}
+              >
+                Batal
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Card>
+
+      {isBriefLocked ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-col gap-2.5 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-4 py-3 text-[13px] text-[var(--fk-text-primary)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>
+            Brief v{brief.versi} berstatus <strong>{statusMeta.label}</strong> dan terkunci agar acuan semua peran tidak berubah diam-diam.
+          </span>
+          <Button
+            variant="primary"
+            disabled={!isKreatif}
+            className="min-h-[32px] shrink-0 px-3 text-xs sm:min-h-[30px]"
+            onClick={handleNewVersion}
+          >
+            Buat versi baru (v{briefs[briefs.length - 1].versi + 1})
+          </Button>
         </div>
       ) : null}
 
@@ -352,17 +507,28 @@ export function BriefView() {
                 </div>
                 <div>
                   <label htmlFor="brf-produk" className="block text-xs font-semibold">
-                    Produk
+                    Produk (dari katalog perusahaan)
                   </label>
-                  <input
+                  <select
                     id="brf-produk"
-                    type="text"
                     value={formState.produk}
-                    onChange={(e) =>
-                      setFormState((p) => ({ ...p, produk: e.target.value }))
-                    }
+                    onChange={(e) => {
+                      const chosen = products.find((p) => p.nama === e.target.value);
+                      setFormState((p) => ({
+                        ...p,
+                        produk: e.target.value,
+                        harga_normal: chosen ? String(chosen.hargaNormal) : p.harga_normal,
+                      }));
+                    }}
                     className="mt-1 min-h-[38px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3"
-                  />
+                  >
+                    <option value="">Pilih produk...</option>
+                    {products.map((prod) => (
+                      <option key={prod.id} value={prod.nama}>
+                        {prod.nama} ({formatRupiah(prod.hargaNormal)}, maks diskon {prod.batasDiskonPersen}%)
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="brf-kode" className="block text-xs font-semibold">
@@ -554,6 +720,10 @@ export function BriefView() {
                 Pratinjau harga promo hitung kode:{" "}
                 <strong className="font-numeric text-[var(--fk-text-primary)]">
                   {previewPromoPrice > 0 ? formatRupiah(previewPromoPrice) : "Belum dapat dihitung"}
+                </strong>{" "}
+                · Baseline batas diskon produk:{" "}
+                <strong className="font-numeric text-[var(--fk-text-primary)]">
+                  {effectiveFormCap}%
                 </strong>
               </div>
 
@@ -609,11 +779,11 @@ export function BriefView() {
                     inputMode="numeric"
                     value={budgetInput}
                     onChange={(event) => setBudgetInput(event.target.value)}
-                    disabled={!isKreatif}
+                    disabled={!isKreatif || isBriefLocked}
                     placeholder="Contoh: 2500000"
                     className="font-numeric min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
                   />
-                  <Button type="submit" variant="secondary" disabled={!isKreatif}>
+                  <Button type="submit" variant="secondary" disabled={!isKreatif || isBriefLocked}>
                     Simpan anggaran
                   </Button>
                 </div>
@@ -624,16 +794,44 @@ export function BriefView() {
 
         <Card flat className="flex flex-col">
           <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
-            Riwayat &amp; catatan penyusunan brief
+            Chat penyusunan brief &amp; riset web
           </h2>
-          <ol className="mb-4 space-y-1.5 text-xs text-[var(--fk-text-secondary)]">
-            {streamSteps.map((step) => (
-              <li key={step.urutan}>
-                <span className="font-numeric font-semibold">{step.urutan}.</span>{" "}
-                {step.ringkasan}
-              </li>
-            ))}
-          </ol>
+          {streamSteps.length > 0 ? (
+            <ol className="mb-3 space-y-1 text-xs text-[var(--fk-text-secondary)]">
+              {streamSteps.map((step) => (
+                <li key={step.urutan}>
+                  <span className="font-numeric font-semibold">{step.urutan}.</span>{" "}
+                  {step.ringkasan}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {researchFindings.length > 0 ? (
+            <div className="mb-3 space-y-2 border-t border-[var(--fk-border-default)] pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fk-text-secondary)]">
+                Temuan Riset Berkutipan
+              </p>
+              {researchFindings.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5 text-xs"
+                >
+                  <p className="font-semibold text-[var(--fk-text-primary)]">{item.judul}</p>
+                  <p className="mt-0.5 leading-relaxed text-[var(--fk-text-secondary)]">
+                    {item.ringkasan}
+                  </p>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-block text-[11px] font-medium text-[var(--fk-blue-700)] underline underline-offset-2"
+                  >
+                    {item.sumber}
+                  </a>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <div className="flex-1 space-y-2.5 border-t border-[var(--fk-border-default)] pt-3">
             {briefChat.map((message) => (
               <div key={message.id} className="space-y-0.5">
@@ -664,11 +862,11 @@ export function BriefView() {
               type="text"
               value={chatDraft}
               onChange={(e) => setChatDraft(e.target.value)}
-              placeholder="Tambah catatan brief atau pertanyaan..."
+              placeholder="Contoh: Audiensnya perempuan 20-30 tahun, anggaran 2.5 juta"
               className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
             />
-            <Button type="submit" variant="secondary">
-              Catat
+            <Button type="submit" variant="ai">
+              Kirim
             </Button>
           </form>
         </Card>
