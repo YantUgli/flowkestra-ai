@@ -22,6 +22,7 @@ import {
   IconBuilding,
   IconCaption,
   IconChart,
+  IconCheck,
   IconCheckShield,
   IconChevronDown,
   IconClose,
@@ -236,7 +237,7 @@ function BusinessSwitcher({
         <div
           role="menu"
           aria-label="Daftar perusahaan"
-          className={`absolute top-full z-40 mt-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)] ${
+          className={`fk-popover-enter origin-top absolute top-full z-40 mt-1.5 rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)] ${
             collapsed ? "left-0 w-[220px]" : "left-0 right-0"
           }`}
         >
@@ -274,9 +275,7 @@ function BusinessSwitcher({
                   </span>
                 </span>
                 {selected ? (
-                  <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
-                    ✓
-                  </span>
+                  <IconCheck className="fk-pop-check h-3.5 w-3.5 shrink-0 text-[var(--fk-green-text)]" />
                 ) : null}
               </button>
             );
@@ -418,7 +417,7 @@ function RoleFlyout({
           ref={menuRef}
           role="menu"
           aria-label="Pilih peran aktif"
-          className="absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
+          className="fk-popover-enter origin-bottom absolute bottom-full left-0 z-40 mb-2 w-full min-w-[220px] rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-1.5 shadow-[var(--fk-shadow-float)]"
         >
           <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-[var(--fk-text-secondary)]">
             Peran MVP
@@ -445,9 +444,7 @@ function RoleFlyout({
                 >
                   <span className="truncate">{ROLE_META[acc.peran].label}</span>
                   {selected ? (
-                    <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
-                      ✓
-                    </span>
+                    <IconCheck className="fk-pop-check h-3.5 w-3.5 shrink-0 text-[var(--fk-green-text)]" />
                   ) : null}
                 </button>
               );
@@ -480,9 +477,7 @@ function RoleFlyout({
                     >
                       <span className="truncate">{ROLE_META[acc.peran].label}</span>
                       {selected ? (
-                        <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
-                          ✓
-                        </span>
+                        <IconCheck className="fk-pop-check h-3.5 w-3.5 shrink-0 text-[var(--fk-green-text)]" />
                       ) : null}
                     </button>
                   );
@@ -670,21 +665,27 @@ function SidebarContent({
                     ? "Tutup modul MVP lain"
                     : `Modul MVP lain (${extraItems.length})`}
                 </span>
-                <span aria-hidden="true">{showOther ? "−" : "+"}</span>
+                <IconChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                    showOther ? "rotate-180" : ""
+                  }`}
+                />
               </button>
-              {showOther ? (
-                <ul className="mt-1 space-y-0.5">
-                  {extraItems.map((item) => (
-                    <NavRow
-                      key={item.href}
-                      item={item}
-                      pathname={pathname}
-                      collapsed={collapsed}
-                      onNavigate={onNavigate}
-                    />
-                  ))}
-                </ul>
-              ) : null}
+              <div className="fk-collapse" data-open={showOther ? "true" : "false"}>
+                <div className="fk-collapse-inner" inert={!showOther}>
+                  <ul className="mt-1 space-y-0.5">
+                    {extraItems.map((item) => (
+                      <NavRow
+                        key={item.href}
+                        item={item}
+                        pathname={pathname}
+                        collapsed={collapsed}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </>
           )}
         </div>
@@ -712,23 +713,33 @@ function SidebarContent({
                   className="fk-interactive flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
                 >
                   <span>Ekspansi (Di luar MVP)</span>
-                  <span aria-hidden="true">
-                    {showExpansion || isOnExpansionRoute ? "−" : "+"}
-                  </span>
+                  <IconChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                      showExpansion || isOnExpansionRoute ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
-                {showExpansion || isOnExpansionRoute ? (
-                  <ul className="mt-1 space-y-0.5">
-                    {EXPANSION_ITEMS.map((item) => (
-                      <NavRow
-                        key={item.href}
-                        item={item}
-                        pathname={pathname}
-                        collapsed={collapsed}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </ul>
-                ) : null}
+                <div
+                  className="fk-collapse"
+                  data-open={showExpansion || isOnExpansionRoute ? "true" : "false"}
+                >
+                  <div
+                    className="fk-collapse-inner"
+                    inert={!(showExpansion || isOnExpansionRoute)}
+                  >
+                    <ul className="mt-1 space-y-0.5">
+                      {EXPANSION_ITEMS.map((item) => (
+                        <NavRow
+                          key={item.href}
+                          item={item}
+                          pathname={pathname}
+                          collapsed={collapsed}
+                          onNavigate={onNavigate}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </>
             )}
           </div>
@@ -1004,7 +1015,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {adminAiOpen ? (
           <aside
             aria-label="Panel Asisten AI Admin"
-            className="fixed inset-y-0 right-0 z-20 hidden w-[300px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block lg:w-[312px] xl:w-[348px]"
+            className="fk-panel-slide-right fixed inset-y-0 right-0 z-20 hidden w-[300px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block lg:w-[312px] xl:w-[348px]"
           >
             <AiCopilotPanel
               idPrefix="admin-copilot"
@@ -1079,7 +1090,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setAdminAiOpen((prev) => !prev)}
                 aria-expanded={adminAiOpen}
-                className="fk-interactive hidden min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] md:inline-flex"
+                className="fk-interactive fk-pressable hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] md:inline-flex"
               >
                 <IconPanelRight className="h-4 w-4 shrink-0" />
                 <span>{adminAiOpen ? "Tutup AI" : "Asisten AI"}</span>
@@ -1092,7 +1103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   router.push("/masuk");
                 }}
                 aria-label="Keluar ke halaman masuk"
-                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-sm font-semibold text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] sm:px-3.5"
+                className="fk-interactive fk-pressable inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:px-3.5"
               >
                 <span>Keluar</span>
                 <span className="hidden sm:inline">&nbsp;ke Masuk</span>
@@ -1151,7 +1162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {desktopAiOpen ? (
         <aside
           aria-label="Panel Asisten AI"
-          className="fixed inset-y-0 right-0 z-20 hidden w-[312px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block xl:w-[332px]"
+          className="fk-panel-slide-right fixed inset-y-0 right-0 z-20 hidden w-[312px] border-l border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] md:block xl:w-[332px]"
         >
           <AiCopilotPanel
             idPrefix="desktop-copilot"

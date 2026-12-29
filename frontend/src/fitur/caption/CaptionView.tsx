@@ -209,7 +209,7 @@ function CaptionWorkspacePanel({
               onClick={() => onCopy(textDraft)}
             >
               {copied ? (
-                <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
               ) : (
                 <IconCopy className="h-3.5 w-3.5" />
               )}
@@ -511,15 +511,15 @@ export function CaptionView() {
       />
 
       {activeTab === "widget" ? (
-        <div role="tabpanel" aria-labelledby="marketing-tab-widget">
+        <div key="widget" className="fk-tab-panel" role="tabpanel" aria-labelledby="marketing-tab-widget">
           <MarketingWidgetPanel />
         </div>
       ) : activeTab === "kalender" ? (
-        <div role="tabpanel" aria-labelledby="marketing-tab-kalender">
+        <div key="kalender" className="fk-tab-panel" role="tabpanel" aria-labelledby="marketing-tab-kalender">
           <ContentCalendarPanel />
         </div>
       ) : activeTab === "promo" ? (
-        <div role="tabpanel" aria-labelledby="marketing-tab-promo">
+        <div key="promo" className="fk-tab-panel" role="tabpanel" aria-labelledby="marketing-tab-promo">
           <PromoCatalogPanel />
         </div>
       ) : (

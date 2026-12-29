@@ -5,7 +5,14 @@ import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck, IconCopy, IconPlus } from "@/komponen/icons";
-import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  SectionHeader,
+  SegmentedControl,
+} from "@/komponen/ui";
 
 const PARTICIPANT_ROLES: Role[] = ["owner", "kreatif", "marketing", "sales", "finance"];
 
@@ -108,63 +115,42 @@ export function MeetingView() {
       />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Saring pesan berdasarkan peran"
-          className="inline-flex flex-wrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={roleFilter === "semua"}
-            onClick={() => setRoleFilter("semua")}
-            className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
-              roleFilter === "semua"
-                ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-            }`}
-          >
-            Semua ({meetingMessages.length})
-          </button>
-          {PARTICIPANT_ROLES.map((role) => {
-            const active = roleFilter === role;
-            const isYou = role === activeRole;
-            const count = meetingMessages.filter((m) => m.peran === role).length;
-            return (
-              <button
-                key={role}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setRoleFilter(role)}
-                className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
-                  active
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                {ROLE_META[role].label}
-                {isYou ? " (Anda)" : ""} · {count}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Saring pesan berdasarkan peran"
+          size="sm"
+          options={[
+            {
+              key: "semua" as Role | "semua",
+              label: "Semua",
+              badge: String(meetingMessages.length),
+            },
+            ...PARTICIPANT_ROLES.map((role) => ({
+              key: role as Role | "semua",
+              label: `${ROLE_META[role].label}${role === activeRole ? " (Anda)" : ""}`,
+              badge: String(meetingMessages.filter((m) => m.peran === role).length),
+            })),
+          ]}
+          value={roleFilter}
+          onChange={setRoleFilter}
+        />
       </div>
 
       <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]">
         <Card className="flex flex-col">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-              Chat rapat semua peran
-            </h2>
-            <Button
-              variant="secondary"
-              className="min-h-[32px] px-3 text-xs sm:min-h-[30px]"
-              onClick={() =>
-                runCopilotPrompt("/meeting", "Tambahkan agenda usulan rapat")
-              }
-            >
-              Tambah agenda AI
-            </Button>
-          </div>
+          <SectionHeader
+            title="Chat rapat semua peran"
+            actions={
+              <Button
+                variant="secondary"
+                className="h-8 px-3 text-xs sm:h-8"
+                onClick={() =>
+                  runCopilotPrompt("/meeting", "Tambahkan agenda usulan rapat")
+                }
+              >
+                Tambah agenda AI
+              </Button>
+            }
+          />
           <div className="flex-1 space-y-2.5">
             {visibleMessages.length === 0 ? (
               <p className="rounded-[8px] border border-dashed border-[var(--fk-border-strong)] p-4 text-xs text-[var(--fk-text-secondary)]">
@@ -178,7 +164,7 @@ export function MeetingView() {
                     key={msg.id}
                     className={`rounded-[8px] border px-3.5 py-2.5 ${
                       isMine
-                        ? "border-[var(--fk-blue-100)] bg-[var(--fk-blue-50)]"
+                        ? "border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)]"
                         : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)]"
                     }`}
                   >
@@ -212,7 +198,7 @@ export function MeetingView() {
               value={messageDraft}
               onChange={(event) => setMessageDraft(event.target.value)}
               placeholder={`Kirim sebagai ${ROLE_META[activeRole].label}`}
-              className="min-h-[40px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
+              className="fk-input min-w-0 flex-1"
             />
             <Button type="submit" variant="primary">
               Kirim pesan
@@ -222,26 +208,24 @@ export function MeetingView() {
 
         <div className="space-y-4">
           <Card flat>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-                Notulen rapat
-              </h2>
-              <Button
-                variant="secondary"
-                className="min-h-[30px] gap-1.5 px-2.5 text-xs sm:min-h-[28px]"
-                onClick={handleCopyNotes}
-              >
-                {copied ? (
-                  <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
-                ) : (
-                  <IconCopy className="h-3.5 w-3.5" />
-                )}
-                {copied ? "Disalin" : "Salin notulen"}
-              </Button>
-            </div>
-            <p className="text-xs text-[var(--fk-text-secondary)]">
-              Sunting manual atau klik Rangkum ke notulen AI di atas.
-            </p>
+            <SectionHeader
+              title="Notulen rapat"
+              description="Sunting manual atau klik Rangkum ke notulen AI di atas."
+              actions={
+                <Button
+                  variant="secondary"
+                  className="h-8 gap-1.5 px-2.5 text-xs sm:h-8"
+                  onClick={handleCopyNotes}
+                >
+                  {copied ? (
+                    <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                  ) : (
+                    <IconCopy className="h-3.5 w-3.5" />
+                  )}
+                  {copied ? "Disalin" : "Salin notulen"}
+                </Button>
+              }
+            />
             <label htmlFor="meeting-notes" className="sr-only">
               Notulen rapat
             </label>
@@ -280,7 +264,7 @@ export function MeetingView() {
                   onChange={(event) =>
                     setTaskRole(event.target.value as "marketing" | "sales")
                   }
-                  className="min-h-[38px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-[13px]"
+                  className="fk-select"
                 >
                   <option value="marketing">Marketing</option>
                   <option value="sales">Sales</option>
@@ -294,7 +278,7 @@ export function MeetingView() {
                   value={taskTitle}
                   onChange={(event) => setTaskTitle(event.target.value)}
                   placeholder="Contoh: Siapkan caption promo 10%"
-                  className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px]"
+                  className="fk-input min-w-0 flex-1"
                 />
               </div>
               <Button type="submit" variant="secondary" className="w-full gap-1.5">

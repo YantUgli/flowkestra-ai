@@ -177,7 +177,7 @@ export function PersetujuanView() {
       />
 
       {activeTab === "automasi" ? (
-        <div role="tabpanel" aria-labelledby="persetujuan-tab-automasi" className="space-y-4">
+        <div key="automasi" role="tabpanel" aria-labelledby="persetujuan-tab-automasi" className="fk-tab-panel space-y-4">
           <Card flat className="p-0 sm:p-0">
             <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="px-5 py-3.5">
@@ -271,9 +271,10 @@ export function PersetujuanView() {
         </div>
       ) : activeTab === "antrean" ? (
         <div
+          key="antrean"
           role="tabpanel"
           aria-labelledby="persetujuan-tab-antrean"
-          className="space-y-4"
+          className="fk-tab-panel space-y-4"
         >
           <Card>
             <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">

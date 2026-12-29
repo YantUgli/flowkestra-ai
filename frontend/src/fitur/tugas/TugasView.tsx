@@ -4,7 +4,14 @@ import { useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPlus, IconTrash } from "@/komponen/icons";
-import { Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  SectionHeader,
+  SegmentedControl,
+} from "@/komponen/ui";
 
 export function TugasView() {
   const {
@@ -99,36 +106,20 @@ export function TugasView() {
       />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="inline-flex gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-          role="tablist"
-          aria-label="Ruang peran"
-        >
-          {(["marketing", "sales"] as const).map((role) => {
-            const active = tabRole === role;
-            return (
-              <button
-                key={role}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTabRole(role)}
-                className={`fk-interactive min-h-[34px] rounded-[6px] px-3.5 text-[13px] font-medium ${
-                  active
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                {ROLE_META[role].label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          label="Ruang peran"
+          options={(["marketing", "sales"] as const).map((role) => ({
+            key: role,
+            label: ROLE_META[role].label,
+          }))}
+          value={tabRole}
+          onChange={setTabRole}
+        />
 
         {!canEditTab ? (
           <Button
             variant="secondary"
-            className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
+            className="h-8 px-3 text-xs sm:h-8"
             onClick={() => setActiveRole(tabRole)}
           >
             Beralih ke {ROLE_META[tabRole].label}
@@ -136,42 +127,32 @@ export function TugasView() {
         ) : null}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div key={tabRole} className="fk-tab-panel grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <Card>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                Tugas {ROLE_META[tabRole].label}
-              </h2>
-              <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                {doneCount}/{roleTasks.length} selesai ({pct}%)
-              </p>
-            </div>
-            <div className="inline-flex rounded-[7px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5">
-              {(["semua", "belum", "selesai"] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  aria-pressed={statusFilter === st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`fk-interactive min-h-[28px] rounded-[5px] px-2.5 text-xs font-medium ${
-                    statusFilter === st
-                      ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                      : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                  }`}
-                >
-                  {st === "semua" ? "Semua" : st === "belum" ? "Belum" : "Selesai"}
-                </button>
-              ))}
-            </div>
-          </div>
+          <SectionHeader
+            title={`Tugas ${ROLE_META[tabRole].label}`}
+            description={`${doneCount}/${roleTasks.length} selesai (${pct}%)`}
+            actions={
+              <SegmentedControl
+                label="Saring status tugas"
+                size="sm"
+                options={[
+                  { key: "semua" as const, label: "Semua" },
+                  { key: "belum" as const, label: "Belum" },
+                  { key: "selesai" as const, label: "Selesai" },
+                ]}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
+            }
+          />
 
           <div
             aria-hidden="true"
             className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--fk-bg-subtle)]"
           >
             <div
-              className="h-full rounded-full bg-[var(--fk-green-700)] transition-[width] duration-200"
+              className="h-full rounded-full bg-[var(--fk-green-700)] transition-[width] duration-[var(--fk-dur-progress)] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -186,7 +167,7 @@ export function TugasView() {
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder={`Tambah tugas untuk ${ROLE_META[tabRole].label}...`}
-              className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-[13px] text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+              className="fk-input min-w-0 flex-1"
             />
             <Button type="submit" variant="primary">
               <IconPlus className="h-3.5 w-3.5" />

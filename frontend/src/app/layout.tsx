@@ -56,7 +56,7 @@ export const metadata: Metadata = {
 };
 
 const COLOR_SCHEME_INIT_SCRIPT =
-  'try{var m=localStorage.getItem("fk-color-scheme");if(m==="light"||m==="dark"){var e=document.querySelector(\'meta[name="color-scheme"]\');if(e)e.setAttribute("content",m);}}catch(t){}';
+  'try{var m=localStorage.getItem("fk-color-scheme");if(m==="light"||m==="dark"){var e=document.querySelector(\'meta[name="color-scheme"]\');if(e)e.setAttribute("content",m);document.documentElement.setAttribute("data-theme",m);document.documentElement.style.colorScheme=m;}}catch(t){}';
 
 export default function RootLayout({
   children,

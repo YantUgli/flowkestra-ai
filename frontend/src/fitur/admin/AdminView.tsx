@@ -12,7 +12,14 @@ import type { SubscriptionStatus, TenantSubscription } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { DataTable } from "@/komponen/DataTable";
 import { TransitionLink } from "@/komponen/TransitionLink";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  DataStateView,
+  MetricStrip,
+  PageHeader,
+  SegmentedControl,
+} from "@/komponen/ui";
 
 const STATUS_FILTERS: { value: SubscriptionStatus | "semua"; label: string }[] = [
   { value: "semua", label: "Semua" },
@@ -211,68 +218,47 @@ export function AdminView() {
         }
       />
 
-      <Card flat className="mb-5 p-0 sm:p-0">
-        <div className="grid divide-y divide-[var(--fk-border-default)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-          <div className="bg-[var(--fk-bg-highlight)] px-5 py-4 lg:col-span-4">
-            <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-              Tagihan aktif / bulan
-            </p>
-            <p className="font-numeric mt-1 text-2xl font-medium text-[var(--fk-text-primary)]">
-              {formatRupiah(summary.totalTagihanAktifRupiah)}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:col-span-8">
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Pelanggan aktif
-              </p>
-              <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-                {summary.aktif}
-              </p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Menunggu verifikasi
-              </p>
-              <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-                {summary.menungguBayar}
-              </p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Segera / kedaluwarsa
-              </p>
-              <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-                {summary.perluTindakanExpired}
-              </p>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <MetricStrip
+        className="mb-5"
+        items={[
+          {
+            label: "Tagihan aktif / bulan",
+            value: formatRupiah(summary.totalTagihanAktifRupiah),
+            note: "Akumulasi tenant aktif",
+            tone: "highlight",
+          },
+          {
+            label: "Pelanggan aktif",
+            value: String(summary.aktif),
+            note: "Masa berlaku berjalan",
+            tone: "good",
+          },
+          {
+            label: "Menunggu verifikasi",
+            value: String(summary.menungguBayar),
+            note: "Perlu cek pembayaran",
+            tone: summary.menungguBayar > 0 ? "warning" : "default",
+          },
+          {
+            label: "Segera / kedaluwarsa",
+            value: String(summary.perluTindakanExpired),
+            note: "Perlu tindak lanjut",
+            tone: summary.perluTindakanExpired > 0 ? "danger" : "default",
+          },
+        ]}
+      />
 
-      <div
-        role="group"
-        aria-label="Saring status langganan"
-        className="mb-4 inline-flex flex-wrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-      >
-        {STATUS_FILTERS.map((item) => {
-          const active = filter === item.value;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(item.value)}
-              className={`fk-interactive min-h-[34px] whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium ${
-                active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+      <div className="mb-4">
+        <SegmentedControl
+          label="Saring status langganan"
+          size="sm"
+          options={STATUS_FILTERS.map((item) => ({
+            key: item.value,
+            label: item.label,
+          }))}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
 
       <DataTable

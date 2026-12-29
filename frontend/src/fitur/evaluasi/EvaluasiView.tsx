@@ -154,7 +154,7 @@ export function EvaluasiView() {
                 }}
               >
                 {isCopied ? (
-                  <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                  <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
                 ) : (
                   <IconCopy className="h-3.5 w-3.5" />
                 )}

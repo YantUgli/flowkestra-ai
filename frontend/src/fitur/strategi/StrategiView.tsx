@@ -7,7 +7,14 @@ import { useAppState } from "@/komponen/AppContext";
 import { IconTrash } from "@/komponen/icons";
 import { MarkdownCanvas } from "@/komponen/MarkdownCanvas";
 import { TransitionLink } from "@/komponen/TransitionLink";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  DataStateView,
+  PageHeader,
+  SegmentedControl,
+} from "@/komponen/ui";
 
 const STAGE_ORDER: StrategyStageKey[] = ["audit", "focus", "execute", "measure"];
 
@@ -136,49 +143,29 @@ export function StrategiView() {
         }
       />
 
-      {/* Concentric 4-stage tab strip */}
-      <div
-        role="tablist"
-        aria-label="Tahap strategi campaign"
-        className="mb-5 grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-1 sm:grid-cols-4"
-      >
-        {STAGE_ORDER.map((stageKey) => {
-          const meta = STRATEGY_STAGE_META[stageKey];
-          const isActive = activeStrategyStage === stageKey;
-          const blocksForStage = strategyBlocks.filter((b) => b.tahap === stageKey);
-          const allTasks = blocksForStage.flatMap((b) =>
-            b.isi.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? [],
-          );
-          const doneTasks = allTasks.filter((line) =>
-            /\[[xX]\]/.test(line),
-          ).length;
-          return (
-            <button
-              key={stageKey}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveStrategyStage(stageKey)}
-              className={`fk-interactive min-h-[48px] rounded-[6px] px-3 py-1.5 text-left ${
-                isActive
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-numeric text-xs font-medium text-[var(--fk-text-secondary)]">
-                  0{meta.nomor}
-                </span>
-                <span className="font-numeric text-[11px] text-[var(--fk-text-secondary)]">
-                  {allTasks.length > 0
-                    ? `${doneTasks}/${allTasks.length} cek`
-                    : `${blocksForStage.length} blok`}
-                </span>
-              </span>
-              <span className="block text-sm font-semibold">{meta.judul}</span>
-            </button>
-          );
-        })}
+      {/* Sliding 4-stage segmented strip */}
+      <div className="mb-5 overflow-x-auto fk-no-scrollbar">
+        <SegmentedControl
+          label="Tahap strategi campaign"
+          options={STAGE_ORDER.map((stageKey) => {
+            const meta = STRATEGY_STAGE_META[stageKey];
+            const blocksForStage = strategyBlocks.filter((b) => b.tahap === stageKey);
+            const allTasks = blocksForStage.flatMap((b) =>
+              b.isi.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? [],
+            );
+            const doneTasks = allTasks.filter((line) => /\[[xX]\]/.test(line)).length;
+            return {
+              key: stageKey,
+              label: `${meta.nomor}. ${meta.judul}`,
+              badge:
+                allTasks.length > 0
+                  ? `${doneTasks}/${allTasks.length}`
+                  : `${blocksForStage.length}`,
+            };
+          })}
+          value={activeStrategyStage}
+          onChange={setActiveStrategyStage}
+        />
       </div>
 
       {/* Stage Workspace Header */}
@@ -212,7 +199,7 @@ export function StrategiView() {
                 value={newTitle}
                 onChange={(event) => setNewTitle(event.target.value)}
                 placeholder="Misalnya: Analisis pesaing lokal"
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                className="fk-input mt-1.5 w-full"
               />
             </div>
             <div>
@@ -225,7 +212,7 @@ export function StrategiView() {
                 value={newFramework}
                 onChange={(event) => setNewFramework(event.target.value)}
                 placeholder={activeMeta.kerangka}
-                className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                className="fk-input mt-1.5 w-full"
               />
             </div>
             <div className="sm:col-span-2">
@@ -238,7 +225,7 @@ export function StrategiView() {
       ) : null}
 
       {/* Notion-like Markdown Document Blocks */}
-      <div className="space-y-4">
+      <div key={activeStrategyStage} className="fk-tab-panel space-y-4">
         {stageBlocks.map((block) => {
           const isEditing = Boolean(editingIds[block.id]);
           const isHighlighted = lastAiEditedBlockId === block.id;
@@ -253,7 +240,7 @@ export function StrategiView() {
               <Card
                 className={`transition-colors duration-200 ${
                   isHighlighted
-                    ? "border-[var(--fk-blue-600)] ring-1 ring-[var(--fk-blue-200)]"
+                    ? "fk-ai-flash border-[var(--fk-blue-600)]"
                     : ""
                 }`}
               >

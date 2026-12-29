@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import type { Role } from "@/api/types";
 import { ROLE_META } from "@/api/mock";
 import { IconAlert } from "./icons";
@@ -169,7 +175,7 @@ export function MetricStrip({
               type="button"
               aria-pressed={item.active}
               onClick={item.onClick}
-              className={`fk-interactive ${baseCell} hover:bg-[var(--fk-bg-secondary)]`}
+              className={`fk-interactive fk-pressable ${baseCell} hover:bg-[var(--fk-bg-secondary)]`}
             >
               <span className="text-xs font-medium text-[var(--fk-text-secondary)]">
                 {item.label}
@@ -221,31 +227,99 @@ export function SegmentedControl<T extends string>({
   size?: "sm" | "md";
   className?: string;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const mountedRef = useRef(false);
   const heightCls = size === "sm" ? "h-[28px] px-2.5 text-xs" : "h-[30px] px-3 text-[13px]";
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const thumb = thumbRef.current;
+    if (!container || !thumb) return;
+
+    const placeThumb = (instant: boolean) => {
+      const idx = options.findIndex((o) => o.key === value);
+      const btn = idx >= 0 ? buttonRefs.current[idx] : null;
+      if (!btn) {
+        thumb.style.opacity = "0";
+        return;
+      }
+      if (instant) thumb.style.transition = "none";
+      thumb.style.width = `${btn.offsetWidth}px`;
+      thumb.style.height = `${btn.offsetHeight}px`;
+      thumb.style.transform = `translate3d(${btn.offsetLeft}px, ${btn.offsetTop}px, 0)`;
+      thumb.style.opacity = "1";
+      container.dataset.sliding = "true";
+      if (instant) {
+        requestAnimationFrame(() => {
+          if (thumbRef.current) thumbRef.current.style.transition = "";
+        });
+      }
+    };
+
+    placeThumb(!mountedRef.current);
+    mountedRef.current = true;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => placeThumb(true))
+        : null;
+    ro?.observe(container);
+    return () => ro?.disconnect();
+  }, [options, value, size]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % options.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + options.length) % options.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = options.length - 1;
+    else return;
+    event.preventDefault();
+    const nextOpt = options[nextIndex];
+    if (!nextOpt) return;
+    onChange(nextOpt.key);
+    buttonRefs.current[nextIndex]?.focus();
+  }
+
   return (
     <div
+      ref={containerRef}
       role="tablist"
       aria-label={label}
-      className={`inline-flex flex-wrap items-center gap-0.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-[3px] ${className}`}
+      className={`group relative inline-flex flex-wrap items-center gap-0.5 rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-[3px] ${className}`}
     >
-      {options.map((opt) => {
+      <span
+        ref={thumbRef}
+        aria-hidden="true"
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute left-0 top-0 z-0 rounded-[var(--fk-radius-inner)] bg-[var(--fk-bg-card)] shadow-[var(--fk-shadow-control)] transition-[transform,width,height,opacity] duration-[180ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+      />
+      {options.map((opt, index) => {
         const active = value === opt.key;
         return (
           <button
             key={opt.key}
+            ref={(el) => {
+              buttonRefs.current[index] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.key)}
-            className={`fk-interactive inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-inner)] font-medium ${heightCls} ${
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={`fk-interactive fk-pressable relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-inner)] font-medium ${heightCls} ${
               active
-                ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-control)]"
+                ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)] shadow-[var(--fk-shadow-control)] group-data-[sliding=true]:bg-transparent group-data-[sliding=true]:shadow-none"
                 : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
             }`}
           >
             <span>{opt.label}</span>
             {opt.badge ? (
-              <span className="text-[11px] font-normal text-[var(--fk-text-secondary)]">
+              <span className="font-numeric text-[11px] font-normal text-[var(--fk-text-secondary)]">
                 {opt.badge}
               </span>
             ) : null}
@@ -310,7 +384,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`fk-interactive inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-control)] px-3.5 text-[13px] font-medium sm:h-9 ${BUTTON_CLASSES[variant]} ${className}`}
+      className={`fk-interactive fk-pressable inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--fk-radius-control)] px-3.5 text-[13px] font-medium sm:h-9 ${BUTTON_CLASSES[variant]} ${className}`}
       {...props}
     />
   );
@@ -418,7 +492,45 @@ export function WorkspaceTabs<T extends string>({
   onChange: (key: T) => void;
   idPrefix: string;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const mountedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const indicator = indicatorRef.current;
+    if (!container || !indicator) return;
+
+    const placeIndicator = (instant: boolean) => {
+      const idx = tabs.findIndex((t) => t.key === activeTab);
+      const btn = idx >= 0 ? buttonRefs.current[idx] : null;
+      if (!btn) {
+        indicator.style.opacity = "0";
+        return;
+      }
+      if (instant) indicator.style.transition = "none";
+      indicator.style.width = `${btn.offsetWidth}px`;
+      indicator.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+      indicator.style.opacity = "1";
+      container.dataset.sliding = "true";
+      if (instant) {
+        requestAnimationFrame(() => {
+          if (indicatorRef.current) indicatorRef.current.style.transition = "";
+        });
+      }
+    };
+
+    placeIndicator(!mountedRef.current);
+    mountedRef.current = true;
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => placeIndicator(true))
+        : null;
+    ro?.observe(container);
+    return () => ro?.disconnect();
+  }, [activeTab, tabs]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex = index;
@@ -443,10 +555,17 @@ export function WorkspaceTabs<T extends string>({
 
   return (
     <div
+      ref={containerRef}
       role="tablist"
       aria-label={label}
-      className="fk-no-scrollbar mb-5 flex gap-1 overflow-x-auto border-b border-[var(--fk-border-default)]"
+      className="group fk-no-scrollbar relative mb-5 flex gap-1 overflow-x-auto border-b border-[var(--fk-border-default)]"
     >
+      <span
+        ref={indicatorRef}
+        aria-hidden="true"
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-t-full bg-[var(--fk-blue-600)] transition-[transform,width,opacity] duration-[190ms] ease-[var(--fk-ease-flow)] motion-reduce:transition-none"
+      />
       {tabs.map((tab, index) => {
         const active = activeTab === tab.key;
         return (
@@ -462,9 +581,9 @@ export function WorkspaceTabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`fk-interactive relative inline-flex h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fk-blue-600)] sm:px-3 ${
+            className={`fk-interactive fk-pressable relative inline-flex h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fk-blue-600)] sm:px-3 ${
               active
-                ? "text-[var(--fk-text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--fk-blue-600)]"
+                ? "text-[var(--fk-text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--fk-blue-600)] group-data-[sliding=true]:after:opacity-0"
                 : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
             }`}
           >

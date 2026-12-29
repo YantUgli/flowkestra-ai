@@ -51,7 +51,7 @@ export function UndoToast() {
       onBlurCapture={() => {
         pausedRef.current = false;
       }}
-      className="fk-safe-toast fk-fade-group fk-toast-enter fixed z-50 flex items-center justify-between gap-3 rounded-[10px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-2.5 text-[13px] text-[#F8FAFC] shadow-[var(--fk-shadow-float)] sm:max-w-[440px]"
+      className="fk-toast-root fk-safe-toast fk-fade-group fk-toast-enter fixed z-50 flex items-center justify-between gap-3 overflow-hidden rounded-[10px] border border-[var(--fk-toast-border)] bg-[var(--fk-toast-bg)] px-4 py-2.5 text-[13px] text-[#F8FAFC] shadow-[var(--fk-shadow-float)] sm:max-w-[440px]"
     >
       <p className="min-w-0 leading-snug">{toast.message}</p>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -62,7 +62,7 @@ export function UndoToast() {
               toast.onUndo?.();
               dismissToast();
             }}
-            className="fk-interactive min-h-[36px] rounded-[8px] px-2.5 text-sm font-semibold text-[var(--fk-green-300)] hover:bg-white/10"
+            className="fk-interactive fk-pressable min-h-[36px] rounded-[8px] px-2.5 text-sm font-semibold text-[var(--fk-green-300)] hover:bg-white/10"
           >
             {toast.undoLabel ?? "Urungkan"}
           </button>
@@ -76,6 +76,11 @@ export function UndoToast() {
           <IconClose className="h-4 w-4" />
         </button>
       </div>
+      <div
+        key={toast.id}
+        aria-hidden="true"
+        className="fk-toast-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--fk-blue-500)]/80"
+      />
     </div>
   );
 }

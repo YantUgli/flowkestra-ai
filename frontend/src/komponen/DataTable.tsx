@@ -186,14 +186,23 @@ export function DataTable<TData>({
                   colSpan={columns.length}
                   className="px-4 py-6 text-center text-[13px] text-[var(--fk-text-secondary)]"
                 >
-                  {emptyText}
+                  <p>{emptyText}</p>
+                  {globalFilter.trim().length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setGlobalFilter("")}
+                      className="fk-interactive fk-pressable mt-2.5 inline-flex h-8 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)]"
+                    >
+                      Hapus pencarian
+                    </button>
+                  ) : null}
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="transition-colors hover:bg-[var(--fk-bg-secondary)]"
+                  className="transition-colors duration-100 hover:bg-[var(--fk-bg-secondary)]/70"
                 >
                   {row.getVisibleCells().map((cell) => {
                     const headerText =

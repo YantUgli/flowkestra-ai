@@ -17,6 +17,7 @@ import {
   MetricStrip,
   PageHeader,
   RoleNotice,
+  SegmentedControl,
   StatusBanner,
   WorkspaceTabs,
 } from "@/komponen/ui";
@@ -341,15 +342,15 @@ export function PenjualanView() {
       />
 
       {activeTab === "inbox" ? (
-        <div role="tabpanel" aria-labelledby="sales-tab-inbox">
+        <div key="inbox" className="fk-tab-panel" role="tabpanel" aria-labelledby="sales-tab-inbox">
           <WhatsappGatewayPanel onOpenKanban={() => setActiveTab("pipeline")} />
         </div>
       ) : activeTab === "pipeline" ? (
-        <div role="tabpanel" aria-labelledby="sales-tab-pipeline">
+        <div key="pipeline" className="fk-tab-panel" role="tabpanel" aria-labelledby="sales-tab-pipeline">
           <SalesPipelinePanel onOpenQuotation={() => setActiveTab("quotation")} />
         </div>
       ) : activeTab === "quotation" ? (
-        <div role="tabpanel" aria-labelledby="sales-tab-quotation">
+        <div key="quotation" className="fk-tab-panel" role="tabpanel" aria-labelledby="sales-tab-quotation">
           <SalesQuotationPanel />
         </div>
       ) : (
@@ -389,30 +390,16 @@ export function PenjualanView() {
                 Klik Buat pesan pada pelanggan yang mengizinkan dihubungi. Nomor asli tetap disembunyikan.
               </p>
             </div>
-            <div
-              role="group"
-              aria-label="Saring segmen pelanggan"
-              className="inline-flex flex-wrap rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-            >
-              {SEGMENT_FILTERS.map((item) => {
-                const active = segmentFilter === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSegmentFilter(item.key)}
-                    className={`fk-interactive min-h-[30px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
-                      active
-                        ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              label="Saring segmen pelanggan"
+              size="sm"
+              options={SEGMENT_FILTERS.map((item) => ({
+                key: item.key,
+                label: item.label,
+              }))}
+              value={segmentFilter}
+              onChange={setSegmentFilter}
+            />
           </div>
 
           <DataTable
@@ -657,7 +644,7 @@ export function PenjualanView() {
                     }}
                   >
                     {isCopied ? (
-                      <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                      <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
                     ) : (
                       <IconCopy className="h-3.5 w-3.5" />
                     )}

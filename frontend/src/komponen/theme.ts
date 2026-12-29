@@ -107,6 +107,16 @@ export function syncColorSchemeMeta(preference: ThemePreference): void {
   if (meta) {
     meta.setAttribute("content", content);
   }
+  const root = document.documentElement;
+  if (preference === "system") {
+    root.removeAttribute("data-theme");
+    root.style.colorScheme = "";
+  } else {
+    root.setAttribute("data-theme", preference);
+    root.style.colorScheme = preference;
+  }
+  // Force synchronous style recalc so Chromium updates every light-dark() surface before ViewTransition snapshot
+  void root.offsetHeight;
 }
 
 interface ViewTransitionLike {

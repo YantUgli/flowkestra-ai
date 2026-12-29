@@ -18,8 +18,10 @@ import {
   Button,
   Card,
   DataStateView,
+  MetricStrip,
   PageHeader,
   RoleNotice,
+  SectionHeader,
   WorkspaceTabs,
 } from "@/komponen/ui";
 import { FinanceCashflowPanel } from "./FinanceCashflowPanel";
@@ -161,76 +163,59 @@ export function FinanceView() {
       />
 
       {activeTab === "invoices" ? (
-        <div role="tabpanel" aria-labelledby="finance-tab-invoices">
+        <div key="invoices" className="fk-tab-panel" role="tabpanel" aria-labelledby="finance-tab-invoices">
           <FinanceInvoicesPanel />
         </div>
       ) : activeTab === "cashflow" ? (
-        <div role="tabpanel" aria-labelledby="finance-tab-cashflow">
+        <div key="cashflow" className="fk-tab-panel" role="tabpanel" aria-labelledby="finance-tab-cashflow">
           <FinanceCashflowPanel />
         </div>
       ) : (
-        <>
+        <div key="economics" className="fk-tab-panel">
 
-      <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
-        <Card flat className="flex items-center p-0 sm:p-0">
-          <div className="grid w-full grid-cols-1 divide-y divide-[var(--fk-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Anggaran brief aktif
-              </p>
-              <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
-                {formatRupiah(currentBrief.isi.anggaran_rupiah)}
-              </p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Normal / promo ({currentBrief.isi.diskon_persen}%)
-              </p>
-              <p className="font-numeric mt-1 text-base font-medium text-[var(--fk-text-primary)]">
-                {formatRupiah(currentBrief.isi.harga_normal)} /{" "}
-                {formatRupiah(unitEcon.hargaPromo)}
-              </p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-                Batas diskon profil
-              </p>
-              <p className="font-numeric mt-1 text-lg font-medium text-[var(--fk-text-primary)]">
-                {currentBrief.hitungan.batas_diskon_persen}%
-              </p>
-            </div>
-          </div>
-        </Card>
-
-        <Card dark className="flex flex-col justify-center p-5 sm:p-5">
-          <p className="text-xs font-medium text-[var(--fk-text-secondary)]">
-            Omzet Desember
-          </p>
-          <p className="font-numeric mt-1 text-xl font-medium text-[var(--fk-text-primary)]">
-            {formatRupiah(evaluation.omzet)}
-          </p>
-        </Card>
-      </div>
+      <MetricStrip
+        className="mb-5"
+        items={[
+          {
+            label: "Anggaran brief aktif",
+            value: formatRupiah(currentBrief.isi.anggaran_rupiah),
+            note: `Draf v${currentBrief.versi}`,
+          },
+          {
+            label: `Harga promo (${currentBrief.isi.diskon_persen}%)`,
+            value: formatRupiah(unitEcon.hargaPromo),
+            note: `Normal ${formatRupiah(currentBrief.isi.harga_normal)}`,
+          },
+          {
+            label: "Batas diskon profil",
+            value: `${currentBrief.hitungan.batas_diskon_persen}%`,
+            note: "Acuan pemeriksaan",
+          },
+          {
+            label: "Omzet Desember",
+            value: formatRupiah(evaluation.omzet),
+            note: "Campaign selesai",
+            tone: "highlight",
+          },
+        ]}
+      />
 
       <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
         <Card>
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3.5">
-            <div>
-              <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-                Kalkulator Unit Economics
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                Margin kotor hanya dihitung setelah biaya produksi asli diisi (tidak dikarang).
-              </p>
-            </div>
-            <Badge tone={unitEcon.marginPerUnit === null ? "neutral" : unitEcon.marginPerUnit >= 0 ? "growth" : "alert"}>
-              {unitEcon.marginPerUnit === null
-                ? "Menunggu HPP"
-                : unitEcon.marginPerUnit >= 0
-                  ? "Margin positif"
-                  : "Margin negatif"}
-            </Badge>
-          </div>
+          <SectionHeader
+            title="Kalkulator Unit Economics"
+            description="Margin kotor hanya dihitung setelah biaya produksi asli diisi (tidak dikarang)."
+            className="border-b border-[var(--fk-border-default)] pb-3.5"
+            actions={
+              <Badge tone={unitEcon.marginPerUnit === null ? "neutral" : unitEcon.marginPerUnit >= 0 ? "growth" : "alert"}>
+                {unitEcon.marginPerUnit === null
+                  ? "Menunggu HPP"
+                  : unitEcon.marginPerUnit >= 0
+                    ? "Margin positif"
+                    : "Margin negatif"}
+              </Badge>
+            }
+          />
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -250,7 +235,7 @@ export function FinanceView() {
                 onChange={(event) =>
                   updateFinanceNote({ biayaProduksiPerUnit: event.target.value })
                 }
-                className="font-numeric mt-1.5 min-h-[40px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+                className="fk-input font-numeric mt-1.5 w-full"
               />
             </div>
 
@@ -269,7 +254,7 @@ export function FinanceView() {
                 value={adminFeeDraft}
                 disabled={!canEdit}
                 onChange={(event) => setAdminFeeDraft(event.target.value)}
-                className="font-numeric mt-1.5 min-h-[40px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)] disabled:bg-[var(--fk-bg-secondary)]"
+                className="fk-input font-numeric mt-1.5 w-full"
               />
             </div>
           </div>
@@ -452,7 +437,7 @@ export function FinanceView() {
           </div>
         </div>
       </Card>
-        </>
+        </div>
       )}
     </>
   );

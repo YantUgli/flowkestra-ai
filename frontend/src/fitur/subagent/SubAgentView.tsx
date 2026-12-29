@@ -5,7 +5,7 @@ import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role, SubAgentItem } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil } from "@/komponen/icons";
-import { Badge, Button, Card, DataStateView, PageHeader } from "@/komponen/ui";
+import { Badge, Button, Card, DataStateView, PageHeader, SectionHeader } from "@/komponen/ui";
 
 const TARGET_ROLES: { value: Role | "semua"; label: string }[] = [
   { value: "semua", label: "Semua peran" },
@@ -265,25 +265,21 @@ export function SubAgentView() {
         </Card>
 
         <Card flat>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-[var(--fk-text-primary)]">
-                {editingId ? "Sunting sub-agent" : "Buat sub-agent baru"}
-              </h2>
-              <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
-                Aturan kerja di bawah dibaca oleh panel Asisten AI kanan saat agent ini aktif.
-              </p>
-            </div>
-            {!editingId ? (
-              <Button
-                variant="secondary"
-                className="min-h-[32px] shrink-0 px-3 text-xs sm:min-h-[30px]"
-                onClick={handleFillTemplateWithAi}
-              >
-                Isi templat AI
-              </Button>
-            ) : null}
-          </div>
+          <SectionHeader
+            title={editingId ? "Sunting sub-agent" : "Buat sub-agent baru"}
+            description="Aturan kerja di bawah dibaca oleh panel Asisten AI kanan saat agent ini aktif."
+            actions={
+              !editingId ? (
+                <Button
+                  variant="secondary"
+                  className="h-8 shrink-0 px-3 text-xs sm:h-8"
+                  onClick={handleFillTemplateWithAi}
+                >
+                  Isi templat AI
+                </Button>
+              ) : undefined
+            }
+          />
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
             <div>
@@ -296,7 +292,7 @@ export function SubAgentView() {
                 value={nama}
                 onChange={(event) => setNama(event.target.value)}
                 placeholder="Contoh: Agent Visual Skincare"
-                className="mt-1 min-h-[40px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
+                className="fk-input mt-1 w-full"
               />
             </div>
 
@@ -308,7 +304,7 @@ export function SubAgentView() {
                 id="sa-role"
                 value={peranSasaran}
                 onChange={(event) => setPeranSasaran(event.target.value as Role | "semua")}
-                className="mt-1 min-h-[40px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
+                className="fk-select mt-1 w-full"
               >
                 {TARGET_ROLES.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -328,7 +324,7 @@ export function SubAgentView() {
                 value={ringkasan}
                 onChange={(event) => setRingkasan(event.target.value)}
                 placeholder="Contoh: Menyusun arahan layout dan warna carousel"
-                className="mt-1 min-h-[40px] w-full rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
+                className="fk-input mt-1 w-full"
               />
             </div>
 

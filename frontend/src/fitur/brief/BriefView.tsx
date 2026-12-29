@@ -327,11 +327,11 @@ export function BriefView() {
       />
 
       {activeTab === "landing" ? (
-        <div role="tabpanel" aria-labelledby="brief-tab-landing">
+        <div key="landing" className="fk-tab-panel" role="tabpanel" aria-labelledby="brief-tab-landing">
           <LandingPageBuilderPanel />
         </div>
       ) : activeTab === "brandkit" ? (
-        <div role="tabpanel" aria-labelledby="brief-tab-brandkit">
+        <div key="brandkit" className="fk-tab-panel" role="tabpanel" aria-labelledby="brief-tab-brandkit">
           <BrandKitPanel />
         </div>
       ) : (

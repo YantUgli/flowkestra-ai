@@ -9,7 +9,7 @@ import type { PlanTier, Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { ThemeToggle } from "@/komponen/ThemeToggle";
 import { TransitionLink } from "@/komponen/TransitionLink";
-import { Badge, Button, Card } from "@/komponen/ui";
+import { Button, Card, SegmentedControl } from "@/komponen/ui";
 
 const PLAN_ORDER: PlanTier[] = ["tunggal", "multi_bisnis", "enterprise"];
 
@@ -126,9 +126,9 @@ export function MasukView() {
                           <h2 className="text-base font-bold text-[var(--fk-text-primary)]">
                             {meta.label}
                           </h2>
-                          {tier === "multi_bisnis" ? (
-                            <Badge tone="plan">Populer</Badge>
-                          ) : null}
+                          <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
+                            Hingga {meta.maksBisnis} bisnis
+                          </span>
                         </div>
                         <span className="font-numeric text-sm font-semibold text-[var(--fk-text-primary)]">
                           {formatRupiah(meta.hargaBulananRupiah)}/bln
@@ -192,44 +192,19 @@ export function MasukView() {
 
           {/* Right column: Sign In / Sign Up Form */}
           <Card>
-            <div
-              role="tablist"
-              aria-label="Pilih masuk atau daftar akun"
-              className="mb-5 grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "masuk"}
-                onClick={() => {
-                  setTab("masuk");
-                  setErrorText(null);
-                }}
-                className={`fk-interactive min-h-[36px] rounded-[6px] text-[13px] font-medium ${
-                  tab === "masuk"
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                Masuk akun
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "daftar"}
-                onClick={() => {
-                  setTab("daftar");
-                  setErrorText(null);
-                }}
-                className={`fk-interactive min-h-[36px] rounded-[6px] text-[13px] font-medium ${
-                  tab === "daftar"
-                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                }`}
-              >
-                Daftar &amp; beli paket
-              </button>
-            </div>
+            <SegmentedControl
+              label="Pilih masuk atau daftar akun"
+              className="mb-5 grid w-full grid-cols-2"
+              options={[
+                { key: "masuk" as const, label: "Masuk akun" },
+                { key: "daftar" as const, label: "Daftar & beli paket" },
+              ]}
+              value={tab}
+              onChange={(next) => {
+                setTab(next);
+                setErrorText(null);
+              }}
+            />
 
             {errorText ? (
               <div
@@ -241,7 +216,7 @@ export function MasukView() {
             ) : null}
 
             {tab === "masuk" ? (
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <form key="masuk" onSubmit={handleLoginSubmit} className="fk-tab-panel space-y-4">
                 <div>
                   <label htmlFor="login-email" className="block text-sm font-semibold">
                     Email
@@ -253,7 +228,7 @@ export function MasukView() {
                     value={loginEmail}
                     onChange={(event) => setLoginEmail(event.target.value)}
                     placeholder="owner@brand-contoh.example"
-                    className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                    className="fk-input mt-1.5 w-full"
                   />
                 </div>
 
@@ -268,7 +243,7 @@ export function MasukView() {
                     value={loginPassword}
                     onChange={(event) => setLoginPassword(event.target.value)}
                     placeholder="Masukkan kata sandi simulasi"
-                    className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                    className="fk-input mt-1.5 w-full"
                   />
                 </div>
 
@@ -308,7 +283,7 @@ export function MasukView() {
                         id="login-biz"
                         value={loginBusinessId}
                         onChange={(event) => setLoginBusinessId(event.target.value)}
-                        className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
+                        className="fk-select mt-1.5 w-full"
                       >
                         {businesses.map((biz) => (
                           <option key={biz.id} value={biz.id}>
@@ -325,7 +300,7 @@ export function MasukView() {
                         id="login-role"
                         value={loginRole}
                         onChange={(event) => setLoginRole(event.target.value as Role)}
-                        className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
+                        className="fk-select mt-1.5 w-full"
                       >
                         {(["owner", "kreatif", "marketing", "sales", "finance"] as Role[]).map(
                           (role) => (
@@ -350,7 +325,7 @@ export function MasukView() {
                 </Button>
               </form>
             ) : (
-              <form onSubmit={handleSignupSubmit} className="space-y-4">
+              <form key="daftar" onSubmit={handleSignupSubmit} className="fk-tab-panel space-y-4">
                 <div>
                   <label htmlFor="signup-company" className="block text-sm font-semibold">
                     Nama perusahaan pertama
@@ -361,7 +336,7 @@ export function MasukView() {
                     value={signupCompany}
                     onChange={(event) => setSignupCompany(event.target.value)}
                     placeholder="Contoh: Batik Ranu"
-                    className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                    className="fk-input mt-1.5 w-full"
                   />
                 </div>
 
@@ -375,7 +350,7 @@ export function MasukView() {
                       type="text"
                       value={signupProduct}
                       onChange={(event) => setSignupProduct(event.target.value)}
-                      className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                      className="fk-input mt-1.5 w-full"
                     />
                   </div>
                   <div>
@@ -390,7 +365,7 @@ export function MasukView() {
                       step={1}
                       value={signupCap}
                       onChange={(event) => setSignupCap(event.target.value)}
-                      className="font-numeric mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                      className="fk-input font-numeric mt-1.5 w-full"
                     />
                   </div>
                 </div>
@@ -407,7 +382,7 @@ export function MasukView() {
                       step={1}
                       value={signupPrice}
                       onChange={(event) => setSignupPrice(event.target.value)}
-                      className="font-numeric mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                      className="fk-input font-numeric mt-1.5 w-full"
                     />
                   </div>
                   <div>
@@ -421,7 +396,7 @@ export function MasukView() {
                       value={signupEmail}
                       onChange={(event) => setSignupEmail(event.target.value)}
                       placeholder="pemilik@batik-ranu.example"
-                      className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)] focus:bg-[var(--fk-bg-card)]"
+                      className="fk-input mt-1.5 w-full"
                     />
                   </div>
                 </div>
@@ -434,7 +409,7 @@ export function MasukView() {
                     id="signup-plan"
                     value={selectedPlan}
                     onChange={(event) => setSelectedPlan(event.target.value as PlanTier)}
-                    className="mt-1.5 min-h-[44px] w-full rounded-[10px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3 text-sm text-[var(--fk-text-primary)]"
+                    className="fk-select mt-1.5 w-full"
                   >
                     {PLAN_ORDER.map((tier) => (
                       <option key={tier} value={tier}>

@@ -1,12 +1,15 @@
 /* Flowkestra Brand Identity System v3.0 tokens (crisp 3-level elevation + 1 blue accent) */
 :root {
   color-scheme: light dark;
+  interpolate-size: allow-keywords;
 
-  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+  &:has(> head > meta[name="color-scheme"][content="dark"]),
+  &[data-theme="dark"] {
     color-scheme: dark;
   }
 
-  &:has(> head > meta[name="color-scheme"][content="light"]) {
+  &:has(> head > meta[name="color-scheme"][content="light"]),
+  &[data-theme="light"] {
     color-scheme: light;
   }
 
@@ -112,10 +115,12 @@
   --fk-space-xl: 32px;
 
   /* Motion */
-  --fk-dur-instant: 100ms;
+  --fk-dur-instant: 90ms;
   --fk-dur-fast: 140ms;
-  --fk-dur-standard: 200ms;
-  --fk-ease-flow: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fk-dur-standard: 210ms;
+  --fk-dur-progress: 380ms;
+  --fk-ease-flow: cubic-bezier(0.22, 1, 0.36, 1);
+  --fk-ease-snappy: cubic-bezier(0.2, 0.9, 0.25, 1);
 
   /* Subtle elevation for cards + crisp float shadow for menus/dialogs/toasts */
   --fk-shadow-edge: light-dark(rgba(15, 23, 42, 0.04), rgba(0, 0, 0, 0.28));
