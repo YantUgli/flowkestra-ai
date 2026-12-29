@@ -165,6 +165,20 @@ export interface CsvImportReport {
   bermasalah: CsvProblemRow[];
 }
 
+export interface ReachProblemRow {
+  baris: number;
+  alasan: string;
+}
+
+export interface ReachImportReport {
+  namaBerkas: string;
+  baru: number;
+  diperbarui: number;
+  totalReachPeriode: number;
+  diLuarPeriode: number;
+  bermasalah: ReachProblemRow[];
+}
+
 export interface CampaignItem {
   id: string;
   nama: string;
@@ -176,9 +190,14 @@ export interface CampaignItem {
   researchFindings: ResearchFindingItem[];
   tasks: TaskItem[];
   captionAsset: AssetItem;
+  captionAssets: AssetItem[];
+  activeCaptionId: string;
   salesMessage: AssetItem;
+  salesMessages: AssetItem[];
+  activeSalesMessageId: string;
   links: CampaignLinkItem[];
   evaluation: EvaluationResponse;
+  lastReachReport: ReachImportReport | null;
 }
 
 export interface StreamStep {
@@ -228,6 +247,7 @@ export interface CampaignLinkItem {
 
 export interface LogItem {
   id: string;
+  campaignId?: string;
   kategori:
     | "profil"
     | "brief"
@@ -614,6 +634,7 @@ export interface BusinessWorkspace {
   activeCampaignId: string;
   researchFindings: ResearchFindingItem[];
   lastCsvReport: CsvImportReport | null;
+  lastReachReport: ReachImportReport | null;
   profile: ProfileMock;
   strategyBlocks: StrategyBlock[];
   briefs: BriefResponse[];
@@ -622,8 +643,12 @@ export interface BusinessWorkspace {
   tasks: TaskItem[];
   roleChat: Record<"marketing" | "sales", ChatMessage[]>;
   captionAsset: AssetItem;
+  captionAssets: AssetItem[];
+  activeCaptionId: string;
   customers: CustomerItem[];
   salesMessage: AssetItem;
+  salesMessages: AssetItem[];
+  activeSalesMessageId: string;
   links: CampaignLinkItem[];
   evaluation: EvaluationResponse;
   subAgents: SubAgentItem[];

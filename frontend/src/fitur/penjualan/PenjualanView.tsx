@@ -34,7 +34,9 @@ export function PenjualanView() {
   const {
     activeRole,
     setActiveRole,
+    mvpFocusMode,
     briefs,
+    activeBriefIndex,
     customers,
     lastCsvReport,
     quickReplies,
@@ -42,6 +44,9 @@ export function PenjualanView() {
     importCustomersCsv,
     selectSalesCustomer,
     salesMessage,
+    salesMessages,
+    activeSalesMessageId,
+    selectSalesMessage,
     updateSalesMessage,
     approveSalesMessage,
     markSalesMessageUsed,
@@ -79,7 +84,14 @@ export function PenjualanView() {
 
   const canManage = activeRole === "sales" || activeRole === "owner";
   const isSales = activeRole === "sales";
-  const hasApprovedBrief = briefs.some((b) => b.status === "disetujui");
+  const approvedBrief = briefs.find((b) => b.status === "disetujui") ?? null;
+  const activeBriefForSales = approvedBrief ?? briefs[activeBriefIndex] ?? briefs[0] ?? null;
+  const hasApprovedBrief = Boolean(approvedBrief);
+  const activeCustomerObj = customers.find((c) => c.nama === salesMessage.pelanggan);
+  const maxSalesPct =
+    activeBriefForSales?.isi.diskon_sales_maks_persen ??
+    activeBriefForSales?.hitungan.batas_diskon_persen ??
+    15;
   const msgMeta = ASSET_STATUS_META[salesMessage.status];
 
   const visibleCustomers = useMemo(
@@ -309,14 +321,18 @@ export function PenjualanView() {
       <WorkspaceTabs
         idPrefix="sales"
         label="Modul Tim Sales"
-        activeTab={activeTab}
+        activeTab={mvpFocusMode ? "crm" : activeTab}
         onChange={setActiveTab}
-        tabs={[
-          { key: "crm", label: "CRM & Pesan WA (BOFU)" },
-          { key: "inbox", label: "Inbox WA (Usulan)" },
-          { key: "pipeline", label: "Kanban Deal (Usulan)" },
-          { key: "quotation", label: "Penawaran (Usulan)" },
-        ]}
+        tabs={
+          mvpFocusMode
+            ? [{ key: "crm", label: "CRM & Pesan WA (BOFU)" }]
+            : [
+                { key: "crm", label: "CRM & Pesan WA (BOFU)" },
+                { key: "inbox", label: "Inbox WA (Usulan)" },
+                { key: "pipeline", label: "Kanban Deal (Usulan)" },
+                { key: "quotation", label: "Penawaran (Usulan)" },
+              ]
+        }
       />
 
       {activeTab === "inbox" ? (
@@ -428,6 +444,37 @@ export function PenjualanView() {
         </section>
 
         <Card>
+          {salesMessages.length > 1 ? (
+            <div
+              role="tablist"
+              aria-label="Arsip pesan per pelanggan"
+              className="mb-3 flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+            >
+              {salesMessages.map((msg) => {
+                const selected = msg.id === activeSalesMessageId;
+                return (
+                  <button
+                    key={msg.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => selectSalesMessage(msg.id)}
+                    className={`fk-interactive inline-flex min-h-[28px] items-center gap-1 rounded-[6px] px-2.5 text-xs font-medium ${
+                      selected
+                        ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                        : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                    }`}
+                  >
+                    <span>{msg.pelanggan ?? "Draf"}</span>
+                    <span className="font-numeric text-[11px] opacity-80">
+                      ({msg.diskon_persen}%, {ASSET_STATUS_META[msg.status].label})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
@@ -435,9 +482,24 @@ export function PenjualanView() {
               </h2>
               <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
                 Diskon {salesMessage.diskon_persen}% · Acuan brief v{salesMessage.brief_versi}
+                {activeCustomerObj
+                  ? ` · Segmen: ${SEGMENT_META[activeCustomerObj.segmen].label}`
+                  : ""}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {activeCustomerObj?.segmen === "lama_hilang" ? (
+                <Button
+                  variant="secondary"
+                  disabled={!isSales}
+                  className="min-h-[34px] px-3 text-xs sm:min-h-[32px]"
+                  onClick={() =>
+                    selectSalesCustomer(activeCustomerObj.id, { useMaxSalesDiscount: true })
+                  }
+                >
+                  Pakai maks Sales ({maxSalesPct}%)
+                </Button>
+              ) : null}
               <Button
                 variant="secondary"
                 disabled={!isSales}

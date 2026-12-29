@@ -606,6 +606,7 @@ export const MOCK_LINKS: CampaignLinkItem[] = [
 export const MOCK_LOGS: LogItem[] = [
   {
     id: "log_1",
+    campaignId: "cmp_1",
     kategori: "brief",
     pelaku: "Tim Kreatif",
     peran: "kreatif",
@@ -614,6 +615,7 @@ export const MOCK_LOGS: LogItem[] = [
   },
   {
     id: "log_2",
+    campaignId: "cmp_1",
     kategori: "aset",
     pelaku: "Sistem pemeriksa",
     peran: "sistem",
@@ -622,6 +624,7 @@ export const MOCK_LOGS: LogItem[] = [
   },
   {
     id: "log_3",
+    campaignId: "cmp_0",
     kategori: "profil",
     pelaku: "Owner",
     peran: "owner",
@@ -733,8 +736,13 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
         researchFindings: MOCK_BRAND_CONTOH_RESEARCH,
         tasks: MOCK_TASKS,
         captionAsset: MOCK_CAPTION_ASSET,
+        captionAssets: [MOCK_CAPTION_ASSET],
+        activeCaptionId: MOCK_CAPTION_ASSET.id,
         salesMessage: MOCK_SALES_MESSAGE,
+        salesMessages: [MOCK_SALES_MESSAGE],
+        activeSalesMessageId: MOCK_SALES_MESSAGE.id,
         links: MOCK_LINKS,
+        lastReachReport: null,
         evaluation: {
           campaign_id: "cmp_1",
           selesai: false,
@@ -790,6 +798,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "dipakai",
           pelanggaran: [],
         },
+        captionAssets: [
+          {
+            id: "dec_ast_1",
+            jenis: "caption",
+            brief_id: "brf_0",
+            brief_versi: 1,
+            pelanggan: null,
+            isi: "Promo Desember Serum Contoh 30 ml diskon 10% (Rp116.100). Kode GLOW10 berlaku 1-15 Desember 2026.",
+            diskon_persen: 10,
+            status: "dipakai",
+            pelanggaran: [],
+          },
+        ],
+        activeCaptionId: "dec_ast_1",
         salesMessage: {
           id: "dec_ast_2",
           jenis: "pesan",
@@ -801,16 +823,32 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "dipakai",
           pelanggaran: [],
         },
+        salesMessages: [
+          {
+            id: "dec_ast_2",
+            jenis: "pesan",
+            brief_id: "brf_0",
+            brief_versi: 1,
+            pelanggan: "Dewi",
+            isi: "Halo Dewi, promo Desember Serum Contoh 30 ml hemat 10% dengan kode GLOW10 (Rp116.100).",
+            diskon_persen: 10,
+            status: "dipakai",
+            pelanggaran: [],
+          },
+        ],
+        activeSalesMessageId: "dec_ast_2",
         links: [
           { id: "dec_lnk_1", kode: "dec-ig", kanal: "Instagram", tujuan: "whatsapp", kunjungan: 198 },
           { id: "dec_lnk_2", kode: "dec-tt", kanal: "TikTok", tujuan: "whatsapp", kunjungan: 120 },
         ],
+        lastReachReport: null,
         evaluation: MOCK_EVALUATION_DEC,
       },
     ],
     activeCampaignId: "cmp_1",
     researchFindings: MOCK_BRAND_CONTOH_RESEARCH,
     lastCsvReport: null,
+    lastReachReport: null,
     profile: MOCK_PROFILE,
     strategyBlocks: INITIAL_STRATEGY_BLOCKS,
     briefs: [MOCK_BRIEF_V1],
@@ -819,8 +857,12 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     tasks: MOCK_TASKS,
     roleChat: MOCK_ROLE_CHAT,
     captionAsset: MOCK_CAPTION_ASSET,
+    captionAssets: [MOCK_CAPTION_ASSET],
+    activeCaptionId: MOCK_CAPTION_ASSET.id,
     customers: MOCK_CUSTOMERS,
     salesMessage: MOCK_SALES_MESSAGE,
+    salesMessages: [MOCK_SALES_MESSAGE],
+    activeSalesMessageId: MOCK_SALES_MESSAGE.id,
     links: MOCK_LINKS,
     evaluation: MOCK_EVALUATION_DEC,
     subAgents: INITIAL_SUBAGENTS,
@@ -964,6 +1006,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "lolos",
           pelanggaran: [],
         },
+        captionAssets: [
+          {
+            id: "kn_ast_1",
+            jenis: "caption",
+            brief_id: "kn_brf_1",
+            brief_versi: 1,
+            pelanggan: null,
+            isi: "Stok kopi seminggu cukup pakai Kopi Susu 1L, hemat 15% dengan kode NGOPIDULU!",
+            diskon_persen: 15,
+            status: "lolos",
+            pelanggaran: [],
+          },
+        ],
+        activeCaptionId: "kn_ast_1",
         salesMessage: {
           id: "kn_ast_2",
           jenis: "pesan",
@@ -975,6 +1031,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "lolos",
           pelanggaran: [],
         },
+        salesMessages: [
+          {
+            id: "kn_ast_2",
+            jenis: "pesan",
+            brief_id: "kn_brf_1",
+            brief_versi: 1,
+            pelanggan: "Rina",
+            isi: "Halo Rina, stok Kopi Susu 1L untuk minggu ini ada diskon 15% pakai kode NGOPIDULU (Rp72.250). Mau dikirim Senin pagi?",
+            diskon_persen: 15,
+            status: "lolos",
+            pelanggaran: [],
+          },
+        ],
+        activeSalesMessageId: "kn_ast_2",
         links: [
           {
             id: "kn_lnk_1",
@@ -984,6 +1054,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
             kunjungan: 245,
           },
         ],
+        lastReachReport: null,
         evaluation: {
           campaign_id: "kn_cmp_0",
           selesai: true,
@@ -1001,6 +1072,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     activeCampaignId: "kn_cmp_1",
     researchFindings: [],
     lastCsvReport: null,
+    lastReachReport: null,
     profile: {
       status: "dikonfirmasi",
       versi: 1,
@@ -1188,6 +1260,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       status: "lolos",
       pelanggaran: [],
     },
+    captionAssets: [
+      {
+        id: "kn_ast_1",
+        jenis: "caption",
+        brief_id: "kn_brf_1",
+        brief_versi: 1,
+        pelanggan: null,
+        isi: "Stok kopi seminggu cukup pakai Kopi Susu 1L, hemat 15% dengan kode NGOPIDULU!",
+        diskon_persen: 15,
+        status: "lolos",
+        pelanggaran: [],
+      },
+    ],
+    activeCaptionId: "kn_ast_1",
     customers: [
       {
         id: "kn_plg_1",
@@ -1208,6 +1294,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       status: "lolos",
       pelanggaran: [],
     },
+    salesMessages: [
+      {
+        id: "kn_ast_2",
+        jenis: "pesan",
+        brief_id: "kn_brf_1",
+        brief_versi: 1,
+        pelanggan: "Rina",
+        isi: "Halo Rina, stok Kopi Susu 1L untuk minggu ini ada diskon 15% pakai kode NGOPIDULU (Rp72.250). Mau dikirim Senin pagi?",
+        diskon_persen: 15,
+        status: "lolos",
+        pelanggaran: [],
+      },
+    ],
+    activeSalesMessageId: "kn_ast_2",
     links: [
       {
         id: "kn_lnk_1",
@@ -1401,6 +1501,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "lolos",
           pelanggaran: [],
         },
+        captionAssets: [
+          {
+            id: "as_ast_1",
+            jenis: "caption",
+            brief_id: "as_brf_1",
+            brief_versi: 1,
+            pelanggan: null,
+            isi: "Jaga kelancaran stok kemasan food-grade usaha Anda di Q1 dengan termin Net-30 dan faktur PPN. Hemat 10% dengan kode ARTHA10.",
+            diskon_persen: 10,
+            status: "lolos",
+            pelanggaran: [],
+          },
+        ],
+        activeCaptionId: "as_ast_1",
         salesMessage: {
           id: "as_ast_2",
           jenis: "pesan",
@@ -1412,6 +1526,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
           status: "lolos",
           pelanggaran: [],
         },
+        salesMessages: [
+          {
+            id: "as_ast_2",
+            jenis: "pesan",
+            brief_id: "as_brf_1",
+            brief_versi: 1,
+            pelanggan: "CV Maju Bersama",
+            isi: "Halo Bu Nadia, izin menindaklanjuti proposal Paket Karton Food-Grade 100 pcs dengan diskon kontrak Q1 10% (kode ARTHA10) dan termin Net-30.",
+            diskon_persen: 10,
+            status: "lolos",
+            pelanggaran: [],
+          },
+        ],
+        activeSalesMessageId: "as_ast_2",
         links: [
           {
             id: "as_lnk_1",
@@ -1421,6 +1549,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
             kunjungan: 142,
           },
         ],
+        lastReachReport: null,
         evaluation: {
           campaign_id: "as_cmp_0",
           selesai: true,
@@ -1438,6 +1567,7 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
     activeCampaignId: "as_cmp_1",
     researchFindings: [],
     lastCsvReport: null,
+    lastReachReport: null,
     profile: {
       status: "dikonfirmasi",
       versi: 1,
@@ -1625,6 +1755,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       status: "lolos",
       pelanggaran: [],
     },
+    captionAssets: [
+      {
+        id: "as_ast_1",
+        jenis: "caption",
+        brief_id: "as_brf_1",
+        brief_versi: 1,
+        pelanggan: null,
+        isi: "Jaga kelancaran stok kemasan food-grade usaha Anda di Q1 dengan termin Net-30 dan faktur PPN. Hemat 10% dengan kode ARTHA10.",
+        diskon_persen: 10,
+        status: "lolos",
+        pelanggaran: [],
+      },
+    ],
+    activeCaptionId: "as_ast_1",
     customers: [
       {
         id: "as_plg_1",
@@ -1659,6 +1803,20 @@ export const INITIAL_BUSINESSES: BusinessWorkspace[] = [
       status: "lolos",
       pelanggaran: [],
     },
+    salesMessages: [
+      {
+        id: "as_ast_2",
+        jenis: "pesan",
+        brief_id: "as_brf_1",
+        brief_versi: 1,
+        pelanggan: "CV Maju Bersama",
+        isi: "Halo Bu Nadia, izin menindaklanjuti proposal Paket Karton Food-Grade 100 pcs dengan diskon kontrak Q1 10% (kode ARTHA10) dan termin Net-30.",
+        diskon_persen: 10,
+        status: "lolos",
+        pelanggaran: [],
+      },
+    ],
+    activeSalesMessageId: "as_ast_2",
     links: [
       {
         id: "as_lnk_1",

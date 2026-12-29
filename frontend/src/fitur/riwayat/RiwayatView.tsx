@@ -34,13 +34,19 @@ const CATEGORY_TONE = {
 } as const;
 
 export function RiwayatView() {
-  const { logs, runCopilotPrompt, viewMode, setViewMode } = useAppState();
+  const { campaigns, logs, runCopilotPrompt, viewMode, setViewMode } = useAppState();
   const [filter, setFilter] = useState<CategoryFilter>("semua");
+  const [campaignFilter, setCampaignFilter] = useState<string>("semua");
 
   const visibleLogs = useMemo(
     () =>
-      filter === "semua" ? logs : logs.filter((entry) => entry.kategori === filter),
-    [filter, logs],
+      logs.filter((entry) => {
+        const matchCategory = filter === "semua" || entry.kategori === filter;
+        const matchCampaign =
+          campaignFilter === "semua" || entry.campaignId === campaignFilter;
+        return matchCategory && matchCampaign;
+      }),
+    [campaignFilter, filter, logs],
   );
 
   const columns = useMemo<ColumnDef<LogItem, unknown>[]>(
@@ -126,29 +132,50 @@ export function RiwayatView() {
         }
       />
 
-      <div
-        className="mb-4 inline-flex flex-wrap gap-0.5 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
-        role="group"
-        aria-label="Saring kategori riwayat"
-      >
-        {CATEGORIES.map((item) => {
-          const active = filter === item.value;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => setFilter(item.value)}
-              aria-pressed={active}
-              className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
-                active
-                  ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
-                  : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex flex-wrap gap-0.5 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+          role="group"
+          aria-label="Saring kategori riwayat"
+        >
+          {CATEGORIES.map((item) => {
+            const active = filter === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setFilter(item.value)}
+                aria-pressed={active}
+                className={`fk-interactive min-h-[32px] whitespace-nowrap rounded-[6px] px-2.5 text-xs font-medium ${
+                  active
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="riwayat-campaign-filter" className="text-xs font-semibold text-[var(--fk-text-secondary)]">
+            Campaign:
+          </label>
+          <select
+            id="riwayat-campaign-filter"
+            value={campaignFilter}
+            onChange={(e) => setCampaignFilter(e.target.value)}
+            className="min-h-[34px] rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)]"
+          >
+            <option value="semua">Semua campaign</option>
+            {campaigns.map((camp) => (
+              <option key={camp.id} value={camp.id}>
+                {camp.nama}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <DataTable

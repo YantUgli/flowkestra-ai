@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { buildFunnelComparisonData } from "@/api/dashboardMetrics";
 import {
   EVALUATION_STAGE_LABELS,
@@ -11,6 +11,7 @@ import {
   MOCK_ERROR_SAMPLE,
 } from "@/api/mock";
 import type { CampaignLinkItem } from "@/api/types";
+import { SAMPLE_REACH_CSV } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { FunnelTargetBarChart } from "@/komponen/DashboardCharts";
 import { DataTable } from "@/komponen/DataTable";
@@ -25,6 +26,8 @@ export function EvaluasiView() {
     links,
     addLink,
     deleteLink,
+    recordLinkClick,
+    importReachCsv,
     evaluation,
     generateEvaluationSummary,
     pushToast,
@@ -35,6 +38,7 @@ export function EvaluasiView() {
   const [kanalDraft, setKanalDraft] = useState("");
   const [tujuanDraft, setTujuanDraft] = useState<"whatsapp" | "halaman">("whatsapp");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [reachFileLabel, setReachFileLabel] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const defaultEvalCamp =
     campaigns.find((c) => c.evaluation.selesai)?.id ?? campaigns[0]?.id ?? "";
@@ -45,6 +49,8 @@ export function EvaluasiView() {
     campaigns.find((c) => c.evaluation.selesai) ??
     campaigns[0];
   const activeEval = activeCamp?.evaluation ?? evaluation;
+  const activeCampLinks = activeCamp?.links ?? links;
+  const activeReachReport = activeCamp?.lastReachReport ?? null;
 
   const canManageLinks = activeRole === "marketing" || activeRole === "owner";
   const isOwner = activeRole === "owner";
@@ -60,7 +66,8 @@ export function EvaluasiView() {
 
   const tofuHasil = activeEval.tahap.find((t) => t.tahap === "TOFU")?.hasil ?? 0;
   const mofuHasil = activeEval.tahap.find((t) => t.tahap === "MOFU")?.hasil ?? 0;
-  const bofuHasil = activeEval.tahap.find((t) => t.tahap === "BOFU")?.hasil ?? 0;
+  const bofuStage = activeEval.tahap.find((t) => t.tahap === "BOFU");
+  const bofuHasil = bofuStage?.hasil ?? 0;
 
   const tofuToMofuPct =
     tofuHasil > 0 ? ((mofuHasil / tofuHasil) * 100).toFixed(2) : "0.00";
@@ -117,6 +124,15 @@ export function EvaluasiView() {
             <div className="flex flex-wrap gap-1.5">
               <Button
                 variant="secondary"
+                className="min-h-[30px] px-2.5 text-xs sm:min-h-[28px]"
+                onClick={() => {
+                  if (activeCamp) recordLinkClick(activeCamp.id, link.id);
+                }}
+              >
+                +1 Kunjungan
+              </Button>
+              <Button
+                variant="secondary"
                 className="min-h-[30px] gap-1 px-2.5 text-xs sm:min-h-[28px]"
                 onClick={() => {
                   const url = `/t/${link.kode}`;
@@ -140,7 +156,7 @@ export function EvaluasiView() {
                   variant="ghost"
                   className="min-h-[30px] px-2 text-xs text-[var(--fk-red-700)] hover:bg-[var(--fk-red-50)] sm:min-h-[28px]"
                   aria-label={`Hapus tautan ${link.kanal}`}
-                  onClick={() => deleteLink(link.id)}
+                  onClick={() => deleteLink(link.id, activeCamp?.id)}
                 >
                   <IconTrash className="h-3.5 w-3.5" />
                 </Button>
@@ -150,7 +166,7 @@ export function EvaluasiView() {
         },
       },
     ],
-    [canManageLinks, copiedCode, deleteLink, pushToast],
+    [activeCamp, canManageLinks, copiedCode, deleteLink, pushToast, recordLinkClick],
   );
 
   if (viewMode !== "normal") {
@@ -178,13 +194,39 @@ export function EvaluasiView() {
 
   function handleAddLink(event: FormEvent) {
     event.preventDefault();
-    const res = addLink(kanalDraft, tujuanDraft);
+    const res = addLink(kanalDraft, tujuanDraft, activeCamp?.id);
     if (!res.ok) {
       setErrorText(res.error ?? "Gagal membuat tautan.");
       return;
     }
     setErrorText(null);
     setKanalDraft("");
+  }
+
+  function handleReachFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !activeCamp) return;
+    setReachFileLabel(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === "string" ? reader.result : "";
+      const res = importReachCsv(activeCamp.id, content, file.name);
+      setErrorText(res.ok ? null : (res.error ?? "CSV reach gagal dibaca."));
+    };
+    reader.readAsText(file, "utf-8");
+    event.target.value = "";
+  }
+
+  function handleLoadSampleReachCsv() {
+    if (!activeCamp) return;
+    setReachFileLabel("contoh-reach.csv");
+    const res = importReachCsv(activeCamp.id, SAMPLE_REACH_CSV, "contoh-reach.csv");
+    setErrorText(res.ok ? null : (res.error ?? "Contoh CSV reach gagal dimuat."));
+  }
+
+  function handleGenerateSummary() {
+    const res = generateEvaluationSummary(activeCamp?.id);
+    setErrorText(res.ok ? null : (res.error ?? "Gagal menyusun ringkasan evaluasi."));
   }
 
   return (
@@ -209,7 +251,7 @@ export function EvaluasiView() {
             <Button
               variant="ai"
               disabled={!isOwner}
-              onClick={() => generateEvaluationSummary(activeCamp?.id)}
+              onClick={handleGenerateSummary}
             >
               Buat ringkasan AI
             </Button>
@@ -315,10 +357,14 @@ export function EvaluasiView() {
                 Omzet {activeCamp?.nama ?? "campaign"}
               </p>
               <p className="font-numeric mt-1.5 text-2xl font-medium text-[var(--fk-text-primary)]">
-                {formatRupiah(activeEval.omzet)}
+                {bofuStage?.hasil === null || bofuStage?.hasil === undefined
+                  ? "Belum ada order diimpor"
+                  : formatRupiah(activeEval.omzet)}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
-                Dihitung dari order berkode promo pada laporan evaluasi.
+                {bofuStage?.hasil === null || bofuStage?.hasil === undefined
+                  ? "Nilai omzet 0 dibedakan dari penjualan nol. Impor CSV order di halaman CRM & Pesan WA."
+                  : "Dihitung dari order berkode promo pada laporan evaluasi."}
               </p>
             </Card>
 
@@ -358,11 +404,78 @@ export function EvaluasiView() {
           </div>
         </div>
 
+        <Card flat>
+          <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+            Impor CSV Reach (TOFU)
+          </h2>
+          <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
+            Format kolom: tanggal (YYYY-MM-DD), reach. Jika satu tanggal muncul dua kali, nilai terbesar dipakai (sesuai catatan 6.2).
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <label
+              htmlFor="csv-reach-input"
+              className={`fk-interactive inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] ${
+                canManageLinks ? "cursor-pointer hover:bg-[var(--fk-bg-subtle)]" : "opacity-60"
+              }`}
+            >
+              Pilih berkas CSV reach
+            </label>
+            <input
+              id="csv-reach-input"
+              type="file"
+              accept=".csv,text/csv"
+              disabled={!canManageLinks}
+              onChange={handleReachFileChange}
+              className="sr-only"
+            />
+            <Button
+              variant="secondary"
+              disabled={!canManageLinks}
+              onClick={handleLoadSampleReachCsv}
+            >
+              Muat contoh CSV reach
+            </Button>
+            <span className="text-xs text-[var(--fk-text-secondary)]">
+              {reachFileLabel ? `Terakhir diimpor: ${reachFileLabel}` : "Belum ada CSV reach diimpor."}
+            </span>
+          </div>
+
+          {activeReachReport ? (
+            <div className="mt-3 space-y-2 border-t border-[var(--fk-border-default)] pt-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Baru</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{activeReachReport.baru}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Diperbarui (max)</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{activeReachReport.diperbarui}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Di luar periode</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">{activeReachReport.diLuarPeriode}</p>
+                </div>
+                <div className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-2.5">
+                  <p className="text-[var(--fk-text-secondary)]">Reach periode</p>
+                  <p className="font-numeric mt-0.5 text-base font-semibold">
+                    {formatNumberId(activeReachReport.totalReachPeriode)}
+                  </p>
+                </div>
+              </div>
+              {activeReachReport.bermasalah.length > 0 ? (
+                <p className="text-[var(--fk-red-700)]">
+                  Baris bermasalah: {activeReachReport.bermasalah.map((b) => `b${b.baris} (${b.alasan})`).join(", ")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+
         <Card>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-                Tautan campaign (MOFU)
+                Tautan campaign (MOFU) · {activeCamp?.nama ?? "Campaign"}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
                 Kunjungan dicatat lewat jalur /t/kode sebelum pengunjung diarahkan ke tujuan.
@@ -370,7 +483,7 @@ export function EvaluasiView() {
             </div>
             <div className="flex items-center gap-2.5">
               <span className="font-numeric text-xs text-[var(--fk-text-secondary)]">
-                {links.length} tautan
+                {activeCampLinks.length} tautan
               </span>
               <Button
                 variant="secondary"
@@ -388,7 +501,7 @@ export function EvaluasiView() {
           </div>
 
           <DataTable
-            data={links}
+            data={activeCampLinks}
             columns={linkColumns}
             caption="Daftar tautan campaign per kanal"
             searchPlaceholder="Cari kanal atau kode tautan..."

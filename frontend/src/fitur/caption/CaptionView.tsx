@@ -8,7 +8,7 @@ import {
   type CaptionPlatform,
 } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
-import { IconCheck, IconCopy } from "@/komponen/icons";
+import { IconCheck, IconCopy, IconPlus } from "@/komponen/icons";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -363,10 +363,15 @@ export function CaptionView() {
   const {
     activeRole,
     setActiveRole,
+    mvpFocusMode,
     briefs,
     activeBriefIndex,
     profile,
     captionAsset,
+    captionAssets,
+    activeCaptionId,
+    selectCaptionAsset,
+    createCaptionAsset,
     updateCaption,
     advanceCaptionStatus,
     pushToast,
@@ -491,14 +496,18 @@ export function CaptionView() {
       <WorkspaceTabs
         idPrefix="marketing"
         label="Modul Tim Marketing"
-        activeTab={activeTab}
+        activeTab={mvpFocusMode ? "caption" : activeTab}
         onChange={setActiveTab}
-        tabs={[
-          { key: "caption", label: "Caption (TOFU)" },
-          { key: "widget", label: "Widget & UTM (Usulan)" },
-          { key: "kalender", label: "Kalender Konten (Usulan)" },
-          { key: "promo", label: "Promo & Voucher (Usulan)" },
-        ]}
+        tabs={
+          mvpFocusMode
+            ? [{ key: "caption", label: "Caption (TOFU)" }]
+            : [
+                { key: "caption", label: "Caption (TOFU)" },
+                { key: "widget", label: "Widget & UTM (Usulan)" },
+                { key: "kalender", label: "Kalender Konten (Usulan)" },
+                { key: "promo", label: "Promo & Voucher (Usulan)" },
+              ]
+        }
       />
 
       {activeTab === "widget" ? (
@@ -524,6 +533,49 @@ export function CaptionView() {
           {errorText}
         </div>
       ) : null}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Daftar caption dalam campaign"
+          className="inline-flex flex-wrap gap-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] p-0.5"
+        >
+          {captionAssets.map((item, idx) => {
+            const active = item.id === activeCaptionId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectCaptionAsset(item.id)}
+                className={`fk-interactive inline-flex min-h-[30px] items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium ${
+                  active
+                    ? "bg-[var(--fk-bg-card)] text-[var(--fk-text-primary)]"
+                    : "text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
+                }`}
+              >
+                <span>Caption #{idx + 1}</span>
+                <span className="text-[11px] opacity-80">
+                  ({ASSET_STATUS_META[item.status].label})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <Button
+          variant="secondary"
+          disabled={!isMarketing}
+          className="min-h-[32px] gap-1 px-2.5 text-xs sm:min-h-[30px]"
+          onClick={() => {
+            const res = createCaptionAsset();
+            if (!res.ok) setErrorText(res.error ?? "Gagal menambah slot caption.");
+          }}
+        >
+          <IconPlus className="h-3.5 w-3.5" />
+          Tambah caption
+        </Button>
+      </div>
 
       <CaptionWorkspacePanel
         key={`${captionAsset.id}|${captionAsset.isi}|${captionAsset.diskon_persen}|${currentBrief?.status ?? "none"}`}

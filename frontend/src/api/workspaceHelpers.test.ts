@@ -4,11 +4,13 @@ import {
   buildCsvString,
   calculateUnitEconomics,
   evaluateCaptionGuardrails,
+  extractProfileFromUrl,
   formatAuditTimestamp,
   getMissingMandatoryProfileFields,
   parseNumericRupiah,
   parseOrderCsvText,
-  SAMPLE_ORDER_CSV_85,
+  parseReachCsvText,
+  SAMPLE_REACH_CSV,
 } from "./workspaceHelpers.ts";
 
 describe("workspace business helpers (finance, guardrails, csv)", () => {
@@ -89,7 +91,17 @@ describe("workspace business helpers (finance, guardrails, csv)", () => {
   });
 
   it("parses §8.5 CSV format with dedup, §7.3 segmentation, and promo revenue summary", () => {
-    const res = parseOrderCsvText(SAMPLE_ORDER_CSV_85, "contoh-85.csv");
+    const sample = [
+      "nomor,tanggal,nama,no_hp,boleh_dihubungi,produk,jumlah,total,kode_promo,dikomplain",
+      "ORD-1001,2026-10-01,Dewi,080000000101,ya,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+      "ORD-1002,2026-11-02,Dewi,080000000101,ya,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+      "ORD-1003,2026-11-23,Dewi,080000000101,ya,Serum Contoh 30 ml,2,232200,GLOW10,tidak",
+      "ORD-1004,2026-08-10,Budi,080000000102,ya,Toner Hydrating 100 ml,1,85500,TONER10,tidak",
+      "ORD-1005,2026-12-20,Sari,080000000103,ya,Serum Contoh 30 ml,1,129000,,ya",
+      "ORD-1006,2026-12-18,Andi,080000000104,tidak,Serum Contoh 30 ml,1,116100,GLOW10,tidak",
+      "ORD-1003,2026-11-23,Dewi,080000000101,ya,Serum Contoh 30 ml,2,232200,GLOW10,tidak",
+    ].join("\n");
+    const res = parseOrderCsvText(sample, "contoh-85.csv");
     assert.equal(res.ok, true);
     assert.ok(res.report);
     assert.equal(res.report.duplikatDilewati, 1);
@@ -103,6 +115,28 @@ describe("workspace business helpers (finance, guardrails, csv)", () => {
     assert.equal(budi?.segmen, "data_kurang");
     const sari = res.customers.find((c) => c.nama === "Sari");
     assert.equal(sari?.segmen, "perlu_manusia");
+  });
+
+  it("parses reach CSV with max-per-date dedup and campaign period filtering", () => {
+    const res = parseReachCsvText(SAMPLE_REACH_CSV, {
+      start: "2027-01-18",
+      end: "2027-01-25",
+      fileName: "reach-jan.csv",
+    });
+    assert.equal(res.ok, true);
+    assert.ok(res.report);
+    assert.equal(res.report.diperbarui, 1);
+    assert.equal(res.report.diLuarPeriode, 1);
+    assert.equal(res.totalReach, 3200 + 4100 + 3800 + 5400 + 4700);
+  });
+
+  it("extracts profile drafts from /brand-contoh and rejects invalid URLs", () => {
+    const bad = extractProfileFromUrl("bukan-url");
+    assert.equal(bad.ok, false);
+    const brand = extractProfileFromUrl("/brand-contoh");
+    assert.equal(brand.ok, true);
+    assert.equal(brand.sourceLabel, "Diekstrak dari /brand-contoh");
+    assert.equal(brand.products?.length, 2);
   });
 
   it("formats WIB audit timestamps and validates mandatory profile fields", () => {

@@ -732,3 +732,92 @@ export function answerRoleQuestion(input: {
 
   return parts.join(" ");
 }
+
+export interface BriefDiffRow {
+  field: string;
+  label: string;
+  before: string;
+  after: string;
+}
+
+function formatDiffValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Belum diisi";
+  if (Array.isArray(value)) return value.length > 0 ? value.join(", ") : "Belum diisi";
+  if (typeof value === "number") {
+    if (key === "harga_normal" || key === "harga_promo" || key === "anggaran_rupiah") {
+      return formatRp(value);
+    }
+    if (
+      key === "diskon_persen" ||
+      key === "diskon_sales_maks_persen" ||
+      key === "batas_diskon_persen"
+    ) {
+      return `${value}%`;
+    }
+    return new Intl.NumberFormat("id-ID").format(value);
+  }
+  return String(value);
+}
+
+export function computeBriefVersionDiff(
+  previous: BriefResponse,
+  current: BriefResponse,
+): BriefDiffRow[] {
+  const rows: BriefDiffRow[] = [];
+  const checkKeys: (keyof BriefContent)[] = [
+    "nama_campaign",
+    "produk",
+    "harga_normal",
+    "diskon_persen",
+    "diskon_sales_maks_persen",
+    "kode_promo",
+    "channel",
+    "anggaran_rupiah",
+    "tanggal_mulai",
+    "tanggal_selesai",
+    "target_reach",
+    "target_klik_wa",
+    "target_order",
+    "audiens",
+    "tujuan",
+  ];
+  for (const key of checkKeys) {
+    const before = formatDiffValue(key, previous.isi[key]);
+    const after = formatDiffValue(key, current.isi[key]);
+    if (before !== after) {
+      rows.push({
+        field: key,
+        label: FIELD_HUMAN_NAMES[key] ?? key,
+        before,
+        after,
+      });
+    }
+  }
+  const promoBefore = formatDiffValue("harga_promo", previous.hitungan.harga_promo);
+  const promoAfter = formatDiffValue("harga_promo", current.hitungan.harga_promo);
+  if (promoBefore !== promoAfter) {
+    rows.push({
+      field: "harga_promo",
+      label: "harga promo",
+      before: promoBefore,
+      after: promoAfter,
+    });
+  }
+  const capBefore = formatDiffValue(
+    "batas_diskon_persen",
+    previous.hitungan.batas_diskon_persen,
+  );
+  const capAfter = formatDiffValue(
+    "batas_diskon_persen",
+    current.hitungan.batas_diskon_persen,
+  );
+  if (capBefore !== capAfter) {
+    rows.push({
+      field: "batas_diskon_persen",
+      label: "baseline diskon produk",
+      before: capBefore,
+      after: capAfter,
+    });
+  }
+  return rows;
+}

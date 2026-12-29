@@ -8,6 +8,8 @@ import type {
   CustomerSegment,
   ProductCatalogItem,
   ProfileMock,
+  ReachImportReport,
+  ReachProblemRow,
 } from "./types.ts";
 
 export interface UnitEconomicsInput {
@@ -601,6 +603,220 @@ export function parseOrderCsvText(
   };
 
   return { ok: true, customers: parsedCustomers, report };
+}
+
+export const SAMPLE_REACH_CSV = [
+  "tanggal,reach",
+  "2027-01-18,3200",
+  "2027-01-19,4100",
+  "2027-01-20,3800",
+  "2027-01-21,4900",
+  "2027-01-21,5400",
+  "2027-01-22,4700",
+  "2027-02-01,1200",
+].join("\n");
+
+export function parseReachCsvText(
+  csvText: string,
+  options?: {
+    start?: string | null;
+    end?: string | null;
+    fileName?: string;
+  },
+): {
+  ok: boolean;
+  totalReach: number;
+  report?: ReachImportReport;
+  error?: string;
+} {
+  const lines = csvText
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length < 2) {
+    return {
+      ok: false,
+      totalReach: 0,
+      error: "CSV reach minimal memuat header tanggal,reach dan 1 baris data.",
+    };
+  }
+
+  const firstLine = lines[0];
+  const delimiter =
+    firstLine.split(";").length > firstLine.split(",").length ? ";" : ",";
+  const headers = splitCsvLine(firstLine, delimiter).map((h) =>
+    h.toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
+  );
+  const dateIdx = headers.findIndex((h) => h.includes("tanggal") || h.includes("tgl") || h === "date");
+  const reachIdx = headers.findIndex((h) => h.includes("reach") || h.includes("jangkauan"));
+  if (dateIdx < 0 || reachIdx < 0) {
+    return {
+      ok: false,
+      totalReach: 0,
+      error: "Header CSV reach wajib memuat kolom 'tanggal' dan 'reach'.",
+    };
+  }
+
+  const startMs = options?.start ? Date.parse(options.start) : Number.NaN;
+  const endMs = options?.end ? Date.parse(options.end) : Number.NaN;
+  const dateValues = new Map<string, number>();
+  const bermasalah: ReachProblemRow[] = [];
+  let baru = 0;
+  let diperbarui = 0;
+  let diLuarPeriode = 0;
+
+  for (let i = 1; i < lines.length; i += 1) {
+    const cells = splitCsvLine(lines[i], delimiter);
+    const rawDate = (cells[dateIdx] ?? "").trim();
+    const rawReach = (cells[reachIdx] ?? "").trim().replace(/[^0-9]/g, "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      bermasalah.push({ baris: i + 1, alasan: `Format tanggal tidak valid: "${rawDate || "(kosong)"}"` });
+      continue;
+    }
+    const reachNum = rawReach ? Number(rawReach) : Number.NaN;
+    if (!Number.isFinite(reachNum) || reachNum < 0) {
+      bermasalah.push({ baris: i + 1, alasan: `Angka reach tidak valid pada ${rawDate}.` });
+      continue;
+    }
+    const dateMs = Date.parse(rawDate);
+    if (!Number.isFinite(dateMs)) {
+      bermasalah.push({ baris: i + 1, alasan: `Tanggal tidak terbaca: "${rawDate}".` });
+      continue;
+    }
+
+    if (dateValues.has(rawDate)) {
+      diperbarui += 1;
+      const prev = dateValues.get(rawDate) ?? 0;
+      dateValues.set(rawDate, Math.max(prev, Math.round(reachNum)));
+    } else {
+      baru += 1;
+      dateValues.set(rawDate, Math.round(reachNum));
+    }
+  }
+
+  if (dateValues.size === 0) {
+    return {
+      ok: false,
+      totalReach: 0,
+      error: "Tidak ada baris reach valid yang dapat dihitung.",
+    };
+  }
+
+  let totalReachPeriode = 0;
+  for (const [isoDate, value] of dateValues.entries()) {
+    const ms = Date.parse(isoDate);
+    const outOfStart = Number.isFinite(startMs) && ms < startMs;
+    const outOfEnd = Number.isFinite(endMs) && ms > endMs;
+    if (outOfStart || outOfEnd) {
+      diLuarPeriode += 1;
+      continue;
+    }
+    totalReachPeriode += value;
+  }
+
+  return {
+    ok: true,
+    totalReach: totalReachPeriode,
+    report: {
+      namaBerkas: options?.fileName ?? "reach.csv",
+      baru,
+      diperbarui,
+      totalReachPeriode,
+      diLuarPeriode,
+      bermasalah,
+    },
+  };
+}
+
+export interface ExtractedProfileDraft {
+  ok: boolean;
+  normalizedUrl: string;
+  fields: Record<string, string>;
+  products?: ProductCatalogItem[];
+  sourceLabel: string;
+  error?: string;
+}
+
+export function extractProfileFromUrl(rawUrl: string): ExtractedProfileDraft {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      normalizedUrl: "",
+      fields: {},
+      sourceLabel: "",
+      error: "Masukkan URL halaman web atau gunakan /brand-contoh.",
+    };
+  }
+
+  const isLocalBrand =
+    trimmed === "/brand-contoh" ||
+    trimmed.endsWith("/brand-contoh") ||
+    /brand-contoh\.example/i.test(trimmed);
+
+  const isHttp = /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+  if (!isLocalBrand && !isHttp) {
+    return {
+      ok: false,
+      normalizedUrl: trimmed,
+      fields: {},
+      sourceLabel: "",
+      error: "URL harus diawali http://, https://, atau rute lokal /brand-contoh.",
+    };
+  }
+
+  const sourceLabel = `Diekstrak dari ${trimmed}`;
+  if (isLocalBrand) {
+    return {
+      ok: true,
+      normalizedUrl: trimmed,
+      sourceLabel,
+      products: [
+        {
+          id: "prd_bc_1",
+          nama: "Serum Contoh 30 ml",
+          hargaNormal: 129000,
+          batasDiskonPersen: 15,
+        },
+        {
+          id: "prd_bc_2",
+          nama: "Toner Hydrating 100 ml",
+          hargaNormal: 95000,
+          batasDiskonPersen: 10,
+        },
+      ],
+      fields: {
+        nama: "Brand Contoh",
+        produk:
+          "Serum Contoh 30 ml (Rp129.000, maks 15%), Toner Hydrating 100 ml (Rp95.000, maks 10%)",
+        pembeli_utama: "Perempuan 20-30 tahun dengan kulit kusam yang mencari rutinitas harian sederhana",
+        gaya_bahasa: "Ramah, ringkas, jujur, dan fokus manfaat harian produk",
+        manfaat_boleh_diklaim: "Membantu melembapkan dan membuat kulit tampak lebih cerah terawat",
+        kata_terlarang: "pasti sembuh, permanen, obat jerawat, instan dalam 1 malam",
+        no_wa: "0800-0000-0001 (nomor sintetis demo)",
+      },
+    };
+  }
+
+  let hostLabel = trimmed;
+  try {
+    hostLabel = new URL(trimmed).hostname.replace(/^www\./, "");
+  } catch {
+    hostLabel = trimmed;
+  }
+
+  return {
+    ok: true,
+    normalizedUrl: trimmed,
+    sourceLabel,
+    fields: {
+      nama: hostLabel.split(".")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+      gaya_bahasa: "Lugas dan informatif (tautan sumber diperlakukan sebagai data, NFR-03)",
+    },
+  };
 }
 
 export function sanitizeCsvCell(value: string | number): string {

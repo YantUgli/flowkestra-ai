@@ -31,6 +31,7 @@ export function BriefView() {
     activeCampaignId,
     selectCampaign,
     createCampaign,
+    mvpFocusMode,
     briefs,
     activeBriefIndex,
     setActiveBriefIndex,
@@ -51,6 +52,7 @@ export function BriefView() {
   const [chatDraft, setChatDraft] = useState("");
   const [newCampaignName, setNewCampaignName] = useState("");
   const [showNewCampaignForm, setShowNewCampaignForm] = useState(false);
+  const [aiProcessingStep, setAiProcessingStep] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [activeTab, setActiveTab] = useState<"brief" | "landing" | "brandkit">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -193,8 +195,23 @@ export function BriefView() {
   function handleChatSubmit(event: FormEvent) {
     event.preventDefault();
     if (!chatDraft.trim()) return;
-    sendBriefChat(chatDraft);
+    const message = chatDraft;
     setChatDraft("");
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      sendBriefChat(message);
+      return;
+    }
+    setAiProcessingStep("1/3 Menelusuri konteks produk & riset web...");
+    window.setTimeout(() => {
+      setAiProcessingStep("2/3 Memeriksa kutipan & baseline batas diskon...");
+    }, 180);
+    window.setTimeout(() => {
+      sendBriefChat(message);
+      setAiProcessingStep(null);
+    }, 380);
   }
 
   const selectedProductObj = products.find(
@@ -303,13 +320,17 @@ export function BriefView() {
       <WorkspaceTabs
         idPrefix="brief"
         label="Modul Tim Kreatif"
-        activeTab={activeTab}
+        activeTab={mvpFocusMode ? "brief" : activeTab}
         onChange={setActiveTab}
-        tabs={[
-          { key: "brief", label: "Brief Campaign" },
-          { key: "landing", label: "Landing Page AI (Usulan)" },
-          { key: "brandkit", label: "Brand Kit & Aset (Usulan)" },
-        ]}
+        tabs={
+          mvpFocusMode
+            ? [{ key: "brief", label: "Brief Campaign" }]
+            : [
+                { key: "brief", label: "Brief Campaign" },
+                { key: "landing", label: "Landing Page AI (Usulan)" },
+                { key: "brandkit", label: "Brand Kit & Aset (Usulan)" },
+              ]
+        }
       />
 
       {activeTab === "landing" ? (
@@ -796,6 +817,15 @@ export function BriefView() {
           <h2 className="mb-3 text-sm font-semibold text-[var(--fk-text-primary)]">
             Chat penyusunan brief &amp; riset web
           </h2>
+          {aiProcessingStep ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mb-3 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] px-3 py-2 text-xs font-medium text-[var(--fk-blue-700)]"
+            >
+              {aiProcessingStep}
+            </p>
+          ) : null}
           {streamSteps.length > 0 ? (
             <ol className="mb-3 space-y-1 text-xs text-[var(--fk-text-secondary)]">
               {streamSteps.map((step) => (

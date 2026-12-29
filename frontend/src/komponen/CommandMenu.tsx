@@ -36,6 +36,8 @@ export function CommandMenu({
     setActiveAgentId,
     setOnboardingOpen,
     startFeatureTour,
+    mvpFocusMode,
+    toggleMvpFocusMode,
     resetDemo,
     resolvedTheme,
     themePreference,
@@ -82,6 +84,7 @@ export function CommandMenu({
       { id: "nav-/riwayat", group: "Halaman", label: "Riwayat", run: () => go("/riwayat") },
       { id: "portal-/masuk", group: "Portal & Akun", label: "Halaman Masuk / Beli Paket", run: () => go("/masuk") },
       { id: "portal-/admin", group: "Portal & Akun", label: "Beranda Admin (Langganan)", shortcut: "G A", run: () => go("/admin") },
+      { id: "public-/brand-contoh", group: "Portal & Akun", label: "Halaman Publik Brand Contoh (/brand-contoh)", run: () => go("/brand-contoh") },
     ];
 
     const bizItems: CommandItem[] = businesses.map((biz) => ({
@@ -148,6 +151,14 @@ export function CommandMenu({
           ]
         : []),
       {
+        id: "act-mvp-focus",
+        group: "Aksi",
+        label: mvpFocusMode
+          ? "Matikan Mode Fokus MVP (tampilkan ekspansi)"
+          : "Aktifkan Mode Fokus MVP (sembunyikan ekspansi)",
+        run: () => toggleMvpFocusMode(),
+      },
+      {
         id: "act-reset",
         group: "Aksi",
         label: "Ulang data contoh",
@@ -162,6 +173,7 @@ export function CommandMenu({
     activeBusinessId,
     activeRole,
     businesses,
+    mvpFocusMode,
     onToggleAi,
     resetDemo,
     resolvedTheme,
@@ -174,6 +186,7 @@ export function CommandMenu({
     subAgents,
     switchBusiness,
     themePreference,
+    toggleMvpFocusMode,
     toggleTheme,
   ]);
 

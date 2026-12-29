@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   answerRoleQuestion,
+  computeBriefVersionDiff,
   createEmptyBrief,
   extractExplicitBudget,
   parseBriefChatMessage,
@@ -119,5 +120,23 @@ describe("briefChatEngine", () => {
     });
     assert.match(reply, /15%/);
     assert.match(reply, /10%/);
+  });
+
+  it("computes readable diff between brief versions", () => {
+    const v1 = createEmptyBrief({
+      id: "brf_1",
+      campaignId: "cmp_1",
+      namaCampaign: "Serum Januari",
+      batasDiskonPersen: 15,
+    });
+    const v2: BriefResponse = {
+      ...structuredClone(v1),
+      id: "brf_2",
+      versi: 2,
+      isi: { ...v1.isi, anggaran_rupiah: 3000000, diskon_persen: 10 },
+    };
+    const diff = computeBriefVersionDiff(v1, v2);
+    assert.ok(diff.some((d) => d.field === "anggaran_rupiah" && d.before === "Belum diisi" && d.after === "Rp3.000.000"));
+    assert.ok(diff.some((d) => d.field === "diskon_persen" && d.after === "10%"));
   });
 });

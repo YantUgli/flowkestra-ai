@@ -313,6 +313,7 @@ function RoleFlyout({
     activeRole,
     setActiveRole,
     companyName,
+    mvpFocusMode,
     setOnboardingOpen,
     signOutSession,
   } = useAppState();
@@ -451,50 +452,54 @@ function RoleFlyout({
                 </button>
               );
             })}
-          <div className="my-1 border-t border-[var(--fk-border-default)]" />
-          <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-[var(--fk-text-secondary)]">
-            Usulan (Di luar MVP)
-          </p>
-          {accounts
-            .filter((acc) => Boolean(acc.usulan))
-            .map((acc) => {
-              const selected = acc.peran === activeRole;
-              return (
-                <button
-                  key={acc.peran}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setActiveRole(acc.peran);
-                    setOpen(false);
-                  }}
-                  className={`fk-interactive flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
-                    selected
-                      ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
-                      : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-                  }`}
-                >
-                  <span className="truncate">{ROLE_META[acc.peran].label}</span>
-                  {selected ? (
-                    <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
-                      ✓
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          <TransitionLink
-            href="/masuk"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onNavigate?.();
-            }}
-            className="fk-interactive flex min-h-[38px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
-          >
-            Masuk / Beli paket (Usulan)
-          </TransitionLink>
+          {mvpFocusMode ? null : (
+            <>
+              <div className="my-1 border-t border-[var(--fk-border-default)]" />
+              <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-[var(--fk-text-secondary)]">
+                Usulan (Di luar MVP)
+              </p>
+              {accounts
+                .filter((acc) => Boolean(acc.usulan))
+                .map((acc) => {
+                  const selected = acc.peran === activeRole;
+                  return (
+                    <button
+                      key={acc.peran}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setActiveRole(acc.peran);
+                        setOpen(false);
+                      }}
+                      className={`fk-interactive flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[9px] px-2.5 text-left text-sm ${
+                        selected
+                          ? "bg-[var(--fk-bg-subtle)] font-semibold text-[var(--fk-text-primary)]"
+                          : "text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+                      }`}
+                    >
+                      <span className="truncate">{ROLE_META[acc.peran].label}</span>
+                      {selected ? (
+                        <span aria-hidden="true" className="text-xs font-bold text-[var(--fk-green-text)]">
+                          ✓
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              <TransitionLink
+                href="/masuk"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onNavigate?.();
+                }}
+                className="fk-interactive flex min-h-[38px] w-full items-center rounded-[9px] px-2.5 text-left text-sm text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-secondary)]"
+              >
+                Masuk / Beli paket (Usulan)
+              </TransitionLink>
+            </>
+          )}
           <div className="my-1 border-t border-[var(--fk-border-default)]" />
           <button
             type="button"
@@ -541,7 +546,7 @@ function SidebarContent({
   onOpenAddBusiness: () => void;
 }) {
   const pathname = usePathname();
-  const { activeRole } = useAppState();
+  const { activeRole, mvpFocusMode } = useAppState();
   const isOnExpansionRoute = EXPANSION_ITEMS.some((item) =>
     pathname.startsWith(item.href),
   );
@@ -684,48 +689,50 @@ function SidebarContent({
           )}
         </div>
 
-        <div className="border-t border-[var(--fk-border-default)] pt-3">
-          {collapsed ? (
-            <ul className="space-y-0.5">
-              {EXPANSION_ITEMS.map((item) => (
-                <NavRow
-                  key={item.href}
-                  item={item}
-                  pathname={pathname}
-                  collapsed={collapsed}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </ul>
-          ) : (
-            <>
-              <button
-                type="button"
-                aria-expanded={showExpansion || isOnExpansionRoute}
-                onClick={() => setShowExpansion((prev) => !prev)}
-                className="fk-interactive flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
-              >
-                <span>Ekspansi (Di luar MVP)</span>
-                <span aria-hidden="true">
-                  {showExpansion || isOnExpansionRoute ? "−" : "+"}
-                </span>
-              </button>
-              {showExpansion || isOnExpansionRoute ? (
-                <ul className="mt-1 space-y-0.5">
-                  {EXPANSION_ITEMS.map((item) => (
-                    <NavRow
-                      key={item.href}
-                      item={item}
-                      pathname={pathname}
-                      collapsed={collapsed}
-                      onNavigate={onNavigate}
-                    />
-                  ))}
-                </ul>
-              ) : null}
-            </>
-          )}
-        </div>
+        {mvpFocusMode ? null : (
+          <div className="border-t border-[var(--fk-border-default)] pt-3">
+            {collapsed ? (
+              <ul className="space-y-0.5">
+                {EXPANSION_ITEMS.map((item) => (
+                  <NavRow
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={showExpansion || isOnExpansionRoute}
+                  onClick={() => setShowExpansion((prev) => !prev)}
+                  className="fk-interactive flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+                >
+                  <span>Ekspansi (Di luar MVP)</span>
+                  <span aria-hidden="true">
+                    {showExpansion || isOnExpansionRoute ? "−" : "+"}
+                  </span>
+                </button>
+                {showExpansion || isOnExpansionRoute ? (
+                  <ul className="mt-1 space-y-0.5">
+                    {EXPANSION_ITEMS.map((item) => (
+                      <NavRow
+                        key={item.href}
+                        item={item}
+                        pathname={pathname}
+                        collapsed={collapsed}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            )}
+          </div>
+        )}
       </nav>
 
       <div className="mt-3 border-t border-[var(--fk-border-default)] pt-3">
@@ -758,6 +765,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [adminAiOpen, setAdminAiOpen] = useState(false);
 
   const isAuthPage = pathname.startsWith("/masuk");
+  const isPublicBrandPage = pathname.startsWith("/brand-contoh");
   const isAdminPage = pathname.startsWith("/admin");
 
   const currentTitle =
@@ -967,7 +975,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [closeRightDrawer]);
 
-  if (isAuthPage) {
+  if (isAuthPage || isPublicBrandPage) {
     return (
       <>
         {children}

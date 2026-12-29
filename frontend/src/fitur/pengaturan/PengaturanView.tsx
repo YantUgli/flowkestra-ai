@@ -59,6 +59,8 @@ export function PengaturanView() {
     activeBusiness,
     profile,
     onboardingDone,
+    mvpFocusMode,
+    toggleMvpFocusMode,
     setOnboardingOpen,
     startFeatureTour,
     ragSettings,
@@ -313,6 +315,27 @@ export function PengaturanView() {
         hidden={activeTab !== "setup"}
       >
         <div className="space-y-6">
+          <Card flat>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  Mode Fokus MVP (Demo 3 Menit)
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+                  Sembunyikan sementara grup Ekspansi (Di luar MVP) dan tab berlabel Usulan agar layar hanya menampilkan alur inti PRD saat rekaman demo juri. Fitur tidak dihapus dan dapat dimunculkan lagi kapan saja.
+                </p>
+              </div>
+              <Button
+                variant={mvpFocusMode ? "primary" : "secondary"}
+                aria-pressed={mvpFocusMode}
+                onClick={toggleMvpFocusMode}
+                className="shrink-0"
+              >
+                {mvpFocusMode ? "Aktif (MVP saja)" : "Aktifkan Mode Fokus"}
+              </Button>
+            </div>
+          </Card>
+
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <div className="flex items-start justify-between gap-2">

@@ -242,6 +242,7 @@ export function AiCopilotPanel({
   const pathname = usePathname();
   const {
     companyName,
+    sisaProsesAi,
     activeStrategyStage,
     subAgents,
     activeAgentId,
@@ -1129,6 +1130,9 @@ export function AiCopilotPanel({
                 <span>Kirim</span>
               </Button>
             </div>
+            <p className="font-numeric mt-1 px-2 text-right text-[11px] text-[var(--fk-text-secondary)]">
+              Kuota AI: {sisaProsesAi}/40 proses tersisa
+            </p>
           </div>
         )}
       </form>

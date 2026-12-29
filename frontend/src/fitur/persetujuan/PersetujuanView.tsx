@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { computeBriefVersionDiff } from "@/api/briefChatEngine";
 import {
   ASSET_STATUS_META,
   BRIEF_STATUS_META,
@@ -35,6 +36,7 @@ export function PersetujuanView() {
     campaigns,
     activeCampaignId,
     selectCampaign,
+    mvpFocusMode,
     briefs,
     activeBriefIndex,
     setActiveBriefIndex,
@@ -162,13 +164,17 @@ export function PersetujuanView() {
       <WorkspaceTabs
         idPrefix="persetujuan"
         label="Bagian pusat persetujuan"
-        activeTab={activeTab}
+        activeTab={mvpFocusMode ? "brief" : activeTab}
         onChange={setActiveTab}
-        tabs={[
-          { key: "brief", label: "Persetujuan Brief" },
-          { key: "antrean", label: "Antrean Lintas Divisi (Usulan)", count: crossQueueCount },
-          { key: "automasi", label: "Aturan Automasi (Usulan)" },
-        ]}
+        tabs={
+          mvpFocusMode
+            ? [{ key: "brief", label: "Persetujuan Brief" }]
+            : [
+                { key: "brief", label: "Persetujuan Brief" },
+                { key: "antrean", label: "Antrean Lintas Divisi (Usulan)", count: crossQueueCount },
+                { key: "automasi", label: "Aturan Automasi (Usulan)" },
+              ]
+        }
       />
 
       {activeTab === "automasi" ? (
@@ -490,6 +496,55 @@ export function PersetujuanView() {
       </div>
 
       <div className="space-y-6">
+        {activeBriefIndex > 0 ? (() => {
+          const prevBrief = briefs[activeBriefIndex - 1];
+          const diffRows = computeBriefVersionDiff(prevBrief, brief);
+          return (
+            <Card flat>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+                  Perubahan dari v{prevBrief.versi} ke v{brief.versi}
+                </h2>
+                <Badge tone={diffRows.length > 0 ? "plan" : "neutral"}>
+                  {diffRows.length} kolom berubah
+                </Badge>
+              </div>
+              {diffRows.length === 0 ? (
+                <p className="text-xs text-[var(--fk-text-secondary)]">
+                  Belum ada perubahan nilai dari v{prevBrief.versi} ke v{brief.versi}.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)]">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] text-[var(--fk-text-secondary)]">
+                      <tr>
+                        <th scope="col" className="px-3 py-2 font-medium">Kolom</th>
+                        <th scope="col" className="px-3 py-2 font-medium">v{prevBrief.versi}</th>
+                        <th scope="col" className="px-3 py-2 font-medium">v{brief.versi}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--fk-border-default)]">
+                      {diffRows.map((row) => (
+                        <tr key={row.field}>
+                          <td className="px-3 py-2 font-medium capitalize text-[var(--fk-text-primary)]">
+                            {row.label}
+                          </td>
+                          <td className="font-numeric px-3 py-2 text-[var(--fk-text-secondary)]">
+                            {row.before}
+                          </td>
+                          <td className="font-numeric px-3 py-2 font-semibold text-[var(--fk-blue-700)]">
+                            {row.after}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          );
+        })() : null}
+
         {briefAiFeasibility ? (
           <Card className="border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)]">
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fk-text-primary)]">

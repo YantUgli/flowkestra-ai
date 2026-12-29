@@ -7,6 +7,7 @@ import type { BusinessModel } from "@/api/types";
 import { getMissingMandatoryProfileFields } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil, IconPlus, IconTrash } from "@/komponen/icons";
+import { TransitionLink } from "@/komponen/TransitionLink";
 import { Badge, Button, Card, DataStateView, PageHeader, RoleNotice } from "@/komponen/ui";
 
 export function ProfilView() {
@@ -22,6 +23,7 @@ export function ProfilView() {
     deleteProduct,
     toggleProfileConfirm,
     updateProfileField,
+    extractProfileFromUrlAction,
     setOnboardingOpen,
     runCopilotPrompt,
     viewMode,
@@ -36,6 +38,7 @@ export function ProfilView() {
   const [newProdPrice, setNewProdPrice] = useState("");
   const [newProdCap, setNewProdCap] = useState("15");
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [extractUrl, setExtractUrl] = useState(profile.url_halaman || "/brand-contoh");
   const [editProdDraft, setEditProdDraft] = useState({
     nama: "",
     hargaNormal: "",
@@ -101,6 +104,16 @@ export function ProfilView() {
     setNewProdName("");
     setNewProdPrice("");
     setNewProdCap("15");
+  }
+
+  function handleExtractUrl(event: FormEvent) {
+    event.preventDefault();
+    const res = extractProfileFromUrlAction(extractUrl);
+    if (!res.ok) {
+      setErrorText(res.error ?? "Gagal mengekstrak profil dari URL.");
+      return;
+    }
+    setErrorText(null);
   }
 
   function handleSaveProduct(event: FormEvent, id: string) {
@@ -249,6 +262,50 @@ export function ProfilView() {
             Belum bisa dikonfirmasi. Kolom wajib kosong: {missingMandatory.join(", ")}.
           </p>
         ) : null}
+      </Card>
+
+      {/* URL Profile Extraction (FR-01) */}
+      <Card flat className="mb-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+              Ambil draf profil dari URL halaman web (FR-01)
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
+              Setiap isian hasil ekstraksi berlabel sumber URL dan status profil kembali ke draf agar ditinjau Owner. Isi halaman diperlakukan sebagai data (NFR-03).
+            </p>
+          </div>
+          <TransitionLink
+            href="/brand-contoh"
+            className="text-xs font-semibold text-[var(--fk-blue-700)] underline underline-offset-2"
+          >
+            Buka /brand-contoh
+          </TransitionLink>
+        </div>
+        <form onSubmit={handleExtractUrl} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            aria-label="URL halaman web untuk ekstraksi profil"
+            disabled={!isOwner}
+            value={extractUrl}
+            onChange={(e) => setExtractUrl(e.target.value)}
+            placeholder="Contoh: /brand-contoh atau https://toko-anda.example"
+            className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] disabled:opacity-60"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!isOwner}
+              onClick={() => setExtractUrl("/brand-contoh")}
+            >
+              Isi /brand-contoh
+            </Button>
+            <Button type="submit" variant="ai" disabled={!isOwner}>
+              Ambil dari URL
+            </Button>
+          </div>
+        </form>
       </Card>
 
       {/* Multi-Product Catalog & Per-Product Baseline Discount Cap */}
