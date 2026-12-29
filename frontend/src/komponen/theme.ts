@@ -41,20 +41,20 @@ export function readSystemReducedMotion(): boolean {
 }
 
 export function readStoredMotionPreference(): MotionPreference {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "full";
   try {
     const raw = window.localStorage.getItem(MOTION_STORAGE_KEY);
-    if (raw === "full" || raw === "reduced") return raw;
+    if (raw === "system" || raw === "full" || raw === "reduced") return raw;
   } catch {
     /* localStorage unavailable */
   }
-  return "system";
+  return "full";
 }
 
 export function persistMotionPreference(preference: MotionPreference): void {
   if (typeof window === "undefined") return;
   try {
-    if (preference === "system") {
+    if (preference === "full") {
       window.localStorage.removeItem(MOTION_STORAGE_KEY);
     } else {
       window.localStorage.setItem(MOTION_STORAGE_KEY, preference);

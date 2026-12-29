@@ -674,7 +674,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const motionPreference = useSyncExternalStore(
     subscribeMotionPreference,
     readStoredMotionPreference,
-    () => "system" as const,
+    () => "full" as const,
   );
   const systemReducedMotion = useSyncExternalStore(
     subscribeSystemReducedMotion,

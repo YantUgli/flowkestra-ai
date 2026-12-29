@@ -156,11 +156,11 @@ export function CommandMenu({
         id: "act-motion-toggle",
         group: "Aksi",
         label:
-          motionPreference === "full"
-            ? "Kembalikan gerak ke pengaturan sistem"
-            : "Aktifkan animasi penuh di aplikasi",
+          motionPreference === "reduced"
+            ? "Aktifkan animasi penuh di aplikasi"
+            : "Kurangi gerak (Reduced Motion)",
         run: () =>
-          setMotionPreference(motionPreference === "full" ? "system" : "full"),
+          setMotionPreference(motionPreference === "reduced" ? "full" : "reduced"),
       },
       {
         id: "act-mvp-focus",
