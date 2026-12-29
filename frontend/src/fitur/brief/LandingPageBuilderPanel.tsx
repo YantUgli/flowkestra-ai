@@ -5,17 +5,37 @@ import { buildStandaloneLandingHtml } from "@/api/growthWorkbench";
 import type { LandingTemplateType } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import {
-  IconCheck,
   IconCopy,
   IconDownload,
   IconGlobe,
 } from "@/komponen/icons";
+import { AnimatedCheckmark, DepthCarousel } from "@/komponen/motionPrimitives";
 import { Badge, Button, Card } from "@/komponen/ui";
 
-const TEMPLATES: { key: LandingTemplateType; label: string }[] = [
-  { key: "b2c_promo", label: "B2C Promo" },
-  { key: "umkm_katalog", label: "UMKM Katalog WA" },
-  { key: "b2b_solusi", label: "B2B Solusi" },
+const TEMPLATES: {
+  key: LandingTemplateType;
+  label: string;
+  caption: string;
+  accentHex: string;
+}[] = [
+  {
+    key: "b2c_promo",
+    label: "B2C Promo",
+    caption: "Hero diskon + bukti sosial",
+    accentHex: "#2563EB",
+  },
+  {
+    key: "umkm_katalog",
+    label: "UMKM Katalog WA",
+    caption: "Katalog ringkas + CTA WA",
+    accentHex: "#15803D",
+  },
+  {
+    key: "b2b_solusi",
+    label: "B2B Solusi",
+    caption: "Nilai bisnis + form demo",
+    accentHex: "#0F172A",
+  },
 ];
 
 const ACCENT_OPTIONS = [
@@ -128,7 +148,7 @@ export function LandingPageBuilderPanel() {
               onClick={handleCopyHtml}
             >
               {copiedHtml ? (
-                <IconCheck className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                <AnimatedCheckmark className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
               ) : (
                 <IconCopy className="h-3.5 w-3.5" />
               )}
@@ -164,26 +184,12 @@ export function LandingPageBuilderPanel() {
             <span className="mb-1.5 block text-xs font-semibold text-[var(--fk-text-primary)]">
               Pilih template &amp; susun ulang dengan AI
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              {TEMPLATES.map((tpl) => {
-                const active = landingPage.template === tpl.key;
-                return (
-                  <button
-                    key={tpl.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => regenerateLandingPageWithAi(tpl.key)}
-                    className={`fk-interactive min-h-[32px] rounded-[7px] border px-2.5 text-xs font-medium ${
-                      active
-                        ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)] text-[var(--fk-blue-700)]"
-                        : "border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] text-[var(--fk-text-secondary)] hover:text-[var(--fk-text-primary)]"
-                    }`}
-                  >
-                    {tpl.label}
-                  </button>
-                );
-              })}
-            </div>
+            <DepthCarousel
+              label="Pilih template landing page"
+              items={TEMPLATES}
+              activeKey={landingPage.template}
+              onSelect={(tplKey) => regenerateLandingPageWithAi(tplKey)}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--fk-border-default)] pt-3">

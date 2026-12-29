@@ -11,6 +11,7 @@ import {
 } from "@/api/mock";
 import { calculateQuotationTotals } from "@/api/roleModules";
 import { useAppState } from "@/komponen/AppContext";
+import { TextDecode } from "@/komponen/motionPrimitives";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -534,7 +535,7 @@ export function PersetujuanView() {
               <span>Ringkasan kelayakan AI</span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-[var(--fk-text-primary)]">
-              {briefAiFeasibility}
+              <TextDecode text={briefAiFeasibility} />
             </p>
           </Card>
         ) : null}

@@ -5,6 +5,11 @@ import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPlus, IconTrash } from "@/komponen/icons";
 import {
+  AnimatedCheckmark,
+  CollapsibleRow,
+  SwipeActionRow,
+} from "@/komponen/motionPrimitives";
+import {
   Button,
   Card,
   DataStateView,
@@ -37,6 +42,7 @@ export function TugasView() {
   const [statusFilter, setStatusFilter] = useState<"semua" | "belum" | "selesai">("semua");
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [draft, setDraft] = useState("");
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
 
   if (viewMode !== "normal") {
     return (
@@ -76,6 +82,15 @@ export function TugasView() {
     event.preventDefault();
     const res = addTask(tabRole, newTaskTitle);
     if (res.ok) setNewTaskTitle("");
+  }
+
+  function requestDeleteTask(id: string) {
+    setDeletingIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
+  function finishDeleteTask(id: string) {
+    setDeletingIds((prev) => prev.filter((item) => item !== id));
+    deleteTask(id);
   }
 
   function handleSend(event: FormEvent) {
@@ -167,7 +182,7 @@ export function TugasView() {
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder={`Tambah tugas untuk ${ROLE_META[tabRole].label}...`}
-              className="fk-input min-w-0 flex-1"
+              className="fk-input min-w-0 sm:flex-1"
             />
             <Button type="submit" variant="primary">
               <IconPlus className="h-3.5 w-3.5" />
@@ -181,43 +196,68 @@ export function TugasView() {
             </p>
           ) : (
             <ul className="divide-y divide-[var(--fk-border-default)]">
-              {filteredTasks.map((task) => (
-                <li
-                  key={task.id}
-                  className="flex items-start justify-between gap-3 py-3 first:pt-1 last:pb-1"
-                >
-                  <label
-                    htmlFor={`task-${task.id}`}
-                    className="flex min-w-0 flex-1 items-start gap-2.5 text-[13px] leading-relaxed"
-                  >
-                    <input
-                      id={`task-${task.id}`}
-                      type="checkbox"
-                      checked={task.selesai}
-                      disabled={!canEditTab}
-                      onChange={() => toggleTask(task.id)}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--fk-green-700)]"
-                    />
-                    <span
-                      className={
-                        task.selesai
-                          ? "line-through text-[var(--fk-text-secondary)]"
-                          : "text-[var(--fk-text-primary)]"
-                      }
+              {filteredTasks.map((task) => {
+                const isDeleting = deletingIds.includes(task.id);
+                return (
+                  <li key={task.id} className="py-1 first:pt-0 last:pb-0">
+                    <CollapsibleRow
+                      deleting={isDeleting}
+                      onCollapsed={() => finishDeleteTask(task.id)}
                     >
-                      {task.judul}
-                    </span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => deleteTask(task.id)}
-                    aria-label={`Hapus tugas ${task.judul}`}
-                    className="fk-interactive inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
-                  >
-                    <IconTrash className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
+                      <SwipeActionRow
+                        disabled={!canEditTab}
+                        rightLabel={task.selesai ? "Batal" : "Selesai"}
+                        leftLabel="Hapus"
+                        onSwipeRight={() => toggleTask(task.id)}
+                        onSwipeLeft={() => requestDeleteTask(task.id)}
+                      >
+                        <div className="flex items-start justify-between gap-3 py-2.5">
+                          <label
+                            htmlFor={`task-${task.id}`}
+                            className="flex min-w-0 flex-1 items-start gap-2.5 text-[13px] leading-relaxed"
+                          >
+                            <input
+                              id={`task-${task.id}`}
+                              type="checkbox"
+                              checked={task.selesai}
+                              disabled={!canEditTab}
+                              onChange={() => toggleTask(task.id)}
+                              className="peer sr-only"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className={`fk-interactive mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--fk-blue-600)] peer-focus-visible:ring-offset-1 ${
+                                task.selesai
+                                  ? "border-[var(--fk-green-700)] bg-[var(--fk-green-700)] text-white"
+                                  : "border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)]"
+                              } ${!canEditTab ? "opacity-60" : ""}`}
+                            >
+                              {task.selesai ? <AnimatedCheckmark className="h-3.5 w-3.5" /> : null}
+                            </span>
+                            <span
+                              className={
+                                task.selesai
+                                  ? "line-through text-[var(--fk-text-secondary)]"
+                                  : "text-[var(--fk-text-primary)]"
+                              }
+                            >
+                              {task.judul}
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteTask(task.id)}
+                            aria-label={`Hapus tugas ${task.judul}`}
+                            className="fk-interactive fk-pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
+                          >
+                            <IconTrash className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </SwipeActionRow>
+                    </CollapsibleRow>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>
@@ -262,7 +302,7 @@ export function TugasView() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Tanya batas diskon atau kode promo"
-              className="min-h-[38px] min-w-0 flex-1 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-[13px] text-[var(--fk-text-primary)]"
+              className="fk-input min-w-0 sm:flex-1"
             />
             <Button type="submit" variant="ai">
               Kirim

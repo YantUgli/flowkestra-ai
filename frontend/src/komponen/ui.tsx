@@ -10,6 +10,7 @@ import {
 import type { Role } from "@/api/types";
 import { ROLE_META } from "@/api/mock";
 import { IconAlert } from "./icons";
+import { OdometerValue } from "./motionPrimitives";
 
 export type BadgeTone = "plan" | "ai" | "alert" | "warning" | "growth" | "neutral";
 
@@ -181,7 +182,7 @@ export function MetricStrip({
                 {item.label}
               </span>
               <span className={`font-numeric mt-1 text-xl font-semibold tracking-tight ${valueColor}`}>
-                {item.value}
+                {/\d/.test(item.value) ? <OdometerValue value={item.value} /> : item.value}
               </span>
               {item.note ? (
                 <span className="mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">
@@ -198,7 +199,7 @@ export function MetricStrip({
               {item.label}
             </p>
             <p className={`font-numeric mt-1 text-xl font-semibold tracking-tight ${valueColor}`}>
-              {item.value}
+              {/\d/.test(item.value) ? <OdometerValue value={item.value} /> : item.value}
             </p>
             {item.note ? (
               <p className="mt-0.5 text-[11px] text-[var(--fk-text-secondary)]">

@@ -305,8 +305,9 @@ interface AppState {
   setViewMode: (mode: ViewMode) => void;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
+  toasts: ToastItem[];
   toast: ToastItem | null;
-  dismissToast: () => void;
+  dismissToast: (id?: string) => void;
   pushToast: (message: string, onUndo?: () => void, undoLabel?: string) => void;
   profile: ProfileMock;
   toggleProfileConfirm: () => { ok: boolean; error?: string };
@@ -619,7 +620,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [viewMode, setViewMode] = useState<ViewMode>("normal");
   const [commandOpen, setCommandOpen] = useState(false);
   const [mvpFocusMode, setMvpFocusMode] = useState(false);
-  const [toast, setToast] = useState<ToastItem | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toast = toasts[0] ?? null;
   const [sisaProsesAi, setSisaProsesAi] = useState<number>(
     MOCK_DEMO.sisa_proses_ai,
   );
@@ -683,18 +685,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return `${prefix}_${idCounterRef.current}`;
   }, []);
 
-  const dismissToast = useCallback(() => {
-    setToast(null);
+  const dismissToast = useCallback((id?: string) => {
+    setToasts((prev) => {
+      if (!id) return prev.slice(1);
+      return prev.filter((item) => item.id !== id);
+    });
   }, []);
 
   const pushToast = useCallback(
     (message: string, onUndo?: () => void, undoLabel = "Urungkan") => {
-      setToast({
+      const item: ToastItem = {
         id: nextId("toast"),
         message,
         undoLabel: onUndo ? undoLabel : undefined,
         onUndo,
-      });
+      };
+      setToasts((prev) => [item, ...prev].slice(0, 3));
     },
     [nextId],
   );
@@ -5418,6 +5424,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setViewMode,
       commandOpen,
       setCommandOpen,
+      toasts,
       toast,
       dismissToast,
       pushToast,
@@ -5591,6 +5598,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       switchBusiness,
       syncIntegrationNow,
       themePreference,
+      toasts,
       toast,
       toggleProfileConfirm,
       toggleRagDocument,

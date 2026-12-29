@@ -4,7 +4,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { MOCK_ERROR_SAMPLE, ROLE_META } from "@/api/mock";
 import type { Role } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
-import { IconCheck, IconCopy, IconPlus } from "@/komponen/icons";
+import { IconCopy, IconPlus } from "@/komponen/icons";
+import { AnimatedCheckmark, AvatarFanOut } from "@/komponen/motionPrimitives";
 import {
   Button,
   Card,
@@ -133,6 +134,27 @@ export function MeetingView() {
           value={roleFilter}
           onChange={setRoleFilter}
         />
+
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-medium text-[var(--fk-text-secondary)]">
+            Peserta
+          </span>
+          <AvatarFanOut
+            label="Peserta rapat"
+            activeId={roleFilter}
+            onSelect={(id) =>
+              setRoleFilter((prev) =>
+                prev === id ? "semua" : (id as Role),
+              )
+            }
+            items={PARTICIPANT_ROLES.map((role) => ({
+              id: role,
+              initials: ROLE_META[role].singkat,
+              label: ROLE_META[role].label,
+              count: meetingMessages.filter((m) => m.peran === role).length,
+            }))}
+          />
+        </div>
       </div>
 
       <div className="grid gap-5 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]">
@@ -218,7 +240,7 @@ export function MeetingView() {
                   onClick={handleCopyNotes}
                 >
                   {copied ? (
-                    <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                    <AnimatedCheckmark className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
                   ) : (
                     <IconCopy className="h-3.5 w-3.5" />
                   )}

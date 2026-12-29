@@ -15,7 +15,8 @@ import { SAMPLE_REACH_CSV } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { FunnelTargetBarChart } from "@/komponen/DashboardCharts";
 import { DataTable } from "@/komponen/DataTable";
-import { IconCheck, IconCopy, IconTrash } from "@/komponen/icons";
+import { IconCopy, IconTrash } from "@/komponen/icons";
+import { AnimatedCheckmark, TextDecode } from "@/komponen/motionPrimitives";
 import {
   Badge,
   Button,
@@ -154,7 +155,7 @@ export function EvaluasiView() {
                 }}
               >
                 {isCopied ? (
-                  <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                  <AnimatedCheckmark className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
                 ) : (
                   <IconCopy className="h-3.5 w-3.5" />
                 )}
@@ -368,7 +369,7 @@ export function EvaluasiView() {
                       Penjelasan hasil
                     </p>
                     <p className="mt-1 leading-relaxed text-[var(--fk-text-primary)]">
-                      {activeEval.penjelasan}
+                      <TextDecode text={activeEval.penjelasan} />
                     </p>
                   </div>
                   {activeEval.saran ? (

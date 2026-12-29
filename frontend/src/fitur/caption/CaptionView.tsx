@@ -8,7 +8,8 @@ import {
   type CaptionPlatform,
 } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
-import { IconCheck, IconCopy, IconPlus } from "@/komponen/icons";
+import { IconCopy, IconPlus } from "@/komponen/icons";
+import { AnimatedCheckmark } from "@/komponen/motionPrimitives";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -209,7 +210,7 @@ function CaptionWorkspacePanel({
               onClick={() => onCopy(textDraft)}
             >
               {copied ? (
-                <IconCheck className="fk-pop-check h-3.5 w-3.5 text-[var(--fk-green-text)]" />
+                <AnimatedCheckmark className="h-3.5 w-3.5 text-[var(--fk-green-text)]" />
               ) : (
                 <IconCopy className="h-3.5 w-3.5" />
               )}

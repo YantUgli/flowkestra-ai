@@ -27,6 +27,7 @@ import {
   TrendAreaChart,
 } from "@/komponen/DashboardCharts";
 import { DataTable } from "@/komponen/DataTable";
+import { TextDecode } from "@/komponen/motionPrimitives";
 import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
@@ -421,7 +422,7 @@ export function BerandaView() {
             Catatan analisis AI ({activeRangeMeta.label})
           </p>
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--fk-text-secondary)]">
-            {dashboardAiNote}
+            <TextDecode text={dashboardAiNote} />
           </p>
         </div>
       ) : null}

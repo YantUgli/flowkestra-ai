@@ -10,6 +10,7 @@ import {
 import type { DealSource, DealStage } from "@/api/types";
 import { useAppState } from "@/komponen/AppContext";
 import { IconDragHandle, IconPlus, IconTrash } from "@/komponen/icons";
+import { CollapsibleRow } from "@/komponen/motionPrimitives";
 import { Badge, Button, Card } from "@/komponen/ui";
 
 const SOURCE_META: Record<DealSource, { label: string; tone: "neutral" | "plan" | "growth" }> = {
@@ -45,7 +46,26 @@ export function SalesPipelinePanel({
   const [sourceFilter, setSourceFilter] = useState<DealSource | "semua">("semua");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DealStage | null>(null);
+  const [justMovedId, setJustMovedId] = useState<string | null>(null);
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  function moveWithSettle(dealId: string, nextStage: DealStage) {
+    moveSalesDealStage(dealId, nextStage);
+    setJustMovedId(dealId);
+    window.setTimeout(() => {
+      setJustMovedId((prev) => (prev === dealId ? null : prev));
+    }, 280);
+  }
+
+  function requestDeleteDeal(dealId: string) {
+    setDeletingIds((prev) => (prev.includes(dealId) ? prev : [...prev, dealId]));
+  }
+
+  function finishDeleteDeal(dealId: string) {
+    setDeletingIds((prev) => prev.filter((id) => id !== dealId));
+    deleteSalesDeal(dealId);
+  }
 
   const canManage = activeRole === "sales" || activeRole === "owner";
 
@@ -260,11 +280,11 @@ export function SalesPipelinePanel({
                 const droppedId = event.dataTransfer.getData("text/plain") || draggingId;
                 setDropTarget(null);
                 setDraggingId(null);
-                if (droppedId) moveSalesDealStage(droppedId, stage);
+                if (droppedId) moveWithSettle(droppedId, stage);
               }}
-              className={`flex flex-col rounded-[10px] border p-3 transition-colors ${
+              className={`flex flex-col rounded-[10px] border p-3 transition-[transform,border-color,background-color,box-shadow] duration-150 ${
                 isDropZone
-                  ? "border-[var(--fk-blue-600)] bg-[var(--fk-blue-50)]"
+                  ? "fk-drop-zone-active"
                   : "border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)]"
               }`}
             >
@@ -295,23 +315,32 @@ export function SalesPipelinePanel({
                     const prevStage = DEAL_STAGE_ORDER[stageIdx - 1];
                     const nextStage = DEAL_STAGE_ORDER[stageIdx + 1];
                     const src = SOURCE_META[deal.sumber ?? "manual"];
+                    const isLifted = draggingId === deal.id;
+                    const isSettling = justMovedId === deal.id;
+                    const isDeleting = deletingIds.includes(deal.id);
                     return (
-                      <article
+                      <CollapsibleRow
                         key={deal.id}
-                        draggable={canManage}
-                        onDragStart={(event) => {
-                          setDraggingId(deal.id);
-                          event.dataTransfer.setData("text/plain", deal.id);
-                          event.dataTransfer.effectAllowed = "move";
-                        }}
-                        onDragEnd={() => {
-                          setDraggingId(null);
-                          setDropTarget(null);
-                        }}
-                        className={`rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3 ${
-                          canManage ? "cursor-grab active:cursor-grabbing" : ""
-                        } ${draggingId === deal.id ? "opacity-60" : ""}`}
+                        deleting={isDeleting}
+                        onCollapsed={() => finishDeleteDeal(deal.id)}
                       >
+                        <article
+                          draggable={canManage}
+                          onDragStart={(event) => {
+                            setDraggingId(deal.id);
+                            event.dataTransfer.setData("text/plain", deal.id);
+                            event.dataTransfer.effectAllowed = "move";
+                          }}
+                          onDragEnd={() => {
+                            setDraggingId(null);
+                            setDropTarget(null);
+                          }}
+                          className={`rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3 transition-[transform,opacity,box-shadow] duration-150 ${
+                            canManage ? "cursor-grab active:cursor-grabbing" : ""
+                          } ${isLifted ? "fk-drag-lifted" : ""} ${
+                            isSettling ? "fk-drop-settle" : ""
+                          }`}
+                        >
                         <div className="mb-1.5 flex items-center justify-between gap-1">
                           <Badge tone={src.tone}>{src.label}</Badge>
                           {canManage ? (
@@ -337,7 +366,7 @@ export function SalesPipelinePanel({
                               <Button
                                 variant="ghost"
                                 className="min-h-[28px] px-2 py-0.5 text-[11px] sm:min-h-[26px]"
-                                onClick={() => moveSalesDealStage(deal.id, prevStage)}
+                                onClick={() => moveWithSettle(deal.id, prevStage)}
                               >
                                 Mundur
                               </Button>
@@ -346,7 +375,7 @@ export function SalesPipelinePanel({
                               <Button
                                 variant="secondary"
                                 className="min-h-[28px] px-2 py-0.5 text-[11px] sm:min-h-[26px]"
-                                onClick={() => moveSalesDealStage(deal.id, nextStage)}
+                                onClick={() => moveWithSettle(deal.id, nextStage)}
                               >
                                 Maju
                               </Button>
@@ -363,14 +392,15 @@ export function SalesPipelinePanel({
                             <button
                               type="button"
                               aria-label={`Hapus deal ${deal.judul}`}
-                              onClick={() => deleteSalesDeal(deal.id)}
-                              className="fk-interactive ml-auto rounded-[6px] p-1 text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
+                              onClick={() => requestDeleteDeal(deal.id)}
+                              className="fk-interactive fk-pressable ml-auto rounded-[6px] p-1 text-[var(--fk-text-secondary)] hover:bg-[var(--fk-red-50)] hover:text-[var(--fk-red-700)]"
                             >
                               <IconTrash className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         ) : null}
-                      </article>
+                        </article>
+                      </CollapsibleRow>
                     );
                   })
                 )}
