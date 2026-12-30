@@ -1,13 +1,17 @@
+import json
 import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.agen.jelaskan_evaluasi import StageInput, build_answer_schema, build_messages
+from app.agen.process import ProcessRun, start_process, stream_process
 from app.api.campaign import find_campaign
 from app.api.errors import ApiError, ErrorResponse
-from app.api.session import CurrentUser, get_current_user
+from app.api.session import CurrentUser, get_current_user, require_role
 from app.aturan.brief import BriefContent
 from app.aturan.evaluasi import StageStatus, is_finished, judge_stage
 from app.aturan.waktu import today_wib
@@ -17,6 +21,12 @@ router = APIRouter()
 
 StageName = Literal["TOFU", "MOFU", "BOFU"]
 StageMetric = Literal["reach", "klik_wa", "order"]
+
+_STAGE_LABELS: dict[StageMetric, str] = {
+    "reach": "reach",
+    "klik_wa": "klik WhatsApp",
+    "order": "order",
+}
 
 
 class EvaluationStage(BaseModel):
@@ -150,6 +160,14 @@ def read_evaluation(conn, campaign_id: uuid.UUID, company_id: uuid.UUID) -> Eval
     )
 
 
+def _snapshot(evaluation: EvaluationResponse) -> dict:
+    return {
+        "selesai": evaluation.selesai,
+        "tahap": [stage.model_dump(mode="json") for stage in evaluation.tahap],
+        "omzet": evaluation.omzet,
+    }
+
+
 @router.get(
     "/campaign/{campaign_id}/evaluasi",
     response_model=EvaluationResponse,
@@ -166,4 +184,106 @@ def get_evaluation(
 ) -> EvaluationResponse:
     """Membaca hasil evaluasi campaign milik perusahaan pengguna."""
     with mesin().connect() as conn:
-        return read_evaluation(conn, campaign_id, user.company_id)
+        evaluation = read_evaluation(conn, campaign_id, user.company_id)
+        # Penjelasan dari angka lama bisa bertentangan dengan tabel di layar.
+        explanation_row = conn.execute(
+            text(
+                "select penjelasan, saran"
+                " from evaluasi"
+                " where campaign_id = :campaign_id"
+                " and angka = cast(:angka as jsonb)"
+                " order by dibuat_pada desc"
+                " limit 1"
+            ),
+            {
+                "campaign_id": campaign_id,
+                "angka": json.dumps(_snapshot(evaluation), ensure_ascii=False),
+            },
+        ).fetchone()
+    if explanation_row is None:
+        return evaluation
+    return evaluation.model_copy(
+        update={"penjelasan": explanation_row.penjelasan, "saran": explanation_row.saran}
+    )
+
+
+@router.post(
+    "/campaign/{campaign_id}/evaluasi/penjelasan",
+    response_model=None,
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+            "description": "Aliran progres SSE penjelasan evaluasi.",
+        },
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        429: {"model": ErrorResponse},
+    },
+)
+def explain_evaluation(
+    campaign_id: uuid.UUID,
+    user: CurrentUser = Depends(require_role("owner")),
+) -> StreamingResponse:
+    """Meminta AI menulis penjelasan dan saran evaluasi dari angka yang dihitung sistem."""
+    with mesin().connect() as conn:
+        evaluation = read_evaluation(conn, campaign_id, user.company_id)
+
+    if all(stage.hasil is None for stage in evaluation.tahap):
+        raise ApiError(
+            409,
+            "DATA_EVALUASI_KOSONG",
+            "Belum ada data reach, klik WhatsApp, atau order untuk dijelaskan.",
+        )
+
+    snapshot = _snapshot(evaluation)
+    stage_inputs = [
+        StageInput(
+            label=_STAGE_LABELS[stage.ukuran],
+            target=stage.target,
+            result=stage.hasil,
+            status=stage.status,
+        )
+        for stage in evaluation.tahap
+    ]
+    # Tanpa data order, omzet 0 berarti belum ada data, bukan tidak ada penjualan.
+    has_orders = any(stage.ukuran == "order" and stage.hasil is not None for stage in evaluation.tahap)
+    revenue = evaluation.omzet if has_orders else None
+    messages = build_messages(stage_inputs, evaluation.selesai, revenue)
+    schema = build_answer_schema(stage_inputs, revenue)
+
+    def work(current_run: ProcessRun):
+        yield current_run.step(
+            "hitung_evaluasi",
+            "Menghitung hasil campaign",
+            details_out=snapshot,
+        )
+        answer = yield from current_run.ask(
+            "jelaskan_evaluasi",
+            "Menulis penjelasan evaluasi",
+            messages,
+            schema,
+        )
+        with mesin().begin() as conn:
+            conn.execute(
+                text(
+                    "insert into evaluasi (campaign_id, proses_id, angka, penjelasan, saran)"
+                    " values (:campaign_id, :proses_id, cast(:angka as jsonb), :penjelasan, :saran)"
+                ),
+                {
+                    "campaign_id": campaign_id,
+                    "proses_id": current_run.id,
+                    "angka": json.dumps(snapshot, ensure_ascii=False),
+                    "penjelasan": answer.penjelasan,
+                    "saran": answer.saran,
+                },
+            )
+        return evaluation.model_copy(
+            update={"penjelasan": answer.penjelasan, "saran": answer.saran}
+        ).model_dump(mode="json")
+
+    run = start_process(user, "jelaskan_evaluasi", campaign_id)
+    return stream_process(run, work)
