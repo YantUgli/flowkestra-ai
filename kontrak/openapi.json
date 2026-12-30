@@ -818,6 +818,47 @@
         "title": "CompanyInfo",
         "type": "object"
       },
+      "CustomerResponse": {
+        "properties": {
+          "alasan": {
+            "title": "Alasan",
+            "type": "string"
+          },
+          "boleh_dihubungi": {
+            "title": "Boleh Dihubungi",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nama": {
+            "title": "Nama",
+            "type": "string"
+          },
+          "segmen": {
+            "enum": [
+              "perlu_manusia",
+              "data_kurang",
+              "belum_waktunya",
+              "waktunya_beli",
+              "lama_hilang"
+            ],
+            "title": "Segmen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nama",
+          "boleh_dihubungi",
+          "segmen",
+          "alasan"
+        ],
+        "title": "CustomerResponse",
+        "type": "object"
+      },
       "DecisionRequest": {
         "properties": {
           "catatan": {
@@ -2521,6 +2562,89 @@
           }
         },
         "summary": "Create Demo Room"
+      }
+    },
+    "/api/v1/pelanggan": {
+      "get": {
+        "description": "Membaca pelanggan beserta segmennya. Pelanggan tanpa izin dihubungi tidak pernah ditampilkan.",
+        "operationId": "list_customers_api_v1_pelanggan_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "segmen",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "perlu_manusia",
+                    "data_kurang",
+                    "belum_waktunya",
+                    "waktunya_beli",
+                    "lama_hilang"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Segmen"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerResponse"
+                  },
+                  "title": "Response List Customers Api V1 Pelanggan Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Customers"
       }
     },
     "/api/v1/profil": {
