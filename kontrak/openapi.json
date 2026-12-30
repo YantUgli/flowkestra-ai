@@ -982,6 +982,115 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "EvaluationResponse": {
+        "properties": {
+          "campaign_id": {
+            "format": "uuid",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "omzet": {
+            "title": "Omzet",
+            "type": "integer"
+          },
+          "penjelasan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penjelasan"
+          },
+          "saran": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saran"
+          },
+          "selesai": {
+            "title": "Selesai",
+            "type": "boolean"
+          },
+          "tahap": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationStage"
+            },
+            "title": "Tahap",
+            "type": "array"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "selesai",
+          "tahap",
+          "omzet"
+        ],
+        "title": "EvaluationResponse",
+        "type": "object"
+      },
+      "EvaluationStage": {
+        "properties": {
+          "hasil": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasil"
+          },
+          "status": {
+            "enum": [
+              "tercapai",
+              "tidak_tercapai",
+              "belum_bisa_dinilai"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tahap": {
+            "enum": [
+              "TOFU",
+              "MOFU",
+              "BOFU"
+            ],
+            "title": "Tahap",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "ukuran": {
+            "enum": [
+              "reach",
+              "klik_wa",
+              "order"
+            ],
+            "title": "Ukuran",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tahap",
+          "ukuran",
+          "target",
+          "hasil",
+          "status"
+        ],
+        "title": "EvaluationStage",
+        "type": "object"
+      },
       "FindingResponse": {
         "properties": {
           "id": {
@@ -2660,6 +2769,82 @@
         "summary": "Create Brief Version"
       }
     },
+    "/api/v1/campaign/{campaign_id}/evaluasi": {
+      "get": {
+        "description": "Membaca hasil evaluasi campaign milik perusahaan pengguna.",
+        "operationId": "get_evaluation_api_v1_campaign__campaign_id__evaluasi_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Evaluation"
+      }
+    },
     "/api/v1/campaign/{campaign_id}/log": {
       "get": {
         "description": "Membaca riwayat persetujuan dan perubahan satu campaign, terbaru lebih dulu.",
@@ -2728,6 +2913,92 @@
           }
         ],
         "summary": "List Campaign Log"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/metrik": {
+      "post": {
+        "description": "Mengimpor reach harian campaign dari isi berkas CSV.",
+        "operationId": "import_metrics_api_v1_campaign__campaign_id__metrik_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Metrics"
       }
     },
     "/api/v1/campaign/{campaign_id}/pesan": {

@@ -12,8 +12,10 @@ from app.api.brief import router as brief_router
 from app.api.campaign import router as campaign_router
 from app.api.demo import router as demo_router
 from app.api.errors import ApiError, handle_api_error, handle_validation_error
+from app.api.evaluasi import router as evaluasi_router
 from app.api.impor import router as impor_router
 from app.api.log import router as log_router
+from app.api.metrik import router as metrik_router
 from app.api.pelanggan import router as pelanggan_router
 from app.api.pesan import router as pesan_router
 from app.api.profil import router as profil_router
@@ -37,8 +39,10 @@ app.include_router(demo_router, prefix="/api/v1")
 app.include_router(aset_router, prefix="/api/v1")
 app.include_router(brief_router, prefix="/api/v1")
 app.include_router(campaign_router, prefix="/api/v1")
+app.include_router(evaluasi_router, prefix="/api/v1")
 app.include_router(impor_router, prefix="/api/v1")
 app.include_router(log_router, prefix="/api/v1")
+app.include_router(metrik_router, prefix="/api/v1")
 app.include_router(pelanggan_router, prefix="/api/v1")
 app.include_router(pesan_router, prefix="/api/v1")
 app.include_router(profil_router, prefix="/api/v1")
