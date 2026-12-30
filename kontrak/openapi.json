@@ -981,6 +981,87 @@
         "title": "FindingResponse",
         "type": "object"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LinkCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "kanal": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Kanal",
+            "type": "string"
+          },
+          "tujuan": {
+            "enum": [
+              "whatsapp",
+              "halaman"
+            ],
+            "title": "Tujuan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kanal",
+          "tujuan"
+        ],
+        "title": "LinkCreate",
+        "type": "object"
+      },
+      "LinkResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kanal": {
+            "title": "Kanal",
+            "type": "string"
+          },
+          "kode": {
+            "title": "Kode",
+            "type": "string"
+          },
+          "kunjungan": {
+            "title": "Kunjungan",
+            "type": "integer"
+          },
+          "tujuan": {
+            "enum": [
+              "whatsapp",
+              "halaman"
+            ],
+            "title": "Tujuan",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kode",
+          "kanal",
+          "tujuan",
+          "url",
+          "kunjungan"
+        ],
+        "title": "LinkResponse",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "nama": {
@@ -1399,6 +1480,46 @@
           "durasi_ms"
         ],
         "title": "StepResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
         "type": "object"
       },
       "Violation": {
@@ -2465,6 +2586,170 @@
         "summary": "List Messages"
       }
     },
+    "/api/v1/campaign/{campaign_id}/tautan": {
+      "get": {
+        "description": "Membaca daftar tautan campaign beserta jumlah kunjungannya.",
+        "operationId": "list_links_api_v1_campaign__campaign_id__tautan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkResponse"
+                  },
+                  "title": "Response List Links Api V1 Campaign  Campaign Id  Tautan Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Links"
+      },
+      "post": {
+        "description": "Membuat tautan pendek untuk satu kanal berdasarkan profil pada brief yang disetujui.",
+        "operationId": "create_link_api_v1_campaign__campaign_id__tautan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Link"
+      }
+    },
     "/api/v1/campaign/{campaign_id}/temuan": {
       "get": {
         "description": "Membaca daftar temuan campaign.",
@@ -2806,6 +3091,49 @@
           }
         },
         "summary": "Sehat"
+      }
+    },
+    "/t/{kode}": {
+      "get": {
+        "description": "Mencatat kunjungan lalu mengarahkan pengunjung ke tujuan tautan.",
+        "operationId": "open_link_t__kode__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kode",
+            "required": true,
+            "schema": {
+              "title": "Kode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Mengarahkan ke tujuan tautan setelah kunjungan dicatat."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Link"
       }
     }
   }

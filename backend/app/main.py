@@ -16,6 +16,8 @@ from app.api.pelanggan import router as pelanggan_router
 from app.api.pesan import router as pesan_router
 from app.api.profil import router as profil_router
 from app.api.proses import router as proses_router
+from app.api.tautan import public_router as tautan_public_router
+from app.api.tautan import router as tautan_router
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
@@ -37,6 +39,8 @@ app.include_router(pelanggan_router, prefix="/api/v1")
 app.include_router(pesan_router, prefix="/api/v1")
 app.include_router(profil_router, prefix="/api/v1")
 app.include_router(proses_router, prefix="/api/v1")
+app.include_router(tautan_router, prefix="/api/v1")
+app.include_router(tautan_public_router)
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 
