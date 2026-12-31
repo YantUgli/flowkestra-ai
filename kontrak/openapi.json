@@ -1667,6 +1667,66 @@
         "title": "ProfileResponse",
         "type": "object"
       },
+      "QueueItem": {
+        "properties": {
+          "alasan": {
+            "title": "Alasan",
+            "type": "string"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jenis": {
+            "enum": [
+              "profil",
+              "brief",
+              "caption",
+              "pesan"
+            ],
+            "title": "Jenis",
+            "type": "string"
+          },
+          "judul": {
+            "title": "Judul",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draf",
+              "menunggu",
+              "perlu_revisi",
+              "ditahan",
+              "lolos"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jenis",
+          "id",
+          "campaign_id",
+          "judul",
+          "status",
+          "alasan"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
       "Recipient": {
         "properties": {
           "id": {
@@ -1817,6 +1877,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/antrean": {
+      "get": {
+        "description": "Menampilkan daftar item yang menunggu keputusan peran pengguna beserta alasannya.",
+        "operationId": "get_queue_api_v1_antrean_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItem"
+                  },
+                  "title": "Response Get Queue Api V1 Antrean Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Queue"
+      }
+    },
     "/api/v1/aset/{asset_id}": {
       "patch": {
         "description": "Mengubah isi atau diskon aset, lalu memeriksanya ulang. Aset yang sudah disetujui perlu disetujui lagi.",
