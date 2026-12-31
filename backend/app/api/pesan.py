@@ -9,8 +9,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy import text
 
-from app.agen import cari_web
-from app.agen.process import ProcessError, ProcessRun, start_process, stream_process
+from app.agen import cari_web, jawab_chat
+from app.agen.process import ProcessError, ProcessRun, Work, start_process, stream_process
 from app.agen.susun_brief import (
     BriefContext,
     ChatLine,
@@ -145,6 +145,75 @@ def _read_context(
     )
 
 
+def _read_role_context(
+    conn,
+    campaign_id: uuid.UUID,
+    company_id: uuid.UUID,
+    role: Literal["marketing", "sales"],
+    message: str,
+) -> tuple[uuid.UUID, jawab_chat.ChatContext]:
+    """Membaca brief yang disetujui, profil versinya, dan riwayat chat sejak persetujuan brief."""
+    find_campaign(conn, campaign_id, company_id)
+    row = conn.execute(
+        text(
+            "select b.id, b.isi, b.diputuskan_pada, p.isi as profil_isi"
+            " from brief b"
+            " join profil p on p.id = b.profil_id"
+            " where b.campaign_id = :campaign_id"
+            " and b.status = 'disetujui'"
+            " and p.perusahaan_id = :company_id"
+        ),
+        {"campaign_id": campaign_id, "company_id": company_id},
+    ).fetchone()
+    if row is None:
+        raise ApiError(
+            409,
+            "BRIEF_BELUM_DISETUJUI",
+            "Chat ini membutuhkan brief yang sudah disetujui Owner.",
+        )
+    # Pesan sebelum persetujuan menjawab brief sebelumnya, sehingga angkanya bisa tidak sesuai lagi sekarang
+    chat = conn.execute(
+        text(
+            "select pengguna_id, isi, pilihan from pesan"
+            " where campaign_id = :campaign_id and ruang = :ruang and dibuat_pada >= :decided_at"
+            " order by dibuat_pada desc, (pengguna_id is null) desc limit 20"
+        ),
+        {"campaign_id": campaign_id, "ruang": role, "decided_at": row.diputuskan_pada},
+    ).fetchall()
+    return row.id, jawab_chat.ChatContext(
+        role=role,
+        today=today_wib(),
+        profile=ProfileContent.model_validate(row.profil_isi),
+        brief=BriefContent.model_validate(row.isi),
+        chat=[ChatLine("ai" if m.pengguna_id is None else "pengguna", m.isi, m.pilihan) for m in reversed(chat)],
+        new_message=message,
+    )
+
+
+def _insert_exchange(
+    conn,
+    campaign_id: uuid.UUID,
+    room: str,
+    user_id: uuid.UUID,
+    process_id: uuid.UUID,
+    question: str,
+    reply: str,
+    options: list[str] | None,
+) -> None:
+    for sender, content, choices in ((user_id, question, None), (None, reply, options)):
+        conn.execute(
+            text(
+                "insert into pesan (campaign_id, ruang, pengguna_id, proses_id, isi, pilihan)"
+                " values (:campaign_id, :ruang, :pengguna_id, :proses_id, :isi, cast(:pilihan as jsonb))"
+            ),
+            {
+                "campaign_id": campaign_id, "ruang": room, "pengguna_id": sender,
+                "proses_id": process_id, "isi": content,
+                "pilihan": json.dumps(choices, ensure_ascii=False) if choices else None,
+            },
+        )
+
+
 def _save_answer(
     run: ProcessRun,
     user: CurrentUser,
@@ -195,45 +264,39 @@ def _save_answer(
                     "pernyataan": finding.statement, "kutipan": finding.quote, "url": finding.url,
                 },
             )
-        for sender, content, choices in ((user.id, context.new_message, None), (None, reply, options)):
-            conn.execute(
-                text(
-                    "insert into pesan (campaign_id, ruang, pengguna_id, proses_id, isi, pilihan)"
-                    " values (:campaign_id, 'kreatif', :pengguna_id, :proses_id, :isi, cast(:pilihan as jsonb))"
-                ),
-                {
-                    "campaign_id": campaign_id, "pengguna_id": sender, "proses_id": run.id, "isi": content,
-                    "pilihan": json.dumps(choices, ensure_ascii=False) if choices else None,
-                },
-            )
+        _insert_exchange(conn, campaign_id, "kreatif", user.id, run.id, context.new_message, reply, options)
     return BriefContent.model_validate(after)
 
 
-@router.post(
-    "/campaign/{campaign_id}/pesan",
-    response_model=None,
-    response_class=StreamingResponse,
-    responses={
-        200: {
-            "content": {"text/event-stream": {"schema": {"type": "string"}}},
-            "description": "Aliran progres SSE penyusunan brief.",
-        },
-        401: {"model": ErrorResponse},
-        403: {"model": ErrorResponse},
-        404: {"model": ErrorResponse},
-        409: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
-        429: {"model": ErrorResponse},
-    },
-)
-def send_message(
+def _save_role_answer(
+    run: ProcessRun,
+    user: CurrentUser,
     campaign_id: uuid.UUID,
-    body: MessageCreate,
-    user: CurrentUser = Depends(require_role("kreatif")),
-) -> StreamingResponse:
-    """Mengirim pesan ke AI, yang meriset web bila perlu lalu mengisi brief dari isi percakapan."""
+    brief_id: uuid.UUID,
+    question: str,
+    reply: str,
+) -> None:
+    """Menyimpan pertanyaan dan jawaban di ruang peran dalam satu transaksi bila brief aktif belum berubah."""
+    with mesin().begin() as conn:
+        # Brief dibaca di pernyataan terpisah setelah kunci didapat, karena status yang dibaca bersama kunci bisa basi
+        conn.execute(
+            text("select id from campaign where id = :id and perusahaan_id = :company_id for update"),
+            {"id": campaign_id, "company_id": user.company_id},
+        )
+        approved_id = conn.scalar(
+            text("select id from brief where campaign_id = :campaign_id and status = 'disetujui'"),
+            {"campaign_id": campaign_id},
+        )
+        if approved_id != brief_id:
+            raise ProcessError("BRIEF_BERUBAH")
+        _insert_exchange(conn, campaign_id, user.role, user.id, run.id, question, reply, None)
+
+
+def _prepare_brief_chat(
+    campaign_id: uuid.UUID, message: str, user: CurrentUser,
+) -> tuple[Literal["susun_brief"], Work]:
     with mesin().connect() as conn:
-        brief_id, context = _read_context(conn, campaign_id, user.company_id, body.isi)
+        brief_id, context = _read_context(conn, campaign_id, user.company_id, message)
 
     def work(run: ProcessRun):
         research = cari_web.WebResearch()
@@ -274,5 +337,58 @@ def send_message(
         )
         return {"brief_id": brief_id, "pesan": reply, "pilihan": answer.pilihan}
 
-    run = start_process(user, "susun_brief", campaign_id)
+    return "susun_brief", work
+
+
+def _prepare_role_chat(
+    campaign_id: uuid.UUID,
+    message: str,
+    user: CurrentUser,
+    role: Literal["marketing", "sales"],
+) -> tuple[Literal["jawab_chat"], Work]:
+    with mesin().connect() as conn:
+        brief_id, context = _read_role_context(conn, campaign_id, user.company_id, role, message)
+    messages = jawab_chat.build_messages(context)
+    schema = jawab_chat.build_answer_schema(context)
+
+    def work(run: ProcessRun):
+        answer = yield from run.ask(
+            "jawab_chat", "Menjawab dari brief dan profil", messages, schema,
+        )
+        # Proses yang kehabisan waktu akan ditandai gagal, jadi jangan sampai hasilnya telanjur tersimpan
+        run.remaining()
+        _save_role_answer(run, user, campaign_id, brief_id, context.new_message, answer.pesan)
+        return {"brief_id": brief_id, "pesan": answer.pesan, "pilihan": None}
+
+    return "jawab_chat", work
+
+
+@router.post(
+    "/campaign/{campaign_id}/pesan",
+    response_model=None,
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+            "description": "Aliran progres SSE chat campaign.",
+        },
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        429: {"model": ErrorResponse},
+    },
+)
+def send_message(
+    campaign_id: uuid.UUID,
+    body: MessageCreate,
+    user: CurrentUser = Depends(require_role("kreatif", "marketing", "sales")),
+) -> StreamingResponse:
+    """Mengirim pesan ke AI: menyusun brief untuk Kreatif, atau menjawab dari brief dan profil untuk Marketing dan Sales."""
+    if user.role == "kreatif":
+        kind, work = _prepare_brief_chat(campaign_id, body.isi, user)
+    else:
+        kind, work = _prepare_role_chat(campaign_id, body.isi, user, user.role)
+    run = start_process(user, kind, campaign_id)
     return stream_process(run, work)
