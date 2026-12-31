@@ -1707,6 +1707,26 @@
         "title": "RowProblem",
         "type": "object"
       },
+      "SalesMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "pelanggan_id": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Pelanggan Id",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pelanggan_id"
+        ],
+        "title": "SalesMessageRequest",
+        "type": "object"
+      },
       "StepResponse": {
         "properties": {
           "durasi_ms": {
@@ -1801,6 +1821,19 @@
           "pesan"
         ],
         "title": "Violation",
+        "type": "object"
+      },
+      "WhatsAppLinkResponse": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "WhatsAppLinkResponse",
         "type": "object"
       }
     },
@@ -2083,6 +2116,92 @@
           }
         ],
         "summary": "Mark Asset Used"
+      }
+    },
+    "/api/v1/aset/{asset_id}/tautan-wa": {
+      "post": {
+        "description": "Membuat tautan WhatsApp untuk pesan yang sudah disetujui tanpa mengirim atau mengubah status aset.",
+        "operationId": "create_whatsapp_link_api_v1_aset__asset_id__tautan_wa_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Whatsapp Link"
       }
     },
     "/api/v1/brief/{brief_id}": {
@@ -2777,6 +2896,112 @@
           }
         ],
         "summary": "Create Caption"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/aset/pesan": {
+      "post": {
+        "description": "Meminta AI menulis satu pesan WhatsApp per pelanggan terpilih lalu memeriksanya dengan aturan sistem.",
+        "operationId": "create_sales_messages_api_v1_campaign__campaign_id__aset_pesan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE pembuatan pesan WhatsApp Sales."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Sales Messages"
       }
     },
     "/api/v1/campaign/{campaign_id}/brief": {
