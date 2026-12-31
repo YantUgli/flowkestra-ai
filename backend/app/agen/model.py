@@ -1,14 +1,11 @@
 """Satu panggilan ke satu penyedia model bahasa."""
-import http.client
 import json
-import time
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
 from pydantic import BaseModel, SecretStr, ValidationError
 
+from app.agen.http_json import HttpJsonError, post_json
 from app.config import pengaturan
 
 T = TypeVar("T", bound=BaseModel)
@@ -23,11 +20,21 @@ class Provider:
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
 class ModelReply:
     content: str | None
     finish_reason: str | None
     tokens_in: int
     tokens_out: int
+    tool_calls: tuple[ToolCall, ...] = ()
+    # Disimpan utuh karena Gemini menolak panggilan fungsi yang dikembalikan tanpa tanda tangan aslinya
+    message: dict[str, Any] | None = field(default=None, compare=False, repr=False)
 
 
 class ModelError(Exception):
@@ -52,63 +59,70 @@ def configured_providers() -> list[Provider]:
     ]
 
 
+def _parse_tool_calls(raw: Any) -> tuple[ToolCall, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise ModelError("bentuk respons tidak sesuai")
+    calls: list[ToolCall] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ModelError("bentuk respons tidak sesuai")
+        call_id = item.get("id")
+        fn = item.get("function")
+        if not isinstance(call_id, str) or not call_id.strip() or not isinstance(fn, dict):
+            raise ModelError("bentuk respons tidak sesuai")
+        fn_name = fn.get("name")
+        fn_args = fn.get("arguments")
+        if not isinstance(fn_name, str) or not fn_name or not isinstance(fn_args, str):
+            raise ModelError("bentuk respons tidak sesuai")
+        calls.append(ToolCall(id=call_id, name=fn_name, arguments=fn_args))
+    return tuple(calls)
+
+
+def _check_storable(message: dict[str, Any]) -> None:
+    """Permintaan tool dicatat dan dikirim ulang utuh, jadi harus bisa disimpan PostgreSQL."""
+    raw = json.dumps(message, ensure_ascii=False)
+    try:
+        raw.encode()
+    except UnicodeEncodeError:
+        raise ModelError("isi memuat karakter tidak sah") from None
+    if r"\u0000" in raw:
+        raise ModelError("isi memuat karakter tidak sah")
+
+
 def call_model(
     provider: Provider,
-    messages: list[dict[str, str]],
-    schema: type[BaseModel],
+    messages: list[dict[str, Any]],
+    schema: type[BaseModel] | None,
     timeout: float,
+    tools: list[dict[str, Any]] | None = None,
 ) -> ModelReply:
     """Memanggil satu penyedia dan mengembalikan ModelReply, atau melempar ModelError."""
-    payload = json.dumps({
+    if schema is not None and tools is not None:
+        raise ValueError("schema dan tools tidak boleh dipakai bersamaan")
+    if schema is None and not tools:
+        raise ValueError("schema atau tools harus diisi")
+
+    payload: dict[str, Any] = {
         "model": provider.model,
         "messages": messages,
         "max_tokens": 4000,
-        "response_format": {
+        **provider.extra,
+    }
+    if schema is not None:
+        payload["response_format"] = {
             "type": "json_schema",
             "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
-        },
-        **provider.extra,
-    }, ensure_ascii=False).encode()
-
-    req = urllib.request.Request(
-        provider.url,
-        data=payload,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {provider.api_key.get_secret_value()}",
-        },
-        method="POST",
-    )
-
-    deadline = time.monotonic() + timeout
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            chunks: list[bytes] = []
-            while True:
-                if time.monotonic() > deadline:
-                    raise ModelError("waktu habis")
-                chunk = resp.read1(8192)
-                if not chunk:
-                    break
-                chunks.append(chunk)
-            body = b"".join(chunks)
-    except ModelError:
-        raise
-    except urllib.error.HTTPError as exc:
-        raise ModelError(f"HTTP {exc.code}") from None
-    except urllib.error.URLError as exc:
-        if isinstance(exc.reason, TimeoutError):
-            raise ModelError("waktu habis") from None
-        raise ModelError("koneksi gagal") from None
-    except TimeoutError:
-        raise ModelError("waktu habis") from None
-    except (http.client.HTTPException, OSError):
-        raise ModelError("koneksi gagal") from None
+        }
+    else:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
 
     try:
-        data = json.loads(body)
-    except (ValueError, UnicodeDecodeError):
-        raise ModelError("respons bukan JSON") from None
+        data = post_json(provider.url, provider.api_key, payload, timeout)
+    except HttpJsonError as exc:
+        raise ModelError(str(exc)) from None
 
     try:
         choice = data["choices"][0]
@@ -118,6 +132,9 @@ def call_model(
         content = msg.get("content")
         if content is not None and not isinstance(content, str):
             raise ModelError("bentuk respons tidak sesuai")
+        tool_calls = _parse_tool_calls(msg.get("tool_calls"))
+        if tool_calls:
+            _check_storable(msg)
         finish_reason = choice.get("finish_reason")
         usage = data.get("usage")
         if usage is not None and not isinstance(usage, dict):
@@ -134,6 +151,8 @@ def call_model(
         finish_reason=finish_reason,
         tokens_in=tokens_in,
         tokens_out=tokens_out,
+        tool_calls=tool_calls,
+        message=msg,
     )
 
 
@@ -143,6 +162,8 @@ def parse_reply(reply: ModelReply, schema: type[T]) -> T:
         raise ModelError("jawaban terpotong (length)")
     if not reply.content or not reply.content.strip():
         raise ModelError("isi kosong")
+    if "\x00" in reply.content or r"\u0000" in reply.content:
+        raise ModelError("isi memuat karakter tidak sah")
     try:
         return schema.model_validate_json(reply.content)
     except ValidationError:
