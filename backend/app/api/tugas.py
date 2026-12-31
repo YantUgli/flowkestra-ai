@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 
 from app.agen.process import ProcessRun, start_process, stream_process
-from app.agen.susun_tugas import build_answer_schema, build_messages
+from app.agen.susun_tugas import TaskStage, build_answer_schema, build_messages
 from app.api.brief import _lock_and_read_brief
 from app.api.campaign import find_campaign
 from app.api.errors import ApiError, ErrorResponse
@@ -29,6 +29,7 @@ _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 class TaskResponse(BaseModel):
     id: uuid.UUID
     peran: TaskRole
+    tahap: TaskStage
     judul: str
     rincian: str
     status: TaskStatus
@@ -44,6 +45,7 @@ def _task_response(row) -> TaskResponse:
     return TaskResponse(
         id=row.id,
         peran=row.peran,
+        tahap=row.tahap,
         judul=row.judul,
         rincian=row.rincian,
         status=row.status,
@@ -53,10 +55,10 @@ def _task_response(row) -> TaskResponse:
 def _read_tasks(conn, brief_id: uuid.UUID) -> list[TaskResponse]:
     rows = conn.execute(
         text(
-            "select id, peran, judul, rincian, status"
+            "select id, peran, tahap, judul, rincian, status"
             " from tugas"
             " where brief_id = :brief_id"
-            " order by peran, judul, id"
+            " order by peran, case tahap when 'tofu' then 1 when 'mofu' then 2 else 3 end, judul, id"
         ),
         {"brief_id": brief_id},
     ).fetchall()
@@ -142,12 +144,13 @@ def create_tasks(
                     for draft in drafts:
                         conn.execute(
                             text(
-                                "insert into tugas (brief_id, peran, judul, rincian)"
-                                " values (:brief_id, :peran, :judul, :rincian)"
+                                "insert into tugas (brief_id, peran, tahap, judul, rincian)"
+                                " values (:brief_id, :peran, :tahap, :judul, :rincian)"
                             ),
                             {
                                 "brief_id": brief_id,
                                 "peran": role,
+                                "tahap": draft.tahap,
                                 "judul": draft.judul,
                                 "rincian": draft.rincian,
                             },
@@ -235,7 +238,7 @@ def update_task_status(
         # Baca ulang di pernyataan terpisah setelah mengunci campaign agar status tidak basi di READ COMMITTED.
         row = conn.execute(
             text(
-                "select t.id, t.peran, t.judul, t.rincian, t.status, b.status as brief_status"
+                "select t.id, t.peran, t.tahap, t.judul, t.rincian, t.status, b.status as brief_status"
                 " from tugas t"
                 " join brief b on b.id = t.brief_id"
                 " where t.id = :task_id"
@@ -255,7 +258,7 @@ def update_task_status(
                 text(
                     "update tugas set status = :status"
                     " where id = :task_id"
-                    " returning id, peran, judul, rincian, status"
+                    " returning id, peran, tahap, judul, rincian, status"
                 ),
                 {"status": body.status, "task_id": task_id},
             ).fetchone()

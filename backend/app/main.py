@@ -19,6 +19,7 @@ from app.api.log import router as log_router
 from app.api.metrik import router as metrik_router
 from app.api.pelanggan import router as pelanggan_router
 from app.api.pesan import router as pesan_router
+from app.api.peta import router as peta_router
 from app.api.profil import router as profil_router
 from app.api.proses import router as proses_router
 from app.api.tautan import public_router as tautan_public_router
@@ -48,6 +49,7 @@ app.include_router(log_router, prefix="/api/v1")
 app.include_router(metrik_router, prefix="/api/v1")
 app.include_router(pelanggan_router, prefix="/api/v1")
 app.include_router(pesan_router, prefix="/api/v1")
+app.include_router(peta_router, prefix="/api/v1")
 app.include_router(profil_router, prefix="/api/v1")
 app.include_router(proses_router, prefix="/api/v1")
 app.include_router(tautan_router, prefix="/api/v1")

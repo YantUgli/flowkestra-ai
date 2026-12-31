@@ -218,6 +218,32 @@ def create_link(
     )
 
 
+def read_links(conn, campaign_id: uuid.UUID) -> list[LinkResponse]:
+    """Membaca daftar tautan campaign beserta jumlah kunjungannya."""
+    rows = conn.execute(
+        text(
+            "select t.id, t.kode, t.kanal, t.tujuan, t.url, count(k.id)::int as kunjungan"
+            " from tautan t"
+            " left join kunjungan k on k.tautan_id = t.id"
+            " where t.campaign_id = :campaign_id"
+            " group by t.id, t.kode, t.kanal, t.tujuan, t.url"
+            " order by t.kanal, t.kode"
+        ),
+        {"campaign_id": campaign_id},
+    ).fetchall()
+    return [
+        LinkResponse(
+            id=row.id,
+            kode=row.kode,
+            kanal=row.kanal,
+            tujuan=row.tujuan,
+            url=row.url,
+            kunjungan=row.kunjungan,
+        )
+        for row in rows
+    ]
+
+
 @router.get(
     "/campaign/{campaign_id}/tautan",
     response_model=list[LinkResponse],
@@ -230,28 +256,7 @@ def list_links(
     """Membaca daftar tautan campaign beserta jumlah kunjungannya."""
     with mesin().connect() as conn:
         find_campaign(conn, campaign_id, user.company_id)
-        rows = conn.execute(
-            text(
-                "select t.id, t.kode, t.kanal, t.tujuan, t.url, count(k.id)::int as kunjungan"
-                " from tautan t"
-                " left join kunjungan k on k.tautan_id = t.id"
-                " where t.campaign_id = :campaign_id"
-                " group by t.id, t.kode, t.kanal, t.tujuan, t.url"
-                " order by t.kanal, t.kode"
-            ),
-            {"campaign_id": campaign_id},
-        ).fetchall()
-    return [
-        LinkResponse(
-            id=row.id,
-            kode=row.kode,
-            kanal=row.kanal,
-            tujuan=row.tujuan,
-            url=row.url,
-            kunjungan=row.kunjungan,
-        )
-        for row in rows
-    ]
+        return read_links(conn, campaign_id)
 
 
 @public_router.get(
