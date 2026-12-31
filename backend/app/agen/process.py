@@ -38,6 +38,7 @@ FAILURE_MESSAGES: dict[str, str] = {
     "PROSES_TERLALU_LAMA": "Proses AI terlalu lama. Coba lagi.",
     "KONEKSI_TERPUTUS": "Koneksi terputus sebelum proses selesai. Coba lagi.",
     "PROSES_GAGAL": "Proses AI gagal. Coba lagi.",
+    "BRIEF_BERUBAH": "Brief berubah saat AI bekerja. Muat ulang, lalu coba lagi.",
 }
 
 ProcessKind = Literal[
