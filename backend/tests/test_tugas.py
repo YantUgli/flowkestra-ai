@@ -33,12 +33,12 @@ BRIEF = {
 
 GOOD_ANSWER = {
     "marketing": [
-        {"judul": "Unggah data reach", "rincian": "Unggah laporan reach untuk target 20.000."},
-        {"judul": "Buat caption promo", "rincian": "Gunakan diskon 10%, harga Rp116.100, dan kode GLOW10."},
+        {"tahap": "tofu", "judul": "Unggah data reach", "rincian": "Unggah laporan reach untuk target 20.000."},
+        {"tahap": "tofu", "judul": "Buat caption promo", "rincian": "Gunakan diskon 10%, harga Rp116.100, dan kode GLOW10."},
     ],
     "sales": [
-        {"judul": "Kirim pesan WhatsApp", "rincian": "Diskon maksimal 15% dengan harga terendah Rp109.650."},
-        {"judul": "Impor data order", "rincian": "Masukkan order terbaru untuk target 60 order."},
+        {"tahap": "bofu", "judul": "Kirim pesan WhatsApp", "rincian": "Diskon maksimal 15% dengan harga terendah Rp109.650."},
+        {"tahap": "bofu", "judul": "Impor data order", "rincian": "Masukkan order terbaru untuk target 60 order."},
     ],
 }
 
@@ -117,19 +117,20 @@ def test_full_story_stream_rows_log_and_get_as_every_role(room, models):
     assert events[3][1]["proses_id"] == pid
 
     rows = sql(
-        "select id, peran, judul, rincian, status from tugas where brief_id = :b order by peran, judul, id",
+        "select id, peran, tahap, judul, rincian, status from tugas where brief_id = :b"
+        " order by peran, case tahap when 'tofu' then 1 when 'mofu' then 2 else 3 end, judul, id",
         b=room.brief,
     )
     expected = [
-        {"id": str(r.id), "peran": r.peran, "judul": r.judul, "rincian": r.rincian, "status": r.status}
+        {"id": str(r.id), "peran": r.peran, "tahap": r.tahap, "judul": r.judul, "rincian": r.rincian, "status": r.status}
         for r in rows
     ]
     assert result == expected
-    assert [(r["peran"], r["judul"], r["status"]) for r in result] == [
-        ("marketing", "Buat caption promo", "belum"),
-        ("marketing", "Unggah data reach", "belum"),
-        ("sales", "Impor data order", "belum"),
-        ("sales", "Kirim pesan WhatsApp", "belum"),
+    assert [(r["peran"], r["tahap"], r["judul"], r["status"]) for r in result] == [
+        ("marketing", "tofu", "Buat caption promo", "belum"),
+        ("marketing", "tofu", "Unggah data reach", "belum"),
+        ("sales", "bofu", "Impor data order", "belum"),
+        ("sales", "bofu", "Kirim pesan WhatsApp", "belum"),
     ]
 
     logs = sql("select aksi, objek, objek_id, sebelum, sesudah from log_aksi where objek_id = :b", b=room.brief)
@@ -364,3 +365,46 @@ def test_invalid_patch_body_returns_422(room, models, body, field):
     response = _patch_task(room, task_id, body, role="marketing")
     assert (response.status_code, _code(response)) == (422, "ISI_TIDAK_SAH")
     assert response.json()["error"]["rincian"] == [field]
+
+
+def test_funnel_order_and_tahap_on_all_endpoints(room, models):
+    _approve_brief(room)
+    funnel_answer = {
+        "marketing": [
+            {"tahap": "bofu", "judul": "Ajak beli ulang", "rincian": "Siapkan materi pengingat order."},
+            {"tahap": "mofu", "judul": "Pasang tautan chat", "rincian": "Pasang tautan untuk target 300 klik WhatsApp."},
+            {"tahap": "tofu", "judul": "Ziarah konten promo", "rincian": "Siapkan caption diskon 10%."},
+        ],
+        "sales": [
+            {"tahap": "bofu", "judul": "Arahkan order", "rincian": "Hubungi pelanggan untuk target 60 order."},
+            {"tahap": "mofu", "judul": "Bantu jawab chat", "rincian": "Jawab pertanyaan pelanggan dari tautan."},
+            {"tahap": "tofu", "judul": "Cek materi tayang", "rincian": "Lihat konten promo yang sudah tayang."},
+        ],
+    }
+    models.replies = [models.answer(json.dumps(funnel_answer))]
+
+    created = _read_sse(_post_tasks(room))[-1][1]["hasil"]
+    expected_order = [
+        ("marketing", "tofu", "Ziarah konten promo"),
+        ("marketing", "mofu", "Pasang tautan chat"),
+        ("marketing", "bofu", "Ajak beli ulang"),
+        ("sales", "tofu", "Cek materi tayang"),
+        ("sales", "mofu", "Bantu jawab chat"),
+        ("sales", "bofu", "Arahkan order"),
+    ]
+    assert [(t["peran"], t["tahap"], t["judul"]) for t in created] == expected_order
+
+    stored = sql(
+        "select peran, tahap, judul from tugas where brief_id = :b"
+        " order by peran, case tahap when 'tofu' then 1 when 'mofu' then 2 else 3 end, judul, id",
+        b=room.brief,
+    )
+    assert [(r.peran, r.tahap, r.judul) for r in stored] == expected_order
+
+    listed = _get_tasks(room).json()
+    assert listed == created
+
+    mofu_task = next(t for t in listed if t["peran"] == "marketing" and t["tahap"] == "mofu")
+    patched = _patch_task(room, mofu_task["id"], {"status": "selesai"}, role="marketing")
+    assert patched.status_code == 200
+    assert patched.json() == {**mofu_task, "status": "selesai"}

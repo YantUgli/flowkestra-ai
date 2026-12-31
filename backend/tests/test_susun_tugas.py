@@ -25,8 +25,12 @@ SAMPLE_BRIEF = BriefContent(
     target_order=60,
 )
 
-OK_MARKETING = [{"judul": "Tulis caption promo", "rincian": "Pakai diskon 10% dengan harga Rp116.100."}]
-OK_SALES = [{"judul": "Impor data order", "rincian": "Siapkan daftar pelanggan lama untuk dihubungi."}]
+OK_MARKETING = [
+    {"tahap": "tofu", "judul": "Tulis caption promo", "rincian": "Pakai diskon 10% dengan harga Rp116.100."}
+]
+OK_SALES = [
+    {"tahap": "bofu", "judul": "Impor data order", "rincian": "Siapkan daftar pelanggan lama untuk dihubungi."}
+]
 
 
 def _all_keys(value):
@@ -54,6 +58,9 @@ def test_build_messages_values_and_no_underscore_keys():
     assert "caption" in system_text
     assert "reach" in system_text
     assert "WhatsApp" in system_text
+    assert "tofu" in system_text
+    assert "mofu" in system_text
+    assert "bofu" in system_text
     assert "data semata" in system_text
 
     payload = json.loads(messages[1]["content"])
@@ -93,8 +100,8 @@ def test_build_messages_values_and_no_underscore_keys():
 def test_allowed_texts_for_both_roles(text):
     schema = build_answer_schema(SAMPLE_BRIEF)
     parsed = schema(
-        marketing=[{"judul": "Tulis caption", "rincian": text}],
-        sales=[{"judul": "Kirim pesan", "rincian": text}],
+        marketing=[{"tahap": "tofu", "judul": "Tulis caption", "rincian": text}],
+        sales=[{"tahap": "bofu", "judul": "Kirim pesan", "rincian": text}],
     )
     assert parsed.marketing[0].rincian == text
     assert parsed.sales[0].rincian == text
@@ -111,10 +118,10 @@ def test_allowed_texts_for_both_roles(text):
 def test_sales_limit_rejected_for_marketing_and_accepted_for_sales(text):
     schema = build_answer_schema(SAMPLE_BRIEF)
     with pytest.raises(ValidationError) as exc_info:
-        schema(marketing=[{"judul": "Tulis caption", "rincian": text}], sales=OK_SALES)
+        schema(marketing=[{"tahap": "tofu", "judul": "Tulis caption", "rincian": text}], sales=OK_SALES)
     assert all(text not in err["msg"] for err in exc_info.value.errors())
 
-    parsed = schema(marketing=OK_MARKETING, sales=[{"judul": "Kirim pesan", "rincian": text}])
+    parsed = schema(marketing=OK_MARKETING, sales=[{"tahap": "bofu", "judul": "Kirim pesan", "rincian": text}])
     assert parsed.sales[0].rincian == text
 
 
@@ -143,7 +150,7 @@ def test_sales_limit_rejected_for_marketing_and_accepted_for_sales(text):
 def test_rejected_texts_in_judul_and_rincian(text, role):
     schema = build_answer_schema(SAMPLE_BRIEF)
     for field in ("judul", "rincian"):
-        draft = {"judul": "Judul aman", "rincian": "Rincian aman."}
+        draft = {"tahap": "tofu" if role == "marketing" else "bofu", "judul": "Judul aman", "rincian": "Rincian aman."}
         draft[field] = text
         kwargs = {
             "marketing": [draft] if role == "marketing" else OK_MARKETING,
@@ -159,14 +166,17 @@ def test_underscore_allowed_only_when_matching_promo_code_ignoring_case():
     schema = build_answer_schema(brief)
 
     parsed = schema(
-        marketing=[{"judul": "Tulis caption GLOW_10", "rincian": "Sebut kode glow_10 di akhir."}],
+        marketing=[{"tahap": "tofu", "judul": "Tulis caption GLOW_10", "rincian": "Sebut kode glow_10 di akhir."}],
         sales=OK_SALES,
     )
     assert parsed.marketing[0].judul == "Tulis caption GLOW_10"
 
     for bad in ("GLOW_20", "GLOW_10_VIP", "kode_promo"):
         with pytest.raises(ValidationError) as exc_info:
-            schema(marketing=[{"judul": "Tulis caption", "rincian": f"Pakai {bad}."}], sales=OK_SALES)
+            schema(
+                marketing=[{"tahap": "tofu", "judul": "Tulis caption", "rincian": f"Pakai {bad}."}],
+                sales=OK_SALES,
+            )
         assert all(bad not in err["msg"] for err in exc_info.value.errors())
 
 
@@ -187,17 +197,69 @@ def test_required_roles_list_bounds_and_trimming():
         schema(marketing=OK_MARKETING, sales=OK_SALES * 6)
 
     parsed = schema(
-        marketing=[{"judul": "  " + "a" * 100 + "  ", "rincian": "  " + "b" * 500 + "  "}],
+        marketing=[{"tahap": "tofu", "judul": "  " + "a" * 100 + "  ", "rincian": "  " + "b" * 500 + "  "}],
         sales=OK_SALES,
     )
     assert len(parsed.marketing[0].judul) == 100
     assert len(parsed.marketing[0].rincian) == 500
 
     for bad_draft in (
-        {"judul": "   ", "rincian": "Isi valid."},
-        {"judul": "a" * 101, "rincian": "Isi valid."},
-        {"judul": "Judul valid", "rincian": "   "},
-        {"judul": "Judul valid", "rincian": "b" * 501},
+        {"tahap": "tofu", "judul": "   ", "rincian": "Isi valid."},
+        {"tahap": "tofu", "judul": "a" * 101, "rincian": "Isi valid."},
+        {"tahap": "tofu", "judul": "Judul valid", "rincian": "   "},
+        {"tahap": "tofu", "judul": "Judul valid", "rincian": "b" * 501},
     ):
         with pytest.raises(ValidationError):
             schema(marketing=[bad_draft], sales=OK_SALES)
+
+
+@pytest.mark.parametrize("role", ["marketing", "sales"])
+@pytest.mark.parametrize("bad_stage", [None, "", "atas", "TOFU", "MOFU", "BOFU", 123])
+def test_invalid_and_missing_tahap(role, bad_stage):
+    schema = build_answer_schema(SAMPLE_BRIEF)
+    missing = {"judul": "Judul aman", "rincian": "Rincian aman."}
+    invalid = {**missing, "tahap": bad_stage}
+    for draft in (missing, invalid):
+        kwargs = {
+            "marketing": [draft] if role == "marketing" else OK_MARKETING,
+            "sales": [draft] if role == "sales" else OK_SALES,
+        }
+        with pytest.raises(ValidationError):
+            schema(**kwargs)
+
+
+def test_marketing_requires_tofu_and_sales_requires_bofu():
+    schema = build_answer_schema(SAMPLE_BRIEF)
+
+    for stages in (("mofu",), ("bofu",), ("mofu", "bofu")):
+        marketing = [
+            {"tahap": stage, "judul": f"Judul unik marketing {stage}", "rincian": f"Rincian rahasia {stage}."}
+            for stage in stages
+        ]
+        with pytest.raises(ValidationError) as exc_info:
+            schema(marketing=marketing, sales=OK_SALES)
+        assert all("Judul unik marketing" not in err["msg"] for err in exc_info.value.errors())
+        assert all("Rincian rahasia" not in err["msg"] for err in exc_info.value.errors())
+
+    for stages in (("tofu",), ("mofu",), ("tofu", "mofu")):
+        sales = [
+            {"tahap": stage, "judul": f"Judul unik sales {stage}", "rincian": f"Rincian rahasia {stage}."}
+            for stage in stages
+        ]
+        with pytest.raises(ValidationError) as exc_info:
+            schema(marketing=OK_MARKETING, sales=sales)
+        assert all("Judul unik sales" not in err["msg"] for err in exc_info.value.errors())
+        assert all("Rincian rahasia" not in err["msg"] for err in exc_info.value.errors())
+
+    parsed = schema(
+        marketing=[
+            {"tahap": "mofu", "judul": "Buat tautan", "rincian": "Pasang tautan untuk klik WhatsApp."},
+            {"tahap": "tofu", "judul": "Tulis caption", "rincian": "Gunakan diskon 10%."},
+        ],
+        sales=[
+            {"tahap": "mofu", "judul": "Jawab chat", "rincian": "Tanggapi pertanyaan calon pembeli."},
+            {"tahap": "bofu", "judul": "Impor order", "rincian": "Siapkan data pelanggan lama."},
+        ],
+    )
+    assert [t.tahap for t in parsed.marketing] == ["mofu", "tofu"]
+    assert [t.tahap for t in parsed.sales] == ["mofu", "bofu"]

@@ -1304,6 +1304,78 @@
         "title": "LogEntry",
         "type": "object"
       },
+      "MapAsset": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jenis": {
+            "enum": [
+              "caption",
+              "pesan"
+            ],
+            "title": "Jenis",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "lolos",
+              "ditahan",
+              "disetujui",
+              "dipakai",
+              "kedaluwarsa"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jenis",
+          "status"
+        ],
+        "title": "MapAsset",
+        "type": "object"
+      },
+      "MapTask": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judul": {
+            "title": "Judul",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "belum",
+              "selesai"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "peran",
+          "judul",
+          "status"
+        ],
+        "title": "MapTask",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "nama": {
@@ -1707,6 +1779,122 @@
         "title": "RowProblem",
         "type": "object"
       },
+      "StageCard": {
+        "properties": {
+          "alasan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alasan"
+          },
+          "aset": {
+            "items": {
+              "$ref": "#/components/schemas/MapAsset"
+            },
+            "title": "Aset",
+            "type": "array"
+          },
+          "hasil": {
+            "$ref": "#/components/schemas/StageResult"
+          },
+          "status": {
+            "enum": [
+              "belum_ada",
+              "ditahan",
+              "lolos",
+              "disetujui",
+              "dipakai",
+              "kedaluwarsa"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tahap": {
+            "enum": [
+              "TOFU",
+              "MOFU",
+              "BOFU"
+            ],
+            "title": "Tahap",
+            "type": "string"
+          },
+          "tautan": {
+            "items": {
+              "$ref": "#/components/schemas/LinkResponse"
+            },
+            "title": "Tautan",
+            "type": "array"
+          },
+          "tugas": {
+            "items": {
+              "$ref": "#/components/schemas/MapTask"
+            },
+            "title": "Tugas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tahap",
+          "status",
+          "alasan",
+          "tugas",
+          "aset",
+          "tautan",
+          "hasil"
+        ],
+        "title": "StageCard",
+        "type": "object"
+      },
+      "StageResult": {
+        "properties": {
+          "hasil": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasil"
+          },
+          "status": {
+            "enum": [
+              "tercapai",
+              "tidak_tercapai",
+              "belum_bisa_dinilai"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "ukuran": {
+            "enum": [
+              "reach",
+              "klik_wa",
+              "order"
+            ],
+            "title": "Ukuran",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ukuran",
+          "target",
+          "hasil",
+          "status"
+        ],
+        "title": "StageResult",
+        "type": "object"
+      },
       "StepResponse": {
         "properties": {
           "durasi_ms": {
@@ -1775,11 +1963,21 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "tahap": {
+            "enum": [
+              "tofu",
+              "mofu",
+              "bofu"
+            ],
+            "title": "Tahap",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "peran",
+          "tahap",
           "judul",
           "rincian",
           "status"
@@ -3331,6 +3529,86 @@
           }
         ],
         "summary": "List Messages"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/peta": {
+      "get": {
+        "description": "Membaca peta campaign dalam tiga kartu berurutan: TOFU, MOFU, dan BOFU.",
+        "operationId": "get_campaign_map_api_v1_campaign__campaign_id__peta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StageCard"
+                  },
+                  "title": "Response Get Campaign Map Api V1 Campaign  Campaign Id  Peta Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Campaign Map"
       }
     },
     "/api/v1/campaign/{campaign_id}/tautan": {

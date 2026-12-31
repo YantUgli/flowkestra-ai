@@ -35,10 +35,15 @@ _SYSTEM_PROMPT = (
     "Gunakan bahasa Indonesia yang sederhana, jelas, dan langsung bisa dikerjakan.\n"
     "Aturan wajib:\n"
     "- Buat 2 sampai 4 tugas konkret untuk Marketing, mencakup penulisan caption, "
-    "pembuatan tautan campaign, dan pengunggahan data reach.\n"
+    "pembuatan tautan campaign, dan pengunggahan data reach. Minimal satu tugas Marketing bertahap tofu.\n"
     "- Buat 2 sampai 4 tugas konkret untuk Sales, mencakup impor data order, "
     "pemilihan pelanggan yang sudah waktunya membeli lagi, penulisan dan pengiriman pesan WhatsApp, "
-    "serta tindak lanjut.\n"
+    "serta tindak lanjut. Minimal satu tugas Sales bertahap bofu.\n"
+    "- Isi tahap setiap tugas dengan salah satu dari tiga nilai ini:\n"
+    "  - tofu: orang melihat konten (misalnya menulis caption dan mengunggah data reach).\n"
+    "  - mofu: orang membuka chat lewat tautan campaign (misalnya membuat dan memasang tautan, serta menjawab pertanyaan).\n"
+    "  - bofu: orang membeli dan membeli lagi (misalnya impor order, memilih pelanggan, mengirim pesan WhatsApp, dan tindak lanjut).\n"
+    "- Tulis nama tahap (tofu, mofu, atau bofu) hanya di kolom tahap, jangan pernah di judul atau rincian.\n"
     "- Setiap tugas memiliki judul singkat yang diawali kata kerja dan rincian satu atau dua kalimat.\n"
     "- Gunakan hanya fakta yang ada di brief. Salin harga, diskon, kode promo, dan angka "
     "persis seperti pada data brief tanpa menghitung apa pun.\n"
@@ -149,9 +154,13 @@ def _validate_text(
             raise ValueError("Ada nominal atau angka ribuan yang tidak sesuai brief.")
 
 
+TaskStage = Literal["tofu", "mofu", "bofu"]
+
+
 class TaskDraft(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    tahap: TaskStage
     judul: str = Field(min_length=1, max_length=100)
     rincian: str = Field(min_length=1, max_length=500)
 
@@ -196,6 +205,10 @@ def build_answer_schema(brief: BriefContent) -> type[BaseModel]:
         for item in items:
             _validate_text(item.judul, allowed_words, allowed_percents, allowed_amounts)
             _validate_text(item.rincian, allowed_words, allowed_percents, allowed_amounts)
+        if role == "marketing" and not any(item.tahap == "tofu" for item in items):
+            raise ValueError("Tugas Marketing harus memiliki minimal satu tugas pada tahap tofu.")
+        if role == "sales" and not any(item.tahap == "bofu" for item in items):
+            raise ValueError("Tugas Sales harus memiliki minimal satu tugas pada tahap bofu.")
         return items
 
     class TaskAnswer(BaseModel):
