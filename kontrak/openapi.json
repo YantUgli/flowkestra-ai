@@ -3946,7 +3946,7 @@
         "summary": "List Messages"
       },
       "post": {
-        "description": "Mengirim pesan ke AI, yang meriset web bila perlu lalu mengisi brief dari isi percakapan.",
+        "description": "Mengirim pesan ke AI: menyusun brief untuk Kreatif, atau menjawab dari brief dan profil untuk Marketing dan Sales.",
         "operationId": "send_message_api_v1_campaign__campaign_id__pesan_post",
         "parameters": [
           {
@@ -3979,7 +3979,7 @@
                 }
               }
             },
-            "description": "Aliran progres SSE penyusunan brief."
+            "description": "Aliran progres SSE chat campaign."
           },
           "401": {
             "content": {
