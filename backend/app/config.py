@@ -24,6 +24,7 @@ class Pengaturan(BaseSettings):
     fireworks_model: str = "accounts/fireworks/models/deepseek-v4p1-flash-1214"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
+    tavily_api_key: SecretStr = SecretStr("")
 
 
 @lru_cache
