@@ -1332,6 +1332,22 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MessageCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "isi": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Isi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isi"
+        ],
+        "title": "MessageCreate",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "dari": {
@@ -1355,12 +1371,27 @@
           "isi": {
             "title": "Isi",
             "type": "string"
+          },
+          "pilihan": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilihan"
           }
         },
         "required": [
           "id",
           "dari",
           "isi",
+          "pilihan",
           "dibuat_pada"
         ],
         "title": "MessageResponse",
@@ -3688,6 +3719,110 @@
           }
         ],
         "summary": "List Messages"
+      },
+      "post": {
+        "description": "Mengirim pesan ke AI, yang meriset web bila perlu lalu mengisi brief dari isi percakapan.",
+        "operationId": "send_message_api_v1_campaign__campaign_id__pesan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE penyusunan brief."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message"
       }
     },
     "/api/v1/campaign/{campaign_id}/tautan": {
