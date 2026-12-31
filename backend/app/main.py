@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.antrean import router as antrean_router
 from app.api.aset import router as aset_router
 from app.api.brief import router as brief_router
 from app.api.campaign import router as campaign_router
@@ -22,6 +23,7 @@ from app.api.profil import router as profil_router
 from app.api.proses import router as proses_router
 from app.api.tautan import public_router as tautan_public_router
 from app.api.tautan import router as tautan_router
+from app.api.tugas import router as tugas_router
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
@@ -36,6 +38,7 @@ app.add_middleware(
 )
 
 app.include_router(demo_router, prefix="/api/v1")
+app.include_router(antrean_router, prefix="/api/v1")
 app.include_router(aset_router, prefix="/api/v1")
 app.include_router(brief_router, prefix="/api/v1")
 app.include_router(campaign_router, prefix="/api/v1")
@@ -48,6 +51,7 @@ app.include_router(pesan_router, prefix="/api/v1")
 app.include_router(profil_router, prefix="/api/v1")
 app.include_router(proses_router, prefix="/api/v1")
 app.include_router(tautan_router, prefix="/api/v1")
+app.include_router(tugas_router, prefix="/api/v1")
 app.include_router(tautan_public_router)
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
