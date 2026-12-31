@@ -3,9 +3,12 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
+from app.agen.buat_caption import build_answer_schema, build_messages
+from app.agen.process import ProcessRun, start_process, stream_process
 from app.api.campaign import find_campaign
 from app.api.errors import ApiError, ErrorResponse
 from app.api.session import CurrentUser, require_role
@@ -155,6 +158,157 @@ def _held_error(violations: list[Violation]) -> ApiError:
     return ApiError(
         409, "ASET_DITAHAN", "Aset ini ditahan. Perbaiki dulu sebelum disetujui.", [v.pesan for v in violations]
     )
+
+
+def _save_new_asset(
+    conn,
+    user: CurrentUser,
+    campaign_id: uuid.UUID,
+    brief_id: uuid.UUID,
+    kind: Literal["caption", "pesan"],
+    content: str,
+    discount_percent: int,
+    action: str,
+    customer_id: uuid.UUID | None = None,
+) -> AssetResponse:
+    """Memeriksa aset terhadap kondisi brief terbaru, menyimpannya, dan mencatat ke log aksi."""
+    # Mengunci campaign lebih dulu supaya status brief yang dibaca tidak basi
+    conn.execute(
+        text("select id from campaign where id = :campaign_id and perusahaan_id = :company_id for update"),
+        {"campaign_id": campaign_id, "company_id": user.company_id},
+    )
+    brief_row = conn.execute(
+        text(
+            "select b.status, b.isi, p.isi as profil_isi"
+            " from brief b"
+            " join profil p on p.id = b.profil_id"
+            " where b.id = :brief_id"
+        ),
+        {"brief_id": brief_id},
+    ).fetchone()
+    recipient_allows_contact = None
+    if customer_id is not None:
+        recipient_allows_contact = conn.scalar(
+            text("select boleh_dihubungi from pelanggan where id = :id and perusahaan_id = :company_id"),
+            {"id": customer_id, "company_id": user.company_id},
+        )
+
+    violations = check_asset(
+        kind,
+        content,
+        discount_percent,
+        BriefContent.model_validate(brief_row.isi),
+        ProfileContent.model_validate(brief_row.profil_isi).kata_terlarang or [],
+        # Brief yang diganti saat AI menulis bukan galat: P-08 akan menahan aset ini
+        brief_is_active=brief_row.status == "disetujui",
+        recipient_allows_contact=recipient_allows_contact,
+    )
+    status = "ditahan" if violations else "lolos"
+    asset_id = conn.scalar(
+        text(
+            "insert into aset (brief_id, jenis, pelanggan_id, isi, diskon_persen, status, pelanggaran)"
+            " values (:brief_id, :jenis, :pelanggan_id, :isi, :diskon, :status, cast(:pelanggaran as jsonb))"
+            " returning id"
+        ),
+        {
+            "brief_id": brief_id,
+            "jenis": kind,
+            "pelanggan_id": customer_id,
+            "isi": content,
+            "diskon": discount_percent,
+            "status": status,
+            "pelanggaran": json.dumps([v.model_dump() for v in violations], ensure_ascii=False),
+        },
+    )
+    record_action(
+        conn,
+        user.id,
+        user.company_id,
+        action,
+        "aset",
+        asset_id,
+        after={"isi": content, "diskon_persen": discount_percent, "status": status},
+    )
+    return _build_response(_read_asset(conn, asset_id))
+
+
+@router.post(
+    "/campaign/{campaign_id}/aset/caption",
+    response_model=None,
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+            "description": "Aliran progres SSE pembuatan caption.",
+        },
+        **_ERROR_RESPONSES,
+        429: {"model": ErrorResponse},
+    },
+)
+def create_caption(
+    campaign_id: uuid.UUID,
+    user: CurrentUser = Depends(require_role("marketing")),
+) -> StreamingResponse:
+    """Meminta AI menulis satu caption dari brief yang disetujui lalu memeriksanya dengan aturan sistem."""
+    with mesin().connect() as conn:
+        find_campaign(conn, campaign_id, user.company_id)
+        brief_row = conn.execute(
+            text(
+                "select b.id, b.isi, p.isi as profil_isi"
+                " from brief b"
+                " join profil p on p.id = b.profil_id"
+                " where b.campaign_id = :campaign_id and b.status = 'disetujui'"
+            ),
+            {"campaign_id": campaign_id},
+        ).fetchone()
+    if brief_row is None:
+        raise ApiError(
+            409,
+            "BRIEF_BELUM_DISETUJUI",
+            "Caption membutuhkan brief yang sudah disetujui Owner.",
+        )
+
+    brief = BriefContent.model_validate(brief_row.isi)
+    assert brief.diskon_persen is not None
+    profile = ProfileContent.model_validate(brief_row.profil_isi)
+    messages = build_messages(brief, profile)
+    schema = build_answer_schema(brief)
+
+    def work(current_run: ProcessRun):
+        answer = yield from current_run.ask(
+            "buat_caption",
+            "Menulis caption",
+            messages,
+            schema,
+        )
+        # Jangan menyimpan caption jika batas waktu proses sudah habis saat model menjawab
+        current_run.remaining()
+        with mesin().begin() as conn:
+            asset = _save_new_asset(
+                conn,
+                user,
+                campaign_id,
+                brief_row.id,
+                "caption",
+                answer.isi,
+                brief.diskon_persen,
+                "buat_caption",
+            )
+        summary = (
+            f"Caption ditahan: {len(asset.pelanggaran)} pelanggaran"
+            if asset.pelanggaran
+            else "Caption sesuai brief"
+        )
+        yield current_run.step(
+            "periksa_aset",
+            summary,
+            status="selesai",
+            details_out={"pelanggaran": [v.model_dump() for v in asset.pelanggaran]},
+        )
+        return asset.model_dump(mode="json")
+
+    run = start_process(user, "buat_caption", campaign_id)
+    return stream_process(run, work)
 
 
 @router.get(
