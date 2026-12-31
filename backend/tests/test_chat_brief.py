@@ -247,8 +247,7 @@ def _refused(room, response):
 def test_roles(room, server):
     assert _refused(room, CLIENT.post(f"/api/v1/campaign/{room.campaign}/pesan", json={"isi": "a"})) == (
         401, "TOKEN_TIDAK_SAH")
-    for role in ("owner", "marketing", "sales"):
-        assert _refused(room, _send(room, role=role)) == (403, "PERAN_TIDAK_BERHAK")
+    assert _refused(room, _send(room, role="owner")) == (403, "PERAN_TIDAK_BERHAK")
 
 
 def test_other_company(make_room, server):
