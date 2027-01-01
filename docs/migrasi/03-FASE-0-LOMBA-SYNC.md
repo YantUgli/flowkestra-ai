@@ -27,16 +27,18 @@ Tujuannya agar migrasi penuh `flowkestra-v2` (Fase 1–5) **tidak mengganggu** t
 | Bagian 7 — `LICENSE` repo `joshhh22/flowkestra` (`Nico Rumagit`) | `Nico` adalah akun Josh di laptop kantor; pastikan bukan IP kantor, sesuaikan `LICENSE` / izin tertulis jika ada kode yang disalin, dan deklarasikan proyek lama + pemakaian AI di proposal & surat orisinalitas (Guidebook hal. 20) | Perlu diperbarui & dituliskan di `flowkestra-docs` |
 | `K-01` s.d. `K-05` di PRD v0.4 | Masih `terbuka` sejak 28 Des 2026 | Segera tetapkan bareng tim malam ini |
 
-## Progres Frontend Fase 0 (`YantUgli/flowkestra-ai`, lokal)
+## Progres Frontend Fase 0 (`YantUgli/flowkestra-ai`, sudah di-push)
 
-- Branch `tugas/2.5-navigasi-data-tiruan` sudah di-merge dengan `origin/main` (hanya menyentuh `frontend/`; nol perubahan di `backend/` dan `kontrak/`; belum di-commit atau di-push).
-- **Selesai lokal & terverifikasi:**
-  - Client FastAPI bertipe (`frontend/src/api/client.ts` + `client.test.ts`) untuk 28 endpoint `kontrak/openapi.json` termasuk SSE via `fetch` + `ReadableStream`.
-  - Penyelarasan batas diskon **per perusahaan** (`T-03`) di `briefChatEngine.ts`, `AppContext.tsx`, dan `ProfilView.tsx`.
-  - Mode Fokus MVP aktif secara default (`mvpFocusMode = true`) dengan 5 grup navigasi (`Beranda`, `Campaign`, `Studio`, `Pelanggan`, `Perusahaan`).
-  - `FR-22` Antrean keputusan di `BerandaView.tsx`, `FR-21` Peta Campaign (TOFU/MOFU/BOFU) di `BriefView.tsx`, `FR-23` Pertanyaan Berpilihan di `BriefView.tsx` & `AiCopilotPanel.tsx`, serta pengingat `NFR-01` (AI tidak membalas pelanggan otomatis) di `PenjualanView.tsx` & `AiCopilotPanel.tsx`.
-  - 2 perbaikan hasil QA browser: nilai kosong `Kanal` di `BriefView.tsx` menampilkan `"Belum diisi"`, dan reset posisi scroll `window.scrollTo({ top: 0, behavior: "instant" })` saat pindah rute di `AppShell.tsx`.
-- **Menunggu Backend (`YantUgli`):** endpoint AI aktif (`susun_brief`, `buat_caption`, `buat_pesan`) dan penyambungan `NEXT_PUBLIC_API_URL` ke `AppContext.tsx` (saat ini berjalan dengan data demo sintetis berlabel).
+- **Fase 0A (pushed):** Branch `tugas/2.5-navigasi-data-tiruan` (`f476cb8`), sudah di-merge dengan `origin/main` (40 endpoint OpenAPI) dan dipasangi hook resmi dari `flowkestra-docs/skrip/pasang.py`.
+- **Fase 0B (pushed):** Branch `tugas/3.4-sambung-api-backend` (`cf3b57f`), terhubung live ke **`https://flowkestra-api.vercel.app`** lewat `frontend/.env.local` (gitignored) dan terverifikasi E2E di `http://localhost:3000` dengan `0` error console, `0` error CORS, dan `0` error API 4xx/5xx.
+- **Yang sudah selesai & terverifikasi:**
+  - Client FastAPI bertipe (`frontend/src/api/client.ts` + `client.test.ts`) mencakup seluruh 40 endpoint `kontrak/openapi.json`, raw `text/csv`, dan SSE via `fetch` + `ReadableStream`.
+  - Adapter live (`liveAdapter.ts` + `liveAdapter.test.ts` + `liveWorkspace.ts`): penanganan `PROFIL_TIDAK_DITEMUKAN`, penanda `sumber: "perkiraan"` (`Perkiraan AI · Cek Owner`), pesan pemulihan `HALAMAN_TIDAK_TERBACA` + tombol `Isi profil manual`, normalisasi `channel: null`, dan `wajib: true` untuk `manfaat_boleh_diklaim` & `kata_terlarang`.
+  - Mode Fokus MVP aktif (`mvpFocusMode = true`) dengan 5 grup navigasi, `FR-22` Antrean keputusan live, `FR-21` Peta Campaign live, `FR-23` chip pilihan cepat dari AI, serta alur SSE chat brief (`POST .../pesan`), riset web, dan penegakan `T-03` & `NFR-01`.
+- **Langkah tim berikutnya sebelum kunci fitur 3 Jan 2027:**
+  1. Buka PR & merge `tugas/2.5-navigasi-data-tiruan` lalu `tugas/3.4-sambung-api-backend`.
+  2. Deploy Frontend ke Vercel (`2.6-frontend`) dengan `NEXT_PUBLIC_API_URL=https://flowkestra-api.vercel.app`, lalu kirim alamat publiknya ke YantUgli untuk mengisi `FRONTEND_ORIGIN`.
+  3. Lengkapi catatan pemakaian AI di `YantUgli/flowkestra-docs/peran/frontend/pemakaian-ai/`.
 
 ## Urutan Prioritas Kerja Fase 0 (Sesuai Bagian 6 Usulan Backend)
 
