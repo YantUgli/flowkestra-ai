@@ -15,38 +15,10 @@ import {
   setLocalKv,
   setLocalList,
 } from "./store.ts";
-
-function toCamelKey(k: string): string {
-  return k.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
-}
-
-function toDoc(row: any): any {
-  if (!row || typeof row !== "object") return row;
-  if (Array.isArray(row)) return row.map(toDoc);
-  const out: Record<string, any> = {};
-  for (const [k, val] of Object.entries(row)) {
-    const ck = toCamelKey(k);
-    out[ck] = val && typeof val === "object" ? toDoc(val) : val;
-  }
-  if (row.id !== undefined && out._id === undefined) {
-    out._id = row.id;
-  }
-  if (out._creationTime === undefined) {
-    const ts = row.created_at ? Date.parse(row.created_at) : Date.now();
-    out._creationTime = Number.isFinite(ts) ? ts : Date.now();
-  }
-  return out;
-}
-
-function asArray(val: any, ...keys: string[]): any[] {
-  if (Array.isArray(val)) return val;
-  if (val && typeof val === "object") {
-    for (const k of [...keys, "items", "data", "rows"]) {
-      if (Array.isArray(val[k])) return val[k];
-    }
-  }
-  return [];
-}
+import { UNHANDLED, asArray, safeGet, toDoc } from "./rpc-helpers.ts";
+import { dispatchFase1Mutation } from "./mutations-fase1.ts";
+import { dispatchFase2Mutation } from "./mutations-fase2.ts";
+import { dispatchFase3Mutation } from "./mutations-fase3.ts";
 
 function normalizeAgent(raw: any, workspaceId: string): any {
   const base = defaultGiaAgent(workspaceId);
@@ -269,14 +241,6 @@ function mapUser(row: any): any {
     image: row.image ?? undefined,
     emailVerificationTime: row.email_verification_time ?? Date.now(),
   };
-}
-
-async function safeGet<T = any>(path: string, fallback: T): Promise<T> {
-  try {
-    return await fastapiFetch<T>(path);
-  } catch {
-    return fallback;
-  }
 }
 
 export async function dispatchQuery(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
@@ -833,7 +797,17 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return asArray(await safeGet<any>(`/workspaces/${wsId}/governance/lineage`, [])).map(toDoc);
   }
   if ((rpcKey === "governance:listCompetencyChecks" || rpcKey === "governance:listChecks") && wsId) {
-    return asArray(await safeGet<any>(`/workspaces/${wsId}/governance/checks`, [])).map(toDoc);
+    const rows = asArray(await safeGet<any>(`/workspaces/${wsId}/governance/checks`, [])).map(toDoc);
+    return rows.map((c: any) => {
+      const ag = findAgentById(String(c.agentId || `gia_${wsId}`), wsId);
+      return {
+        ...c,
+        agentName: c.agentName || ag?.name || "GIA",
+        agentColor: c.agentColor || ag?.color || "teal",
+        expectedKeywords: Array.isArray(c.expectedKeywords) ? c.expectedKeywords : [],
+        shouldAbstain: Boolean(c.shouldAbstain),
+      };
+    });
   }
   if (rpcKey === "governance:getPrivacyComplianceExportPack") {
     const fallbackPack = {
@@ -905,12 +879,16 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   }
   if (rpcKey === "marketing_briefs:getBrief") return null;
   if (rpcKey === "marketing_briefs:getLauncherData" && wsId) {
-    const briefs = asArray(await safeGet<any>(`/workspaces/${wsId}/briefs`, [])).map(toDoc);
+    const [briefs, templates] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}/briefs`, []),
+      safeGet<any>(`/workspaces/${wsId}/brief-templates`, []),
+    ]);
+    const list = asArray(briefs).map(toDoc);
     return {
       customerType: "b2c",
-      templates: [],
-      recentBriefs: briefs,
-      stats: { totalBriefs: briefs.length, readyCount: 0, draftCount: briefs.length },
+      templates: asArray(templates).map(toDoc),
+      recentBriefs: list,
+      stats: { totalBriefs: list.length, readyCount: 0, draftCount: list.length },
       hasPlaybookContext: false,
     };
   }
@@ -960,13 +938,18 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return asArray(await safeGet<any>(`/workspaces/${wsId}/social/posts`, [])).map(toDoc);
   }
   if (rpcKey === "social:listSocialWorkspaceData" && wsId) {
-    const posts = asArray(await safeGet<any>(`/workspaces/${wsId}/social/posts`, [])).map(toDoc);
+    const [posts, plan, customTemplates, styleReferences] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}/social/posts`, []),
+      safeGet<any>(`/workspaces/${wsId}/social/plan`, null),
+      safeGet<any>(`/workspaces/${wsId}/social/custom-templates`, []),
+      safeGet<any>(`/workspaces/${wsId}/social/style-references`, []),
+    ]);
     return {
-      posts,
-      customTemplates: [],
-      styleReferences: [],
-      postingPlan: null,
-      workspaceTimezone: "Asia/Jakarta",
+      posts: asArray(posts).map(toDoc),
+      customTemplates: asArray(customTemplates).map(toDoc),
+      styleReferences: asArray(styleReferences).map(toDoc),
+      postingPlan: plan ? toDoc(plan) : null,
+      workspaceTimezone: plan?.timezone || "Asia/Jakarta",
       reminderRecipientOptions: [],
     };
   }
@@ -1042,19 +1025,24 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return { items, myRole: "owner" };
   }
   if (rpcKey === "strategy_report:getReport") {
-    return { report: null, foundationStats: { liveCount: 0, draftingCount: 0, totalCount: 9 } };
+    const rep = wsId ? await safeGet<any>(`/workspaces/${wsId}/strategy-report`, null) : null;
+    return {
+      report: rep ? toDoc(rep) : null,
+      foundationStats: { liveCount: 0, draftingCount: 0, totalCount: 9 },
+    };
   }
   if (rpcKey === "strategy_sessions:list" && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/strategy-sessions`, [])).map(toDoc);
   }
   if (rpcKey === "strategy_sessions:getSession" || rpcKey === "strategy_sessions:getSessionActivationPreview") return null;
   if (rpcKey === "strategy_sessions:getLauncherData" && wsId) {
-    const [sessions, campaigns] = await Promise.all([
+    const [sessions, campaigns, templates] = await Promise.all([
       safeGet<any>(`/workspaces/${wsId}/strategy-sessions`, []),
       safeGet<any>(`/workspaces/${wsId}/campaigns`, []),
+      safeGet<any>(`/workspaces/${wsId}/strategy-templates`, []),
     ]);
     return {
-      templates: [],
+      templates: asArray(templates).map(toDoc),
       campaigns: asArray(campaigns).map(toDoc),
       recentSessions: asArray(sessions).map(toDoc),
       scheduledDrafts: [],
@@ -1063,7 +1051,10 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
       snapshotAlignment: { totalConflicts: 0, affectedSections: [], hasUnalignedSnapshot: false, sampleConflicts: [] },
     };
   }
-  if (rpcKey === "strategy_references:listReferences") return [];
+  if (rpcKey === "strategy_references:listReferences") {
+    if (!wsId) return [];
+    return asArray(await safeGet<any>(`/workspaces/${wsId}/strategy-references`, [])).map(toDoc);
+  }
   if (rpcKey === "marketing_advisor:listRecommendations" && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/recommendations`, [])).map(toDoc);
   }
@@ -1079,7 +1070,12 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "crm:listContacts" && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/crm/contacts`, [])).map(toDoc);
   }
-  if (rpcKey === "crm:getContact" || rpcKey === "crm:getConversation") return null;
+  if (rpcKey === "crm:getContact") return null;
+  if (rpcKey === "crm:getConversation") {
+    if (!args.conversationId) return null;
+    const msgs = await safeGet<any>(`/crm/conversations/${args.conversationId}/messages`, []);
+    return { _id: args.conversationId, messages: asArray(msgs).map(toDoc) };
+  }
   if (rpcKey === "crm:getContact360") {
     if (!args.contactId) return null;
     const r = await safeGet<any>(`/crm/contacts/${args.contactId}/360`, null);
@@ -1146,7 +1142,11 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "crm_intake:listLeadForms" && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/crm/forms`, [])).map(toDoc);
   }
-  if (rpcKey === "crm_intake:listFormSessions" || rpcKey === "crm_intake:getPublicLeadFormsBySlugs") return [];
+  if (rpcKey === "crm_intake:listFormSessions") {
+    if (!args.formId) return [];
+    return asArray(await safeGet<any>(`/crm/forms/${args.formId}/sessions`, [])).map(toDoc);
+  }
+  if (rpcKey === "crm_intake:getPublicLeadFormsBySlugs") return [];
   if (rpcKey === "crm_intake:getPublicLeadForm" && args.slug) {
     const r = await safeGet<any>(`/public/forms/${encodeURIComponent(args.slug)}`, null);
     return r ? toDoc(r) : null;
@@ -1173,7 +1173,10 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "chatbots:listChatbots" && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/crm/chatbots`, [])).map(toDoc);
   }
-  if (rpcKey === "chatbots:listChatbotSessions") return [];
+  if (rpcKey === "chatbots:listChatbotSessions") {
+    if (!args.chatbotId) return [];
+    return asArray(await safeGet<any>(`/crm/chatbots/${args.chatbotId}/sessions`, [])).map(toDoc);
+  }
   if (rpcKey === "chatbots:getPublicChatbotSession") return null;
   if (rpcKey === "chatbots:getPublicChatbot" && args.slug) {
     const r = await safeGet<any>(`/public/chatbot/${encodeURIComponent(args.slug)}`, null);
@@ -1268,7 +1271,18 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     };
   }
   if (rpcKey === "agent_files:listFiles") {
-    return { workspaceId: wsId, canEdit: true, companyDocs: [], agentDocs: [], producedItems: [] };
+    if (!wsId) return { workspaceId: "", canEdit: true, companyDocs: [], agentDocs: [], producedItems: [] };
+    const [companyDocs, agentDocs] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}/knowledge/docs`, []),
+      args.agentId ? safeGet<any>(`/workspaces/${wsId}/agents/${args.agentId}/docs`, []) : Promise.resolve([]),
+    ]);
+    return {
+      workspaceId: wsId,
+      canEdit: true,
+      companyDocs: asArray(companyDocs).map(toDoc),
+      agentDocs: asArray(agentDocs).map(toDoc),
+      producedItems: [],
+    };
   }
   if (rpcKey === "onboarding:getState") {
     return getLocalKv(`onboarding:${wsId}`, {
@@ -1524,118 +1538,185 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
 export async function dispatchMutation(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
 
-  // ---------------- Workspaces ----------------
-  if (rpcKey === "workspaces:create") {
-    const created = await fastapiFetch<any>("/workspaces", {
-      method: "POST",
-      body: {
-        name: args.name,
-        industry: args.industry,
-        customer_type: args.customerType || "b2c",
-      },
-    });
+  // ---------------- FastAPI Fase 1, 2, 3 Bridges ----------------
+  const f1 = await dispatchFase1Mutation(rpcKey, args);
+  if (f1 !== UNHANDLED) {
     notify();
-    return created?.id || created?._id;
+    return f1;
   }
-  if (rpcKey === "workspaces:update" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}`, {
-      method: "PATCH",
-      body: {
-        name: args.name,
-        industry: args.industry,
-        customer_type: args.customerType,
-        tab_labels: args.tabLabels,
-      },
-    });
+  const f2 = await dispatchFase2Mutation(rpcKey, args);
+  if (f2 !== UNHANDLED) {
     notify();
-    return true;
+    return f2;
   }
-  if (rpcKey === "workspaces:remove" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}`, { method: "DELETE" });
+  const f3 = await dispatchFase3Mutation(rpcKey, args);
+  if (f3 !== UNHANDLED) {
     notify();
-    return true;
-  }
-  if (rpcKey === "workspaces:saveDefaults" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/settings`, {
-      method: "PATCH",
-      body: {
-        default_model: args.defaultModel,
-        default_max_runs_per_day: args.defaultMaxRunsPerDay,
-        default_max_steps_per_run: args.defaultMaxStepsPerRun,
-        billing_company_name: args.billingCompanyName,
-        billing_email: args.billingEmail,
-        billing_tax_id: args.billingTaxId,
-        billing_address: args.billingAddress,
-        business_whatsapp: args.businessWhatsapp,
-      },
-    });
-    notify();
-    return true;
-  }
-  if (rpcKey === "workspaces:setModuleEnabled" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/modules/toggle`, {
-      method: "POST",
-      body: { module_key: args.moduleKey, enabled: args.enabled },
-    });
-    notify();
-    return true;
-  }
-  if (rpcKey === "workspaces:setTabEnabled" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/tabs/toggle`, {
-      method: "POST",
-      body: { module_key: args.moduleKey, tab_key: args.tabKey, enabled: args.enabled },
-    });
-    notify();
-    return true;
-  }
-  if (rpcKey === "workspaces:applyModulePreset" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/modules/preset`, {
-      method: "POST",
-      body: { preset_key: args.presetKey },
-    });
-    notify();
-    return true;
-  }
-  if (rpcKey === "workspaces:dismissAreaGuide" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/guides/dismiss`, {
-      method: "POST",
-      body: { area_key: args.areaKey },
-    });
-    notify();
-    return true;
+    return f3;
   }
 
-  // ---------------- Fase 1: Notifications, Rules, SOPs ----------------
-  if (rpcKey === "notifications:markRead" && args.notificationId) {
-    await fastapiFetch(`/notifications/${args.notificationId}/read`, { method: "POST" });
+  // ---------------- Fase 4 & 5 Local Reactive Mutations ----------------
+  if (rpcKey === "agents:saveDraft" && args.agentId) {
+    const a = findAgentById(String(args.agentId), wsId);
+    const targetWs = a.workspaceId || wsId;
+    const list = listWorkspaceAgents(targetWs);
+    const idx = list.findIndex((x) => x._id === args.agentId);
+    const patch = args.config && typeof args.config === "object" ? args.config : args;
+    const updated = normalizeAgent({ ...a, ...patch, updatedAt: new Date().toISOString() }, targetWs);
+    if (idx >= 0) list[idx] = updated;
+    else list.push(updated);
+    setLocalList(`agents:${targetWs}`, list);
     notify();
     return true;
   }
-  if (rpcKey === "notifications:markAllRead" && wsId) {
-    await fastapiFetch(`/workspaces/${wsId}/notifications/read-all`, { method: "POST" });
+  if (rpcKey === "agents:setEnabled" && args.agentId) {
+    const a = findAgentById(String(args.agentId), wsId);
+    const targetWs = a.workspaceId || wsId;
+    const list = listWorkspaceAgents(targetWs);
+    const idx = list.findIndex((x) => x._id === args.agentId);
+    const updated = normalizeAgent({ ...a, enabled: Boolean(args.enabled), updatedAt: new Date().toISOString() }, targetWs);
+    if (idx >= 0) list[idx] = updated;
+    else list.push(updated);
+    setLocalList(`agents:${targetWs}`, list);
     notify();
     return true;
   }
-
-  // ---------------- Fase 3: Support Feedback ----------------
-  if (rpcKey === "support_feedback:appendEntry") {
-    const res = await fastapiFetch<any>("/support/feedback/append", {
-      method: "POST",
-      body: {
-        kind: args.kind || "bug",
-        title: args.title || "Feedback",
-        summary: args.summary || "",
-        steps_or_context: args.stepsOrContext,
-        severity: args.severity,
-        page_path: args.pagePath,
-        workspace_name: args.workspaceName,
-      },
+  if (rpcKey === "agents:rename" && args.agentId) {
+    const a = findAgentById(String(args.agentId), wsId);
+    const targetWs = a.workspaceId || wsId;
+    const list = listWorkspaceAgents(targetWs);
+    const idx = list.findIndex((x) => x._id === args.agentId);
+    const updated = normalizeAgent({ ...a, name: String(args.name || a.name), updatedAt: new Date().toISOString() }, targetWs);
+    if (idx >= 0) list[idx] = updated;
+    else list.push(updated);
+    setLocalList(`agents:${targetWs}`, list);
+    notify();
+    return true;
+  }
+  if (rpcKey === "agents:remove" && args.agentId) {
+    const a = findAgentById(String(args.agentId), wsId);
+    const targetWs = a.workspaceId || wsId;
+    const list = listWorkspaceAgents(targetWs).filter((x) => x._id !== args.agentId);
+    setLocalList(`agents:${targetWs}`, list);
+    notify();
+    return true;
+  }
+  if (rpcKey === "rooms:update" && args.roomId && wsId) {
+    const list = getLocalList(`rooms:${wsId}`);
+    const idx = list.findIndex((r) => r._id === args.roomId);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...(args.name ? { name: args.name } : {}), ...(args.description !== undefined ? { description: args.description } : {}), updatedAt: new Date().toISOString() };
+      setLocalList(`rooms:${wsId}`, list);
+      setLocalKv(`room_obj:${args.roomId}`, list[idx]);
+    }
+    notify();
+    return true;
+  }
+  if (rpcKey === "rooms:setArchived" && args.roomId) {
+    const existing = getLocalKv(`room_obj:${args.roomId}`, null);
+    const targetWs = existing?.workspaceId || wsId;
+    if (targetWs) {
+      const list = getLocalList(`rooms:${targetWs}`);
+      const idx = list.findIndex((r) => r._id === args.roomId);
+      const nextStatus = args.archived ? "archived" : "active";
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], status: nextStatus };
+        setLocalList(`rooms:${targetWs}`, list);
+        setLocalKv(`room_obj:${args.roomId}`, list[idx]);
+      }
+    }
+    notify();
+    return true;
+  }
+  if (rpcKey === "rooms:remove" && args.roomId) {
+    const existing = getLocalKv(`room_obj:${args.roomId}`, null);
+    const targetWs = existing?.workspaceId || wsId;
+    if (targetWs) {
+      setLocalList(`rooms:${targetWs}`, getLocalList(`rooms:${targetWs}`).filter((r) => r._id !== args.roomId));
+    }
+    notify();
+    return true;
+  }
+  if (rpcKey === "rooms:clearMessages") {
+    setLocalList(`messages:${args.threadId || args.roomId}`, []);
+    notify();
+    return true;
+  }
+  if (rpcKey === "projects:createThread" && args.roomId) {
+    const key = `threads:${args.roomId}`;
+    const list = getLocalList(key);
+    const id = makeId("thr");
+    list.unshift({
+      _id: id,
+      _creationTime: Date.now(),
+      roomId: args.roomId,
+      title: String(args.title || "New Thread"),
+      areaKey: args.areaKey || "general",
+      status: "active",
+      createdAt: new Date().toISOString(),
     });
+    setLocalList(key, list);
     notify();
-    return toDoc(res);
+    return id;
   }
-
-  // ---------------- Fase 5 Local Reactive Mutations ----------------
+  if (rpcKey === "projects:renameThread" && args.threadId) {
+    const key = `threads:${args.roomId || wsId}`;
+    const list = getLocalList(key);
+    const idx = list.findIndex((t) => t._id === args.threadId);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], title: String(args.title || list[idx].title) };
+      setLocalList(key, list);
+    }
+    notify();
+    return true;
+  }
+  if (rpcKey === "projects:deleteThread" && args.threadId) {
+    const key = `threads:${args.roomId || wsId}`;
+    setLocalList(key, getLocalList(key).filter((t) => t._id !== args.threadId));
+    notify();
+    return true;
+  }
+  if (rpcKey === "channels:createWorkspaceWhatsAppChannel" && wsId) {
+    const list = getLocalList(`channels:${wsId}`);
+    const id = makeId("wa_ch");
+    list.push({
+      _id: id,
+      _creationTime: Date.now(),
+      workspaceId: wsId,
+      scope: "workspace",
+      label: String(args.label || "WhatsApp Line"),
+      phoneNumber: args.phoneNumber || "",
+      status: "disconnected",
+      isPrimary: list.length === 0,
+      channelRole: args.channelRole || "sales",
+      routingMode: args.routingMode || "team",
+      createdAt: new Date().toISOString(),
+    });
+    setLocalList(`channels:${wsId}`, list);
+    notify();
+    return id;
+  }
+  if (rpcKey === "channels:removeChannel" && args.channelId) {
+    if (wsId) {
+      setLocalList(`channels:${wsId}`, getLocalList(`channels:${wsId}`).filter((c) => c._id !== args.channelId));
+    }
+    notify();
+    return true;
+  }
+  if (rpcKey === "test_chat:deleteSession" && args.sessionId) {
+    const key = `test_sessions:${args.agentId || "gia"}`;
+    setLocalList(key, getLocalList(key).filter((s) => s._id !== args.sessionId));
+    setLocalList(`test_messages:${args.sessionId}`, []);
+    notify();
+    return true;
+  }
+  if (rpcKey === "test_chat:deleteSessions") {
+    const key = `test_sessions:${args.agentId || "gia"}`;
+    const ids = new Set(Array.isArray(args.sessionIds) ? args.sessionIds : []);
+    setLocalList(key, getLocalList(key).filter((s) => !ids.has(s._id)));
+    notify();
+    return true;
+  }
   if (rpcKey === "agents:ensureGia" && wsId) {
     return `gia_${wsId}`;
   }

@@ -43,5 +43,18 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
 - Menyambungkan `test_chat:listSessions`, `test_chat:listMessages`, dan `test_chat:send` lokal lengkap dengan `lastMessageAt` (ISO string) dan `messageCount` sehingga Test Chat Agent tidak mengalami `RangeError: Invalid time value`.
 - Verifikasi Chrome headless (`qa_interactive.js`): **13 / 13 PASS (`failed=0`)**, mencakup cache lama, kirim chat panel kanan, navigasi ke `/settings` & `/meeting` setelah chat, klik lonceng notifikasi Action Inbox, mengetik di Settings Company Defaults, kirim pesan Test Chat Agent, serta tab `/sales-ops?tab=approvals` dan `/sales-ops?tab=automations`.
 
+## Penyambungan API Backend FastAPI Fase 1-3 (236 Endpoint)
+- Membuat 4 modul adapter terpisah di `frontend/src/compat/`:
+  - `rpc-helpers.ts`: `UNHANDLED`, `toCamelKey`, `toDoc`, `asArray`, `safeGet`, `cleanBody`, `extractId`.
+  - `mutations-fase1.ts`: seluruh mutasi `auth.py`, `workspaces.py`, `members.py`, `knowledge.py`, `rules.py`, `sops.py`, `governance.py`, dan `notifications.py` (termasuk `workspaces:updateBusinessIdentity` yang menyinkronkan workspace, brand kit, settings, dan default currency).
+  - `mutations-fase2.ts`: seluruh mutasi `marketing.py`, `creative.py`, `documents.py`, dan `blueprints_discovery.py` (campaign funnel, checklist, foundations, strategy report/sessions/references, briefs, recommendations, social posts/plan/templates/review links, landing pages, brand voice, doc templates, documents, approvals).
+  - `mutations-fase3.ts`: seluruh mutasi `crm_core.py`, `crm_capture.py`, `crm_bookings_chatbots.py`, dan `crm_tickets_support.py` (pipelines, companies, contacts, conversations, messages, quick replies, tasks, settings, stage suggestions, rotators, lead forms, catalog, booking pages, calendar slots, bookings, chatbots, tickets, support feedback).
+- Menyambungkan 9 GET tambahan di `rpc-dispatcher.ts` (`social:listSocialWorkspaceData` paralel dengan plan/templates/style-refs, `strategy_report:getReport`, `strategy_references:listReferences`, `strategy_sessions:getLauncherData`, `marketing_briefs:getLauncherData`, `crm_intake:listFormSessions`, `chatbots:listChatbotSessions`, `crm:getConversation`, `agent_files:listFiles`) serta enrichment `agentName`/`agentColor` pada `governance:listChecks`.
+- Total mutation/action frontend yang tersambung naik dari **14 menjadi 181** (sisanya 287 fitur Fase 4-5 tetap memakai store lokal reaktif sampai router Python Fase 4-5 dibuat).
+- Verifikasi nyata:
+  - Build produksi Next.js 16 (`npm.cmd run build`): exit `0`.
+  - `qa_backend_wiring.js`: **17 / 17 PASS (`failed=0`)** untuk CRUD nyata ke FastAPI + SQLite (`governance check`, `settings identity`, `rules`, `support`, `campaigns`, `crm contacts`, `wa rotator`, `catalog`, 0 HTTP 4xx/5xx tak terduga).
+  - `qa_interactive.js`: **13 / 13 PASS (`failed=0`)**, nol regresi.
+
 ## Catatan
-- Logika backend AI/agent, mutasi lanjutan, dan pengiriman pesan/broadcast sungguhan menyusul di tahap backend berikutnya. Balasan GIA di chat panel kanan masih placeholder lokal.
+- Logika backend AI/agent LLM, WhatsApp gateway, billing/SaaS admin, serta orkestrasi room/meeting live masuk ke cakupan Fase 4-5 berikutnya. Balasan GIA di chat panel kanan masih placeholder lokal.
