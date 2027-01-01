@@ -4,7 +4,6 @@ import {
   DEFAULT_ENABLED_TABS,
 } from "../convex-shared/lib/workspace_settings.ts";
 import { CAMPAIGN_FUNNEL_BLUEPRINTS } from "../convex-shared/lib/campaign_funnel.ts";
-import { PLANS, PLAN_IDS } from "../convex-shared/lib/plans.ts";
 import {
   fastapiFetch,
   getLocalKv,
@@ -22,6 +21,7 @@ import { dispatchFase1Mutation } from "./mutations-fase1.ts";
 import { dispatchFase2Mutation } from "./mutations-fase2.ts";
 import { dispatchFase3Mutation } from "./mutations-fase3.ts";
 import { dispatchLocalFallbackMutation, dispatchLocalFallbackQuery } from "./local-fallback.ts";
+import { dispatchSaasAdminMutation, dispatchSaasAdminQuery } from "./saas-admin-compat.ts";
 
 function normalizeAgent(raw: any, workspaceId: string): any {
   const base = defaultGiaAgent(workspaceId);
@@ -249,67 +249,17 @@ function mapUser(row: any): any {
 export async function dispatchQuery(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
 
+  // ---------------- Platform Super Admin & Builder Gaps (works in both FastAPI & local mode) ----------------
+  const adminRes = await dispatchSaasAdminQuery(rpcKey, args);
+  if (adminRes !== UNHANDLED) return adminRes;
+
   if (isLocalToken(getToken())) {
     const localRes = dispatchLocalFallbackQuery(rpcKey, args);
     if (localRes !== UNHANDLED) return localRes;
   }
 
   // ---------------- Public Auth / SaaS Config ----------------
-  if (rpcKey === "saas/admin:getPublicAuthConfig") {
-    return {
-      brandName: "Flowkestra",
-      defaultTrialDays: 14,
-      googleAuthEnabled: false,
-      passwordAuthEnabled: true,
-      allowSignups: true,
-      waitlistMode: false,
-      requireTerms: true,
-    };
-  }
-  if (rpcKey === "saas/admin:getSupportAccess" || rpcKey === "handoffs:getHandoffByToken" || rpcKey === "workspaces:getRecoverySnapshot") return null;
-  if (rpcKey === "saas/admin:isAdmin" || rpcKey === "saas/admin:getMe" || rpcKey === "saas/admin:getAdminAccess") return { isAdmin: false };
-  if (rpcKey === "saas/admin:listPublicPlans" || rpcKey === "saas/admin:listCatalog" || rpcKey === "saas/admin:listBusinesses" || rpcKey === "saas/admin:listOrders" || rpcKey === "saas/admin:listAuditLogs") return [];
-  if (rpcKey === "saas/admin:getSettings" || rpcKey === "saas/admin:getDashboard" || rpcKey === "saas/admin:getBusinessHealth" || rpcKey === "saas/admin:getGrowthCharts" || rpcKey === "saas/admin:getTelemetryOverview" || rpcKey === "saas/secrets:getSecretStatuses") return {};
-  if (rpcKey === "saas/orders:getCustomerOverview") {
-    const plans = PLAN_IDS.map((id, idx) => ({
-      _id: `seed-plan-${idx}`,
-      slug: id,
-      name: PLANS[id].name,
-      tagline: PLANS[id].tagline,
-      monthlyCents: PLANS[id].monthlyCents,
-      yearlyMonthlyCents: PLANS[id].yearlyMonthlyCents,
-      limits: { ...PLANS[id].limits },
-      features: [...PLANS[id].features],
-      includedCredits: id === "free" ? 100 : id === "pro" ? 2000 : id === "team" ? 15000 : 50000,
-      isActive: true,
-      isPublic: true,
-      sortOrder: idx,
-      updatedAt: new Date(0).toISOString(),
-    }));
-    return {
-      planSlug: "pro",
-      subscription: null,
-      wallet: {
-        balance: 10000,
-        monthlyAllowance: 10000,
-        lifetimePurchased: 0,
-        lifetimeSpent: 0,
-      },
-      ledger: [],
-      plans,
-      creditPacks: [],
-      orders: [],
-      gatewayMode: "manual",
-      settings: {
-        brandName: "Flowkestra",
-        currency: "USD",
-        currencySymbol: "$",
-        bankAccounts: [],
-        supportEmail: "support@flowkestra.local",
-        supportWhatsapp: "",
-      },
-    };
-  }
+  if (rpcKey === "handoffs:getHandoffByToken" || rpcKey === "workspaces:getRecoverySnapshot") return null;
 
   // ---------------- Auth & User ----------------
   if (rpcKey === "users:getCurrentUser") {
@@ -1399,9 +1349,6 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "whatsapp_insights:listChatReports" || rpcKey === "auto_improve:listImprovements" || rpcKey === "handoffs:listTargetWorkspaces") {
     return [];
   }
-  if (rpcKey === "builder_gaps:list") {
-    return { items: [], counts: { open: 0, inProgress: 0, resolved: 0, dismissed: 0, standing: 0 }, standingItems: [], standingCount: 0 };
-  }
   if (rpcKey === "room_brain:getRoomBrain") {
     return {
       docCount: 0,
@@ -1473,7 +1420,6 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   }
   if (rpcKey === "connections:list") return [];
   if (rpcKey === "triggers:list") return [];
-  if (rpcKey === "builder_gaps:getOpenCount") return 0;
   if (rpcKey === "demo_mode:getStatus" || rpcKey === "demo_mode:getWorkspaceDemoStatus") {
     return {
       active: false,
@@ -1545,6 +1491,13 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
 
 export async function dispatchMutation(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
+
+  // ---------------- Platform Super Admin & Builder Gaps ----------------
+  const adminMut = await dispatchSaasAdminMutation(rpcKey, args);
+  if (adminMut !== UNHANDLED) {
+    notify();
+    return adminMut;
+  }
 
   // ---------------- Local Fallback Mode (when backend lacks v2 API) ----------------
   if (isLocalToken(getToken())) {
