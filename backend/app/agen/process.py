@@ -39,6 +39,7 @@ FAILURE_MESSAGES: dict[str, str] = {
     "KONEKSI_TERPUTUS": "Koneksi terputus sebelum proses selesai. Coba lagi.",
     "PROSES_GAGAL": "Proses AI gagal. Coba lagi.",
     "BRIEF_BERUBAH": "Brief berubah saat AI bekerja. Muat ulang, lalu coba lagi.",
+    "HALAMAN_TIDAK_TERBACA": "Halaman belum bisa dibaca. Periksa alamatnya, atau isi profil secara manual.",
 }
 
 ProcessKind = Literal[
