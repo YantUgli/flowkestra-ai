@@ -12,6 +12,7 @@ Flowkestra adalah ruang kerja campaign untuk satu perusahaan. Tim Kreatif menyus
 
 ## Fitur utama
 
+- **Profil dari halaman web.** AI mengisi draf profil perusahaan dari satu alamat halaman. Nama dan harga yang tidak tertulis di halaman dibuang, dan profil baru dipakai setelah dikonfirmasi Owner.
 - **Brief dari chat.** AI mencari di web, mengisi brief, lalu menanyakan bagian yang masih kosong. Temuan yang kutipannya tidak ada di sumber dibuang.
 - **Persetujuan Owner.** Hanya Owner yang dapat menyetujui brief. Perubahan sesudahnya menjadi versi baru, dan semua keputusan tercatat.
 - **Tugas dan peta campaign.** Brief yang disetujui dibagi menjadi tugas Marketing dan Sales, lalu ditampilkan per tahap TOFU, MOFU, dan BOFU.
@@ -29,7 +30,7 @@ Harga, diskon, segmen pelanggan, dan status target dihitung kode, bukan AI. AI j
 | Database | PostgreSQL 18 (Neon) |
 | Model AI utama | DeepSeek V4.1 Flash lewat Fireworks |
 | Model AI cadangan | Gemini 3.5 Flash-Lite |
-| Riset web | Tavily |
+| Riset dan pembacaan halaman web | Tavily |
 | Frontend | Next.js, React, TypeScript, Tailwind CSS |
 | Hosting | Vercel |
 | Tes | pytest, GitHub Actions |
@@ -76,7 +77,7 @@ Backend membaca `backend/.env`, sedangkan frontend membaca `frontend/.env.local`
 |---|---|
 | `FIREWORKS_API_KEY` | Kunci model utama, dari [Fireworks](https://fireworks.ai). |
 | `GEMINI_API_KEY` | Kunci model cadangan, dari [Google AI Studio](https://aistudio.google.com). |
-| `TAVILY_API_KEY` | Kunci pencarian web, dari [Tavily](https://tavily.com). |
+| `TAVILY_API_KEY` | Kunci pencarian dan pembacaan halaman web, dari [Tavily](https://tavily.com). |
 
 Salah satu kunci model sudah cukup untuk menjalankan fitur AI. Kalau keduanya diisi, Gemini dipakai saat Fireworks gagal.
 
@@ -225,7 +226,7 @@ Tidak perlu mendaftar atau memakai kata sandi. `POST /demo` membuat ruang baru y
 
 | Akun | Yang dapat dilakukan |
 |---|---|
-| Owner | Mengonfirmasi profil, menyetujui brief, membagi tugas, dan meminta penjelasan evaluasi |
+| Owner | Mengisi dan mengonfirmasi profil, menyetujui brief, membagi tugas, dan meminta penjelasan evaluasi |
 | Tim Kreatif | Membuat campaign, lalu menyusun dan mengajukan brief |
 | Tim Marketing | Membuat caption dan tautan campaign, serta mengimpor reach |
 | Tim Sales | Mengimpor order, melihat pelanggan, dan menyiapkan pesan WhatsApp |
