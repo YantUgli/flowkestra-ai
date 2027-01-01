@@ -32,6 +32,15 @@ from app.db.models_fase2 import (
     MarketingCampaign,
     SocialPost,
 )
+from app.db.models_fase3 import (
+    CrmBooking,
+    CrmChatbotWidget,
+    CrmCompany,
+    CrmContact,
+    CrmLeadForm,
+    CrmRotatorLink,
+    CrmTicket,
+)
 from app.db.session import get_db
 from app.domain.knowledge import DEFAULT_KNOWLEDGE_SETTINGS
 from app.domain.validation import clean_text
@@ -214,6 +223,19 @@ def get_workspace(
             ApprovalQueueItem.status == "pending",
         )
     ) or 0
+    contacts_count = db.scalar(select(func.count(CrmContact.id)).where(CrmContact.workspace_id == workspace_id)) or 0
+    companies_count = db.scalar(select(func.count(CrmCompany.id)).where(CrmCompany.workspace_id == workspace_id)) or 0
+    tickets_count = db.scalar(select(func.count(CrmTicket.id)).where(CrmTicket.workspace_id == workspace_id)) or 0
+    escalated_tickets_count = db.scalar(
+        select(func.count(CrmTicket.id)).where(
+            CrmTicket.workspace_id == workspace_id,
+            CrmTicket.stage == "escalated_human",
+        )
+    ) or 0
+    bookings_count = db.scalar(select(func.count(CrmBooking.id)).where(CrmBooking.workspace_id == workspace_id)) or 0
+    lead_forms_count = db.scalar(select(func.count(CrmLeadForm.id)).where(CrmLeadForm.workspace_id == workspace_id)) or 0
+    rotators_count = db.scalar(select(func.count(CrmRotatorLink.id)).where(CrmRotatorLink.workspace_id == workspace_id)) or 0
+    chatbots_count = db.scalar(select(func.count(CrmChatbotWidget.id)).where(CrmChatbotWidget.workspace_id == workspace_id)) or 0
     payload = _serialize_workspace(ctx.workspace, ctx.membership.role)
     payload["stats"] = {
         "knowledge_docs": docs_count,
@@ -227,6 +249,14 @@ def get_workspace(
         "landing_pages": landing_pages_count,
         "business_documents": documents_count,
         "pending_approvals": pending_approvals_count,
+        "contacts": contacts_count,
+        "companies": companies_count,
+        "tickets": tickets_count,
+        "escalated_tickets": escalated_tickets_count,
+        "bookings": bookings_count,
+        "lead_forms": lead_forms_count,
+        "rotator_links": rotators_count,
+        "chatbots": chatbots_count,
     }
     return payload
 

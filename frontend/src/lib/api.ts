@@ -131,6 +131,14 @@ export interface WorkspaceStats {
   landing_pages?: number;
   business_documents?: number;
   pending_approvals?: number;
+  contacts?: number;
+  companies?: number;
+  tickets?: number;
+  escalated_tickets?: number;
+  bookings?: number;
+  lead_forms?: number;
+  rotator_links?: number;
+  chatbots?: number;
 }
 
 export interface WorkspaceSummary {
@@ -804,6 +812,324 @@ export const api = {
         `/public/calendar-review/${encodeURIComponent(token)}/posts/${encodeURIComponent(postId)}/review`,
         { method: "POST", body: payload, auth: false },
       ),
+    getRotator: (slug: string) =>
+      request<PublicRotatorView>(`/public/rotator/${encodeURIComponent(slug)}`, { auth: false }),
+    clickRotator: (
+      slug: string,
+      payload: { utm_source?: string; utm_medium?: string; utm_campaign?: string },
+    ) =>
+      request<PublicRotatorClickResult>(`/public/rotator/${encodeURIComponent(slug)}/click`, {
+        method: "POST",
+        body: payload,
+        auth: false,
+      }),
+    getLeadForm: (slug: string) =>
+      request<PublicLeadFormView>(`/public/forms/${encodeURIComponent(slug)}`, { auth: false }),
+    previewFormQuote: (slug: string, values: Record<string, unknown>) =>
+      request<QuoteCalculation>(`/public/forms/${encodeURIComponent(slug)}/quote`, {
+        method: "POST",
+        body: { values },
+        auth: false,
+      }),
+    submitLeadForm: (
+      slug: string,
+      payload: {
+        values: Record<string, unknown>;
+        service_accepted?: boolean;
+        marketing_accepted?: boolean;
+        cross_border_accepted?: boolean;
+        utm_source?: string;
+      },
+    ) =>
+      request<PublicLeadFormSubmitResult>(`/public/forms/${encodeURIComponent(slug)}/submit`, {
+        method: "POST",
+        body: payload,
+        auth: false,
+      }),
+    getBookingPage: (slug: string, date?: string) =>
+      request<PublicBookingView>(
+        `/public/booking/${encodeURIComponent(slug)}${date ? `?date=${encodeURIComponent(date)}` : ""}`,
+        { auth: false },
+      ),
+    submitBooking: (
+      slug: string,
+      payload: {
+        customer_name: string;
+        customer_phone?: string;
+        customer_email?: string;
+        start_at: string;
+        end_at?: string;
+        calendar_slot_id?: string | null;
+        notes?: string;
+      },
+    ) =>
+      request<CrmBookingRow>(`/public/booking/${encodeURIComponent(slug)}/book`, {
+        method: "POST",
+        body: payload,
+        auth: false,
+      }),
+    getChatbot: (slug: string) =>
+      request<PublicChatbotView>(`/public/chatbot/${encodeURIComponent(slug)}`, { auth: false }),
+    sendChatbotMessage: (
+      slug: string,
+      payload: {
+        session_token: string;
+        message: string;
+        visitor_name?: string;
+        visitor_phone?: string;
+        visitor_email?: string;
+      },
+    ) =>
+      request<PublicChatbotReply>(`/public/chatbot/${encodeURIComponent(slug)}/message`, {
+        method: "POST",
+        body: payload,
+        auth: false,
+      }),
+    captureChatbotLead: (
+      slug: string,
+      payload: {
+        session_token: string;
+        name: string;
+        email?: string;
+        phone?: string;
+        notes?: string;
+      },
+    ) =>
+      request<{ captured: boolean; contact_id: string }>(
+        `/public/chatbot/${encodeURIComponent(slug)}/lead`,
+        { method: "POST", body: payload, auth: false },
+      ),
+  },
+  crm: {
+    overview: (workspaceId: string) =>
+      request<CrmOverview>(`/workspaces/${workspaceId}/crm/overview`),
+    listPipelines: (workspaceId: string) =>
+      request<CrmPipelineRow[]>(`/workspaces/${workspaceId}/crm/pipelines`),
+    listCompanies: (workspaceId: string) =>
+      request<CrmCompanyRow[]>(`/workspaces/${workspaceId}/crm/companies`),
+    createCompany: (
+      workspaceId: string,
+      payload: { name: string; domain?: string; industry?: string; website?: string; phone?: string; notes?: string },
+    ) =>
+      request<CrmCompanyRow>(`/workspaces/${workspaceId}/crm/companies`, { method: "POST", body: payload }),
+    deleteCompany: (companyId: string) =>
+      request<{ ok: boolean }>(`/crm/companies/${companyId}`, { method: "DELETE" }),
+    getCompany360: (companyId: string) =>
+      request<{ company: CrmCompanyRow; contacts: CrmContactRow[] }>(`/crm/companies/${companyId}/360`),
+    listContacts: (workspaceId: string, search?: string) =>
+      request<CrmContactRow[]>(
+        `/workspaces/${workspaceId}/crm/contacts${search ? `?search=${encodeURIComponent(search)}` : ""}`,
+      ),
+    createContact: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        phone?: string;
+        email?: string;
+        company?: string;
+        pipeline_id?: string;
+        stage_id?: string;
+        deal_value?: number;
+        tags?: string[];
+        notes?: string;
+      },
+    ) =>
+      request<CrmContactRow>(`/workspaces/${workspaceId}/crm/contacts`, { method: "POST", body: payload }),
+    updateContact: (
+      contactId: string,
+      payload: { stage_id?: string; deal_value?: number; notes?: string; tags?: string[]; opted_out?: boolean },
+    ) =>
+      request<CrmContactRow>(`/crm/contacts/${contactId}`, { method: "PATCH", body: payload }),
+    deleteContact: (contactId: string) =>
+      request<{ ok: boolean }>(`/crm/contacts/${contactId}`, { method: "DELETE" }),
+    getContact360: (contactId: string) =>
+      request<CrmContact360>(`/crm/contacts/${contactId}/360`),
+    listTasks: (workspaceId: string, contactId?: string) =>
+      request<CrmTaskRow[]>(
+        `/workspaces/${workspaceId}/crm/tasks${contactId ? `?contact_id=${encodeURIComponent(contactId)}` : ""}`,
+      ),
+    createTask: (
+      workspaceId: string,
+      payload: { title: string; contact_id?: string; description?: string; due_at?: string },
+    ) =>
+      request<CrmTaskRow>(`/workspaces/${workspaceId}/crm/tasks`, { method: "POST", body: payload }),
+    toggleTask: (taskId: string, completed: boolean) =>
+      request<CrmTaskRow>(`/crm/tasks/${taskId}`, { method: "PATCH", body: { completed } }),
+    deleteTask: (taskId: string) =>
+      request<{ ok: boolean }>(`/crm/tasks/${taskId}`, { method: "DELETE" }),
+    listQuickReplies: (workspaceId: string) =>
+      request<CrmQuickReplyRow[]>(`/workspaces/${workspaceId}/crm/quick-replies`),
+    createQuickReply: (
+      workspaceId: string,
+      payload: { shortcut: string; title: string; body: string },
+    ) =>
+      request<CrmQuickReplyRow>(`/workspaces/${workspaceId}/crm/quick-replies`, { method: "POST", body: payload }),
+    getSettings: (workspaceId: string) =>
+      request<CrmSettingsRow>(`/workspaces/${workspaceId}/crm/settings`),
+    updateSettings: (
+      workspaceId: string,
+      payload: { escalation_keywords?: string[]; default_currency?: string },
+    ) =>
+      request<CrmSettingsRow>(`/workspaces/${workspaceId}/crm/settings`, { method: "PATCH", body: payload }),
+    listStageSuggestions: (workspaceId: string, status?: string) =>
+      request<CrmStageSuggestionRow[]>(
+        `/workspaces/${workspaceId}/crm/stage-suggestions${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      ),
+    resolveStageSuggestion: (suggestionId: string, action: "approve" | "dismiss") =>
+      request<CrmStageSuggestionRow>(`/crm/stage-suggestions/${suggestionId}/resolve`, {
+        method: "POST",
+        body: { action },
+      }),
+    listRotators: (workspaceId: string) =>
+      request<CrmRotatorRow[]>(`/workspaces/${workspaceId}/crm/rotators`),
+    createRotator: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        slug: string;
+        mode: "round_robin" | "random" | "sequential";
+        operators: { name: string; phone: string; active?: boolean }[];
+        message_template?: string;
+      },
+    ) =>
+      request<CrmRotatorRow>(`/workspaces/${workspaceId}/crm/rotators`, { method: "POST", body: payload }),
+    deleteRotator: (rotatorId: string) =>
+      request<{ ok: boolean }>(`/crm/rotators/${rotatorId}`, { method: "DELETE" }),
+    listRotatorClicks: (rotatorId: string) =>
+      request<CrmRotatorClickRow[]>(`/crm/rotators/${rotatorId}/clicks`),
+    listForms: (workspaceId: string) =>
+      request<CrmLeadFormRow[]>(`/workspaces/${workspaceId}/crm/forms`),
+    createForm: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        slug: string;
+        title?: string;
+        description?: string;
+        pipeline_id?: string;
+        stage_id?: string;
+        fields: CrmLeadFormField[];
+        design?: Record<string, unknown>;
+        after_submit_action?: "message" | "redirect" | "whatsapp";
+        success_message?: string;
+        whatsapp_number?: string;
+        unbundled_consent?: Record<string, unknown>;
+      },
+    ) =>
+      request<CrmLeadFormRow>(`/workspaces/${workspaceId}/crm/forms`, { method: "POST", body: payload }),
+    deleteForm: (formId: string) =>
+      request<{ ok: boolean }>(`/crm/forms/${formId}`, { method: "DELETE" }),
+    listFormSessions: (formId: string) =>
+      request<CrmFormSessionRow[]>(`/crm/forms/${formId}/sessions`),
+    listCatalog: (workspaceId: string) =>
+      request<CrmCatalogItemRow[]>(`/workspaces/${workspaceId}/crm/catalog`),
+    createCatalogItem: (
+      workspaceId: string,
+      payload: { name: string; category?: string; price: number; currency?: string; description?: string },
+    ) =>
+      request<CrmCatalogItemRow>(`/workspaces/${workspaceId}/crm/catalog`, { method: "POST", body: payload }),
+    deleteCatalogItem: (itemId: string) =>
+      request<{ ok: boolean }>(`/crm/catalog/${itemId}`, { method: "DELETE" }),
+    listBookingPages: (workspaceId: string) =>
+      request<CrmBookingPageRow[]>(`/workspaces/${workspaceId}/crm/booking-pages`),
+    createBookingPage: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        slug: string;
+        description?: string;
+        duration_minutes: number;
+        start_time: string;
+        end_time: string;
+        working_days?: number[];
+        location_type: "in_person" | "google_meet" | "whatsapp_call";
+        location_label?: string;
+      },
+    ) =>
+      request<CrmBookingPageRow>(`/workspaces/${workspaceId}/crm/booking-pages`, { method: "POST", body: payload }),
+    deleteBookingPage: (pageId: string) =>
+      request<{ ok: boolean }>(`/crm/booking-pages/${pageId}`, { method: "DELETE" }),
+    listCalendarSlots: (workspaceId: string) =>
+      request<CrmCalendarSlotRow[]>(`/workspaces/${workspaceId}/crm/calendar-slots`),
+    createCalendarSlot: (
+      workspaceId: string,
+      payload: {
+        kind: "open_slot" | "class_program" | "blocked";
+        title: string;
+        recurrence: "single" | "weekly";
+        date?: string;
+        start_time: string;
+        end_time: string;
+        capacity?: number;
+        price?: number;
+        booking_page_id?: string;
+      },
+    ) =>
+      request<CrmCalendarSlotRow>(`/workspaces/${workspaceId}/crm/calendar-slots`, { method: "POST", body: payload }),
+    listBookings: (workspaceId: string) =>
+      request<CrmBookingRow[]>(`/workspaces/${workspaceId}/crm/bookings`),
+    updateBooking: (
+      bookingId: string,
+      payload: { status?: "confirmed" | "completed" | "cancelled"; checked_in?: boolean },
+    ) =>
+      request<CrmBookingRow>(`/crm/bookings/${bookingId}`, { method: "PATCH", body: payload }),
+    listChatbots: (workspaceId: string) =>
+      request<CrmChatbotRow[]>(`/workspaces/${workspaceId}/crm/chatbots`),
+    createChatbot: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        slug: string;
+        welcome_message: string;
+        starter_prompts?: string[];
+        whatsapp_handoff_phone?: string;
+        lead_capture_enabled?: boolean;
+      },
+    ) =>
+      request<CrmChatbotRow>(`/workspaces/${workspaceId}/crm/chatbots`, { method: "POST", body: payload }),
+    deleteChatbot: (botId: string) =>
+      request<{ ok: boolean }>(`/crm/chatbots/${botId}`, { method: "DELETE" }),
+    listChatbotSessions: (botId: string) =>
+      request<CrmChatbotSessionRow[]>(`/crm/chatbots/${botId}/sessions`),
+    listTickets: (workspaceId: string) =>
+      request<{ stages: CrmTicketStage[]; tickets: CrmTicketRow[] }>(`/workspaces/${workspaceId}/crm/tickets`),
+    createTicket: (
+      workspaceId: string,
+      payload: {
+        contact_id: string;
+        title: string;
+        description?: string;
+        priority: "urgent" | "high" | "medium" | "low";
+        category: "billing_refund" | "delivery" | "technical" | "complaint" | "general";
+      },
+    ) =>
+      request<CrmTicketRow>(`/workspaces/${workspaceId}/crm/tickets`, { method: "POST", body: payload }),
+    classifyTicket: (workspaceId: string, text: string) =>
+      request<TicketClassification>(`/workspaces/${workspaceId}/crm/tickets/classify`, {
+        method: "POST",
+        body: { text },
+      }),
+    updateTicket: (
+      ticketId: string,
+      payload: { stage?: string; priority?: string; resolution_summary?: string; mark_reviewed?: boolean },
+    ) =>
+      request<CrmTicketRow>(`/crm/tickets/${ticketId}`, { method: "PATCH", body: payload }),
+    deleteTicket: (ticketId: string) =>
+      request<{ ok: boolean }>(`/crm/tickets/${ticketId}`, { method: "DELETE" }),
+  },
+  supportFeedback: {
+    get: () => request<{ doc: SupportDocRow; archives: SupportArchiveRow[] }>("/support/feedback"),
+    append: (payload: {
+      kind: "bug" | "request";
+      title: string;
+      summary: string;
+      steps_or_context?: string;
+      severity?: "low" | "medium" | "high";
+      page_path?: string;
+      workspace_name?: string;
+    }) => request<SupportDocRow>("/support/feedback/append", { method: "POST", body: payload }),
+    archive: (title?: string) =>
+      request<SupportArchiveRow>("/support/feedback/archive", { method: "POST", body: { title } }),
   },
 };
 
@@ -1027,4 +1353,385 @@ export interface PublicCalendarReview {
   expires_at: string;
   counts: { total: number; waiting: number; approved: number; changes_requested: number };
   posts: SocialPostRow[];
+}
+
+export interface CrmPipelineStage {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+}
+
+export interface CrmPipelineRow {
+  id: string;
+  workspace_id: string;
+  name: string;
+  stages: CrmPipelineStage[];
+  is_default: boolean;
+}
+
+export interface CrmOverview {
+  contacts: number;
+  companies: number;
+  open_pipeline_value: number;
+  won_revenue: number;
+  open_tickets: number;
+  escalated_tickets: number;
+  upcoming_bookings: number;
+  active_forms: number;
+  active_rotators: number;
+  active_chatbots: number;
+}
+
+export interface CrmCompanyRow {
+  id: string;
+  name: string;
+  domain: string | null;
+  industry: string | null;
+  size: string | null;
+  website: string | null;
+  phone: string | null;
+  notes: string | null;
+  tags: string[];
+  contact_count?: number;
+  open_pipeline_value?: number;
+  won_revenue?: number;
+}
+
+export interface CrmContactRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  company: string | null;
+  company_id: string | null;
+  pipeline_id: string;
+  stage_id: string;
+  deal_value: number | null;
+  currency: string;
+  tags: string[];
+  notes: string | null;
+  source: string;
+  won_at: string | null;
+  opted_out: boolean;
+  created_at: string;
+}
+
+export interface CrmTaskRow {
+  id: string;
+  contact_id: string | null;
+  title: string;
+  description: string | null;
+  due_at: string | null;
+  completed: boolean;
+}
+
+export interface CrmQuickReplyRow {
+  id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+}
+
+export interface CrmSettingsRow {
+  escalation_keywords: string[];
+  default_currency: string;
+  tag_definitions: { name: string; color: string }[];
+  contact_field_definitions: { key: string; label: string; type: string; options?: string[]; required?: boolean }[];
+}
+
+export interface CrmStageSuggestionRow {
+  id: string;
+  contact_id: string;
+  from_stage_id: string;
+  to_stage_id: string;
+  reason: string;
+  status: "pending" | "approved" | "dismissed";
+}
+
+export interface CrmContact360 {
+  contact: CrmContactRow;
+  company: CrmCompanyRow | null;
+  tasks: CrmTaskRow[];
+  bookings: { id: string; booking_page_name: string | null; start_at: string; end_at: string; status: string }[];
+  tickets: { id: string; ticket_number: string; title: string; stage: string; priority: string; requires_human_review: boolean }[];
+  conversations: { id: string; mode: string; status: string; last_message_preview: string | null }[];
+  stage_suggestions: CrmStageSuggestionRow[];
+}
+
+export interface CrmRotatorRow {
+  id: string;
+  name: string;
+  slug: string;
+  mode: "round_robin" | "random" | "sequential";
+  status: "active" | "paused";
+  operators: { id?: string; name: string; phone: string; active?: boolean }[];
+  message_template: string | null;
+  clicks: number;
+}
+
+export interface CrmRotatorClickRow {
+  id: string;
+  operator_name: string;
+  operator_phone: string;
+  utm_source: string | null;
+  created_at: string;
+}
+
+export interface CrmLeadFormField {
+  id: string;
+  label: string;
+  type: string;
+  required: boolean;
+  mapTo?: string;
+  options?: string[];
+  pricingMode?: "none" | "fixed_option" | "per_unit" | "multiplier";
+  unitPrice?: number;
+  unitLabel?: string;
+  optionPrices?: Record<string, number>;
+}
+
+export interface CrmLeadFormRow {
+  id: string;
+  name: string;
+  slug: string;
+  title: string | null;
+  description: string | null;
+  status: "active" | "paused";
+  fields: CrmLeadFormField[];
+  design: Record<string, unknown>;
+  after_submit_action: string;
+  submissions_count: number;
+}
+
+export interface CrmFormSessionRow {
+  id: string;
+  status: string;
+  lead_name: string | null;
+  lead_phone: string | null;
+  lead_email: string | null;
+  contact_id: string | null;
+  submitted_at: string | null;
+}
+
+export interface CrmCatalogItemRow {
+  id: string;
+  name: string;
+  category: string | null;
+  price: number;
+  currency: string;
+  description: string | null;
+  active: boolean;
+}
+
+export interface CrmBookingPageRow {
+  id: string;
+  name: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  duration_minutes: number;
+  working_days: number[];
+  start_time: string;
+  end_time: string;
+  location_type: string;
+  location_label: string | null;
+  status: string;
+  bookings_count: number;
+}
+
+export interface CrmCalendarSlotRow {
+  id: string;
+  kind: string;
+  title: string;
+  recurrence: string;
+  date: string | null;
+  start_time: string;
+  end_time: string;
+  capacity: number | null;
+  price: number | null;
+}
+
+export interface CrmBookingRow {
+  id: string;
+  booking_page_name: string | null;
+  customer_name: string;
+  customer_phone: string | null;
+  customer_email: string | null;
+  start_at: string;
+  end_at: string;
+  status: "confirmed" | "completed" | "cancelled";
+  checked_in: boolean;
+  contact_id: string | null;
+}
+
+export interface CrmChatbotRow {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  welcome_message: string;
+  starter_prompts: string[];
+  lead_capture_enabled: boolean;
+  whatsapp_handoff_phone: string | null;
+  session_count: number;
+  message_count: number;
+  lead_count: number;
+}
+
+export interface CrmChatbotSessionRow {
+  id: string;
+  visitor_name: string | null;
+  visitor_phone: string | null;
+  visitor_message_count: number;
+  last_message_at: string;
+  messages: { id: string; role: string; content: string; createdAt: string }[];
+}
+
+export interface CrmTicketStage {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+}
+
+export interface CrmTicketRow {
+  id: string;
+  ticket_number: string;
+  contact_id: string;
+  contact_name: string | null;
+  title: string;
+  description: string | null;
+  stage: string;
+  priority: "urgent" | "high" | "medium" | "low";
+  category: string;
+  source: string;
+  created_by_ai: boolean;
+  requires_human_review: boolean;
+  review_reason: string | null;
+  resolution_summary: string | null;
+  sla_due_at: string;
+  resolved_at: string | null;
+}
+
+export interface TicketClassification {
+  is_support_issue: boolean;
+  category: string;
+  priority: string;
+  requires_human_review: boolean;
+  review_reason: string | null;
+  suggested_stage: string;
+  suggested_title: string;
+}
+
+export interface SupportDocRow {
+  id: string;
+  content: string;
+  entry_count: number;
+  updated_at: number;
+}
+
+export interface SupportArchiveRow {
+  id: string;
+  title: string;
+  entry_count: number;
+  archived_at: number;
+}
+
+export interface QuoteCalculation {
+  enabled: boolean;
+  currency: string;
+  total: number;
+  minTotal: number;
+  maxTotal: number;
+  formatted?: string;
+  breakdown: { label: string; amount: number; detail?: string }[];
+}
+
+export interface PublicRotatorView {
+  name: string;
+  slug: string;
+  mode: string;
+  active_operator_count: number;
+  clicks: number;
+}
+
+export interface PublicRotatorClickResult {
+  click_id: string;
+  operator_name: string;
+  operator_phone: string;
+  message: string;
+  wa_url: string;
+}
+
+export interface PublicLeadFormView {
+  name: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  fields: CrmLeadFormField[];
+  design: Record<string, unknown>;
+  submit_button_text: string;
+  after_submit_action: string;
+  unbundled_consent?: {
+    enabled?: boolean;
+    requireServiceConsent?: boolean;
+    serviceConsentLabel?: string;
+    marketingConsentEnabled?: boolean;
+    marketingConsentLabel?: string;
+  } | null;
+}
+
+export interface PublicLeadFormSubmitResult {
+  contact_id: string;
+  session_id: string;
+  quote: QuoteCalculation;
+  after_submit_action: string;
+  success_message: string;
+  redirect_url: string | null;
+  wa_url: string | null;
+}
+
+export interface PublicBookingSlot {
+  start_at: string;
+  end_at: string;
+  label: string;
+  available: boolean;
+  remaining_seats: number;
+  calendar_slot_id: string | null;
+  kind: string;
+}
+
+export interface PublicBookingView {
+  page: {
+    name: string;
+    slug: string;
+    title: string;
+    description: string | null;
+    duration_minutes: number;
+    location_type: string;
+    location_label: string | null;
+    whatsapp_number: string | null;
+  };
+  date: string;
+  slots: PublicBookingSlot[];
+}
+
+export interface PublicChatbotView {
+  name: string;
+  slug: string;
+  welcome_message: string;
+  starter_prompts: string[];
+  lead_capture_enabled: boolean;
+  whatsapp_handoff_phone: string | null;
+}
+
+export interface PublicChatbotReply {
+  reply: string;
+  session_token: string;
+  visitor_message_count: number;
+  ticket_created: boolean;
+  ticket_number: string | null;
+  escalated_to_human: boolean;
+  messages: { id: string; role: string; content: string; createdAt: string }[];
 }

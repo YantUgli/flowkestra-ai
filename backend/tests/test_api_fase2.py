@@ -49,8 +49,8 @@ def client():
         os.unlink(tmp.name)
 
 
-def test_total_table_count_is_46(client):
-    assert len(Base.metadata.tables) == 46
+def test_total_table_count_is_68(client):
+    assert len(Base.metadata.tables) == 68
 
 
 def test_full_fase2_marketing_creative_documents_discovery_flow(client):

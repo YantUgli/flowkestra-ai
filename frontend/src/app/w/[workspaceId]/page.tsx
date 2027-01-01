@@ -134,6 +134,10 @@ export default function WorkspaceOverviewPage() {
                 { label: "Postingan Sosial", value: stats.social_posts ?? 0, href: `/w/${workspaceId}/creative?tab=social` },
                 { label: "Landing Pages", value: stats.landing_pages ?? 0, href: `/w/${workspaceId}/creative?tab=landing` },
                 { label: "Dokumen Bisnis", value: stats.business_documents ?? 0, href: `/w/${workspaceId}/creative?tab=documents` },
+                { label: "Kontak CRM", value: stats.contacts ?? 0, href: `/w/${workspaceId}/sales?tab=pipeline` },
+                { label: "Perusahaan", value: stats.companies ?? 0, href: `/w/${workspaceId}/sales?tab=companies` },
+                { label: "Booking", value: stats.bookings ?? 0, href: `/w/${workspaceId}/sales?tab=bookings` },
+                { label: "Tiket Support", value: stats.tickets ?? 0, href: `/w/${workspaceId}/sales?tab=support` },
               ].map((item) => (
                 <Link
                   key={item.label}
@@ -160,10 +164,21 @@ export default function WorkspaceOverviewPage() {
                 <span className="font-semibold underline">Buka antrean</span>
               </Link>
             )}
+            {(stats.escalated_tickets ?? 0) > 0 && (
+              <Link
+                href={`/w/${workspaceId}/sales?tab=support`}
+                className="fk-alert fk-alert-error flex items-center justify-between gap-3"
+              >
+                <span>
+                  Ada {stats.escalated_tickets} tiket support dieskalasi yang butuh review manusia.
+                </span>
+                <span className="font-semibold underline">Tinjau tiket</span>
+              </Link>
+            )}
           </section>
         )}
 
-        <section className="grid gap-3 md:grid-cols-2">
+        <section className="grid gap-3 md:grid-cols-3">
           <Link
             href={`/w/${workspaceId}/marketing`}
             className="fk-panel flex flex-col gap-1.5 p-5 transition-colors hover:border-[var(--accent)]"
@@ -182,6 +197,16 @@ export default function WorkspaceOverviewPage() {
             <p className="text-sm text-[var(--text-muted)]">
               Landing Pages terbit (/p/[slug]), Social Calendar & client review (/review/[token]),
               Brand Kit, Quotation/Invoice, dan Approval Queue.
+            </p>
+          </Link>
+          <Link
+            href={`/w/${workspaceId}/sales`}
+            className="fk-panel flex flex-col gap-1.5 p-5 transition-colors hover:border-[var(--accent)]"
+          >
+            <h2 className="text-lg font-semibold text-[var(--text)]">Sales & Ops CRM</h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              Pipeline & Kontak 360, Perusahaan & Katalog, Lead Form & WA Rotator, Booking,
+              Website Chatbot, dan Tiket Support.
             </p>
           </Link>
         </section>

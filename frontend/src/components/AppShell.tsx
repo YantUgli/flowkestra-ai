@@ -19,6 +19,7 @@ import {
   IconPlus,
   IconShield,
   IconSun,
+  IconUsers,
 } from "./Icons";
 
 interface AppShellProps {
@@ -163,10 +164,12 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
   const companyHref = `/w/${workspaceId}/company`;
   const marketingHref = `/w/${workspaceId}/marketing`;
   const creativeHref = `/w/${workspaceId}/creative`;
+  const salesHref = `/w/${workspaceId}/sales`;
   const isOverview = pathname === overviewHref;
   const isCompany = pathname.startsWith(companyHref);
   const isMarketing = pathname.startsWith(marketingHref);
   const isCreative = pathname.startsWith(creativeHref);
+  const isSales = pathname.startsWith(salesHref);
 
   const closeDrawer = () => {
     drawerRef.current?.close();
@@ -293,6 +296,23 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
           </Link>
 
           <p className="px-2 pb-1 pt-3 text-xs font-semibold text-[var(--text-subtle)]">
+            Sales & Ops
+          </p>
+          <Link
+            href={salesHref}
+            onClick={inDrawer ? closeDrawer : undefined}
+            aria-current={isSales ? "page" : undefined}
+            className={`flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control)] px-3 text-sm font-medium transition-colors ${
+              isSales
+                ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            }`}
+          >
+            <IconUsers />
+            <span>Sales & Ops CRM</span>
+          </Link>
+
+          <p className="px-2 pb-1 pt-3 text-xs font-semibold text-[var(--text-subtle)]">
             Kepatuhan
           </p>
           <Link
@@ -361,7 +381,9 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
                     ? "Marketing Studio"
                     : isCreative
                       ? "Creative & Docs"
-                      : "Ringkasan"}
+                      : isSales
+                        ? "Sales & Ops CRM"
+                        : "Ringkasan"}
                 {activeWorkspace?.role ? ` · ${activeWorkspace.role}` : ""}
               </p>
             </div>

@@ -8,6 +8,10 @@ from app.api.routers import (
     auth,
     blueprints_discovery,
     creative,
+    crm_bookings_chatbots,
+    crm_capture,
+    crm_core,
+    crm_tickets_support,
     documents,
     governance,
     health,
@@ -33,8 +37,8 @@ def create_app() -> FastAPI:
     cfg = get_settings()
     app = FastAPI(
         title="Flowkestra v2 API",
-        version="0.2.0",
-        description="Fase 1 & 2: Foundation, Marketing Studio, Creative Studio, Landing Pages, Social Calendar, Documents Studio & Discovery.",
+        version="0.3.0",
+        description="Fase 1-3: Foundation, Marketing, Creative, CRM Pipeline, Lead Forms, WA Rotator, Booking, Chatbot & Support Tickets.",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -58,6 +62,10 @@ def create_app() -> FastAPI:
         creative.router,
         documents.router,
         blueprints_discovery.router,
+        crm_core.router,
+        crm_capture.router,
+        crm_bookings_chatbots.router,
+        crm_tickets_support.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

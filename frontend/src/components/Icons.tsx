@@ -124,3 +124,14 @@ export function IconLayout({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function IconUsers({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className={className} aria-hidden="true">
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2" strokeLinecap="round" />
+      <circle cx="17" cy="9.5" r="2.3" />
+      <path d="M16 14.5c2.2.3 4.2 2 4.5 4.5" strokeLinecap="round" />
+    </svg>
+  );
+}

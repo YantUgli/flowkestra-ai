@@ -30,6 +30,7 @@ def init_db() -> None:
     # Ensure all models are registered before metadata creation.
     from app.db import models  # noqa: F401
     from app.db import models_fase2  # noqa: F401
+    from app.db import models_fase3  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
