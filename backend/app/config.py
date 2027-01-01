@@ -26,6 +26,12 @@ class Pengaturan(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     tavily_api_key: SecretStr = SecretStr("")
 
+    @property
+    def frontend_origins(self) -> list[str]:
+        """Isi FRONTEND_ORIGIN yang dipisah koma. Header Origin dari browser tidak memakai garis miring di akhir."""
+        origins = (item.strip().rstrip("/") for item in self.frontend_origin.split(","))
+        return [origin for origin in origins if origin]
+
 
 @lru_cache
 def pengaturan() -> Pengaturan:

@@ -85,7 +85,7 @@ Salah satu kunci model sudah cukup untuk menjalankan fitur AI. Kalau keduanya di
 
 | Nama | Nilai bawaan | Isi |
 |---|---|---|
-| `FRONTEND_ORIGIN` | `http://localhost:3000` | Alamat frontend yang boleh memanggil API dari browser, tanpa garis miring di akhir. |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | Alamat frontend yang boleh memanggil API dari browser. Kalau lebih dari satu, pisahkan dengan koma. |
 | `FIREWORKS_MODEL` | `accounts/fireworks/models/deepseek-v4p1-flash-1214` | Model utama. |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model cadangan. |
 | `ROOM_PROCESS_LIMIT` | `40` | Batas proses AI per ruang demo. |
