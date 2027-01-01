@@ -362,54 +362,154 @@ type ClientModelOption = {
  */
 const MODEL_OPTIONS: readonly ClientModelOption[] = [
   {
-    id: "gpt-6-luna",
-    provider: "OpenAI",
-    label: "GPT-6 Luna (Default Fast)",
-    tier: "fast",
-    speedHint: "Fastest response",
-    bestFor: "Everyday chat, support replies, workflows, and Light/Pro agents",
-    estCostLabel: "Est. lowest credit cost",
-    runtimeActive: true,
-  },
-  {
-    id: "gpt-6.2-sol",
-    provider: "OpenAI",
-    label: "GPT-6.2 Sol (Default Reasoning)",
-    tier: "reasoning",
-    speedHint: "Deliberate / deeper",
-    bestFor: "Complex strategy, contract review, and /sol or /deep requests",
-    estCostLabel: "Est. higher credit cost",
-    runtimeActive: true,
-  },
-  {
     id: "gemini-3.5-flash-lite",
     provider: "Gemini",
     label: "Gemini 3.5 Flash-Lite",
     tier: "fast",
-    speedHint: "Very fast (audio active)",
-    bestFor: "Audio transcription today; saved preference for chat",
-    estCostLabel: "Est. very low cost",
-    runtimeActive: false,
+    speedHint: "Fastest response",
+    bestFor: "Everyday chat, support replies, and workflows",
+    estCostLabel: "Lowest cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-3.5-flash",
+    provider: "Gemini",
+    label: "Gemini 3.5 Flash",
+    tier: "fast",
+    speedHint: "Very fast",
+    bestFor: "Balanced chat, copywriting & campaign planning",
+    estCostLabel: "Low cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-3.6-flash",
+    provider: "Gemini",
+    label: "Gemini 3.6 Flash",
+    tier: "fast",
+    speedHint: "Fast",
+    bestFor: "Campaign ideation & CRM follow-ups",
+    estCostLabel: "Low cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-3.7-flash",
+    provider: "Gemini",
+    label: "Gemini 3.7 Flash",
+    tier: "fast",
+    speedHint: "Fast",
+    bestFor: "Multi-step planning & structured briefs",
+    estCostLabel: "Low-moderate cost",
+    runtimeActive: true,
   },
   {
     id: "gemini-3.8-flash",
     provider: "Gemini",
     label: "Gemini 3.8 Flash",
-    tier: "fast",
-    speedHint: "Fast (audio active)",
-    bestFor: "Audio transcription fallback; saved preference for chat",
-    estCostLabel: "Est. low cost",
-    runtimeActive: false,
+    tier: "reasoning",
+    speedHint: "Balanced / smart",
+    bestFor: "Strategy, analysis & deep content drafts",
+    estCostLabel: "Moderate cost",
+    runtimeActive: true,
   },
   {
     id: "gemini-4-hydrogen",
     provider: "Gemini",
     label: "Gemini 4 Hydrogen",
     tier: "reasoning",
-    speedHint: "Deep reasoning (audio active)",
-    bestFor: "High-accuracy audio fallback; saved preference for chat",
-    estCostLabel: "Est. moderate–high cost",
-    runtimeActive: false,
+    speedHint: "Deep reasoning",
+    bestFor: "Complex business strategy & audits",
+    estCostLabel: "Moderate-high cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-4-neon",
+    provider: "Gemini",
+    label: "Gemini 4 Neon",
+    tier: "reasoning",
+    speedHint: "High accuracy",
+    bestFor: "Advanced orchestration & analysis",
+    estCostLabel: "Higher cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-4-carbon",
+    provider: "Gemini",
+    label: "Gemini 4 Carbon",
+    tier: "reasoning",
+    speedHint: "Deep reasoning",
+    bestFor: "Long-horizon planning & review",
+    estCostLabel: "Higher cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-flash-lite-latest",
+    provider: "Gemini",
+    label: "Gemini Flash-Lite Latest",
+    tier: "fast",
+    speedHint: "Always latest lite",
+    bestFor: "Auto-updated fastest Gemini model",
+    estCostLabel: "Lowest cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gemini-pro-latest",
+    provider: "Gemini",
+    label: "Gemini Pro Latest",
+    tier: "reasoning",
+    speedHint: "Always latest pro",
+    bestFor: "Auto-updated flagship Gemini reasoning",
+    estCostLabel: "Higher cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gpt-4o-mini",
+    provider: "OpenAI",
+    label: "GPT-4o Mini",
+    tier: "fast",
+    speedHint: "Fastest OpenAI",
+    bestFor: "Everyday chat & quick drafting",
+    estCostLabel: "Low cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gpt-4o",
+    provider: "OpenAI",
+    label: "GPT-4o",
+    tier: "reasoning",
+    speedHint: "Smart & versatile",
+    bestFor: "Strategy, copy & analysis",
+    estCostLabel: "Moderate-high cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gpt-4.1-mini",
+    provider: "OpenAI",
+    label: "GPT-4.1 Mini",
+    tier: "fast",
+    speedHint: "Fast OpenAI",
+    bestFor: "Structured tasks & instructions",
+    estCostLabel: "Low cost",
+    runtimeActive: true,
+  },
+  {
+    id: "gpt-4.1",
+    provider: "OpenAI",
+    label: "GPT-4.1",
+    tier: "reasoning",
+    speedHint: "Strong instruction following",
+    bestFor: "Complex workflows & long context",
+    estCostLabel: "Moderate-high cost",
+    runtimeActive: true,
+  },
+  {
+    id: "o4-mini",
+    provider: "OpenAI",
+    label: "o4-mini",
+    tier: "reasoning",
+    speedHint: "Deliberate reasoning",
+    bestFor: "Deep logical planning",
+    estCostLabel: "Moderate cost",
+    runtimeActive: true,
   },
 ] as const;
 
@@ -494,8 +594,9 @@ export function CategorizedPlatformSettingsTab(
   >([]);
   const [supportEmail, setSupportEmail] = useState("");
   const [supportWhatsapp, setSupportWhatsapp] = useState("");
-  const [defaultFastModel, setDefaultFastModel] = useState("gpt-6-luna");
-  const [defaultReasoningModel, setDefaultReasoningModel] = useState("gpt-6.2-sol");
+  const [defaultFastModel, setDefaultFastModel] = useState("gemini-3.5-flash-lite");
+  const [defaultReasoningModel, setDefaultReasoningModel] = useState("gemini-3.8-flash");
+  const liveModelsData = useQuery((api as any).ai.listModels, {});
   const [smtpHost, setSmtpHost] = useState("");
   const [smtpPort, setSmtpPort] = useState("587");
   const [smtpEncryption, setSmtpEncryption] = useState<"tls" | "ssl" | "none">("tls");
@@ -540,8 +641,8 @@ export function CategorizedPlatformSettingsTab(
     setBanks(s.bankAccounts);
     setSupportEmail(s.supportEmail ?? "");
     setSupportWhatsapp(s.supportWhatsapp ?? "");
-    setDefaultFastModel(s.defaultFastModel ?? "gpt-6-luna");
-    setDefaultReasoningModel(s.defaultReasoningModel ?? "gpt-6.2-sol");
+    setDefaultFastModel(s.defaultFastModel ?? "gemini-3.5-flash-lite");
+    setDefaultReasoningModel(s.defaultReasoningModel ?? "gemini-3.8-flash");
     setSmtpHost(s.smtpHost ?? "");
     setSmtpPort(s.smtpPort ? String(s.smtpPort) : "587");
     setSmtpEncryption(s.smtpEncryption ?? "tls");
@@ -559,8 +660,29 @@ export function CategorizedPlatformSettingsTab(
   const smtpPasswordStatus = secretStatuses?.find((item) => item.key === "SMTP_PASSWORD");
   const openAiKeyStatus = secretStatuses?.find((item) => item.key === "OPENAI_API_KEY");
   const geminiKeyStatus = secretStatuses?.find((item) => item.key === "GEMINI_API_KEY");
-  const selectedFastOption = MODEL_OPTIONS.find((m) => m.id === defaultFastModel);
-  const selectedReasoningOption = MODEL_OPTIONS.find((m) => m.id === defaultReasoningModel);
+  const mergedModelOptions: ClientModelOption[] = (() => {
+    const base = [...MODEL_OPTIONS];
+    const seen = new Set(base.map((m) => m.id));
+    const live = Array.isArray(liveModelsData?.models) ? liveModelsData.models : [];
+    for (const m of live) {
+      if (m?.id && !seen.has(m.id)) {
+        seen.add(m.id);
+        base.push({
+          id: String(m.id),
+          provider: m.provider === "OpenAI" ? "OpenAI" : "Gemini",
+          label: String(m.label || m.id),
+          tier: m.tier === "reasoning" ? "reasoning" : "fast",
+          speedHint: String(m.speedHint || "Live model"),
+          bestFor: String(m.bestFor || "General chat & reasoning"),
+          estCostLabel: String(m.estCostLabel || "API billing"),
+          runtimeActive: true,
+        });
+      }
+    }
+    return base;
+  })();
+  const selectedFastOption = mergedModelOptions.find((m) => m.id === defaultFastModel);
+  const selectedReasoningOption = mergedModelOptions.find((m) => m.id === defaultReasoningModel);
 
   const persistPlatformConfig = async () => {
     const trimmedPort = smtpPort.trim();
@@ -807,7 +929,7 @@ export function CategorizedPlatformSettingsTab(
                             <span className="text-xs font-medium">{defaultFastModel} (saved)</span>
                           </SelectItem>
                         )}
-                        {MODEL_OPTIONS.map((opt) => (
+                        {mergedModelOptions.map((opt) => (
                           <SelectItem key={opt.id} value={opt.id} className="items-start py-2">
                             <div className="flex flex-col gap-0.5 text-left">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -858,7 +980,7 @@ export function CategorizedPlatformSettingsTab(
                             </span>
                           </SelectItem>
                         )}
-                        {MODEL_OPTIONS.map((opt) => (
+                        {mergedModelOptions.map((opt) => (
                           <SelectItem key={opt.id} value={opt.id} className="items-start py-2">
                             <div className="flex flex-col gap-0.5 text-left">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -892,10 +1014,7 @@ export function CategorizedPlatformSettingsTab(
                 <div className="flex items-start gap-2 rounded-lg border bg-muted/20 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
                   <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
                   <span>
-                    Active chat routing runs on OpenAI (
-                    <span className="font-mono text-foreground">gpt-6-luna</span> &amp;{" "}
-                    <span className="font-mono text-foreground">gpt-6.2-sol</span>). Gemini options
-                    are saved as preferences (Gemini is currently active for audio transcription).
+                    Both <strong>Google Gemini</strong> and <strong>OpenAI</strong> are live for chat routing. If a selected Gemini model hits a temporary 404/503 spike, the backend automatically falls back to <span className="font-mono text-foreground">gemini-3.5-flash-lite</span>. You can also switch models directly inside the GIA chat box.
                   </span>
                 </div>
               </CardContent>

@@ -2,6 +2,19 @@
 import { fastapiFetch } from "./store.ts";
 import { UNHANDLED, extractId } from "./rpc-helpers.ts";
 
+function readSelectedModel(explicit: any): string | null {
+  if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+  if (typeof window !== "undefined") {
+    try {
+      const saved = window.localStorage.getItem("fk_selected_ai_model");
+      if (saved && saved.trim()) return saved.trim();
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return null;
+}
+
 export async function dispatchFase4Mutation(
   rpcKey: string,
   args: Record<string, any>,
@@ -156,6 +169,7 @@ export async function dispatchFase4Mutation(
         content: text,
         threadId: args.threadId || null,
         agentId: args.agentId || null,
+        model: readSelectedModel(args.model),
       },
     });
     return null;
@@ -169,6 +183,7 @@ export async function dispatchFase4Mutation(
       body: {
         content: text,
         sessionId: args.sessionId || null,
+        model: readSelectedModel(args.model),
       },
     });
     return res?.sessionId || res?.session_id || null;

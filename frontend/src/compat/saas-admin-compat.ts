@@ -83,8 +83,8 @@ const DEFAULT_SETTINGS = {
   bankAccounts: [] as Array<{ bankName: string; accountNumber: string; accountHolder: string }>,
   supportEmail: "support@flowkestra.app",
   supportWhatsapp: "",
-  defaultFastModel: "gpt-6-luna",
-  defaultReasoningModel: "gpt-6.2-sol",
+  defaultFastModel: "gemini-3.5-flash-lite",
+  defaultReasoningModel: "gemini-3.8-flash",
   smtpHost: "",
   smtpPort: 587,
   smtpEncryption: "tls" as "tls" | "ssl" | "none",
@@ -319,6 +319,9 @@ async function tryRemoteSaasQuery(
     const acc = await fastapiFetch("/saas/admin/access");
     return { isAdmin: Boolean(acc?.isAdmin), email: acc?.email ?? null };
   }
+  if (rpcKey === "ai:listModels") {
+    return fastapiFetch("/ai/models");
+  }
   if (rpcKey === "saas/admin:getSettings") return fastapiFetch("/saas/admin/settings");
   if (rpcKey === "saas/secrets:getSecretStatuses") return fastapiFetch("/saas/admin/secrets");
   if (rpcKey === "saas/admin:listCatalog") return fastapiFetch("/saas/admin/catalog");
@@ -500,6 +503,24 @@ export async function dispatchSaasAdminQuery(
     return { isAdmin: Boolean(access.isAdmin), email: access.email };
   }
 
+  if (rpcKey === "ai:listModels") {
+    const s = getPlatformSettings();
+    return {
+      models: [
+        { id: "gemini-3.5-flash-lite", provider: "Gemini", label: "Gemini 3.5 Flash-Lite", tier: "fast", speedHint: "Fastest response", bestFor: "Everyday chat & workflows", estCostLabel: "Lowest cost" },
+        { id: "gemini-3.5-flash", provider: "Gemini", label: "Gemini 3.5 Flash", tier: "fast", speedHint: "Very fast", bestFor: "Balanced chat & copywriting", estCostLabel: "Low cost" },
+        { id: "gemini-3.8-flash", provider: "Gemini", label: "Gemini 3.8 Flash", tier: "reasoning", speedHint: "Balanced / smart", bestFor: "Strategy & analysis", estCostLabel: "Moderate cost" },
+        { id: "gemini-4-hydrogen", provider: "Gemini", label: "Gemini 4 Hydrogen", tier: "reasoning", speedHint: "Deep reasoning", bestFor: "Complex strategy & audits", estCostLabel: "Moderate-high cost" },
+        { id: "gemini-4-neon", provider: "Gemini", label: "Gemini 4 Neon", tier: "reasoning", speedHint: "High accuracy", bestFor: "Advanced orchestration", estCostLabel: "Higher cost" },
+        { id: "gpt-4o-mini", provider: "OpenAI", label: "GPT-4o Mini", tier: "fast", speedHint: "Fastest OpenAI", bestFor: "Everyday chat & quick drafting", estCostLabel: "Low cost" },
+        { id: "gpt-4o", provider: "OpenAI", label: "GPT-4o", tier: "reasoning", speedHint: "Smart & versatile", bestFor: "Strategy, copy & analysis", estCostLabel: "Moderate-high cost" },
+      ],
+      defaultFastModel: s.defaultFastModel || "gemini-3.5-flash-lite",
+      defaultReasoningModel: s.defaultReasoningModel || "gemini-3.8-flash",
+      geminiConfigured: false,
+      openaiConfigured: false,
+    };
+  }
   if (rpcKey === "saas/admin:getSettings") {
     return getPlatformSettings();
   }
