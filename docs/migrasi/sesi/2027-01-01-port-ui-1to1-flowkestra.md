@@ -35,5 +35,13 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
     - 33 sub-tab interaktif di `/marketing` (termasuk `Campaigns`), `/creative-social`, `/sales-ops`, `/back-office`, dan `/rooms`.
     - 14 link sidebar workspace.
 
+## Putaran Perbaikan Interaktif (Chat Panel Kanan, Notifikasi, Settings, Test Chat)
+- Auto-heal cache `localStorage` lama lewat `normalizeAgent()` (`listWorkspaceAgents`, `findAgentById`) dan `normalizeRoomMessage()` (`rooms:listMessages`), sehingga data lama di browser pengguna tidak lagi memicu `Cannot read properties of undefined (reading 'trim')`.
+- Memperbaiki format pesan `rooms:send` / `rooms:sendMessage` ke `senderType`, `senderName`, `senderColor`, `senderUserId`, `status`.
+- Memperbaiki bentuk data `notifications:getUnreadCount` (`{ count }`), `notifications:listMine`, `action_inbox:getPendingCount` (`byKind`), `action_inbox:listPending` (`{ items, counts, myRole }`), dan `action_inbox:listResolvedHistory` (`{ items, myRole }`), plus `triggers:listByAgent`, `triggers:listRunsByTrigger`, `crm_automations:list`, dan `crm_automations:listRuns`.
+- Melengkapi `workspaces:getBusinessIdentity` dengan seluruh 19 field dari backend (`businessName`, `tagline`, `businessEmail`, `businessWhatsapp`, `billingEmail`, `website`, `address`, `taxId`, `bankDetails`, `signatureName`, `signatureTitle`, `defaultCurrency`, dll).
+- Menyambungkan `test_chat:listSessions`, `test_chat:listMessages`, dan `test_chat:send` lokal lengkap dengan `lastMessageAt` (ISO string) dan `messageCount` sehingga Test Chat Agent tidak mengalami `RangeError: Invalid time value`.
+- Verifikasi Chrome headless (`qa_interactive.js`): **13 / 13 PASS (`failed=0`)**, mencakup cache lama, kirim chat panel kanan, navigasi ke `/settings` & `/meeting` setelah chat, klik lonceng notifikasi Action Inbox, mengetik di Settings Company Defaults, kirim pesan Test Chat Agent, serta tab `/sales-ops?tab=approvals` dan `/sales-ops?tab=automations`.
+
 ## Catatan
 - Logika backend AI/agent, mutasi lanjutan, dan pengiriman pesan/broadcast sungguhan menyusul di tahap backend berikutnya. Balasan GIA di chat panel kanan masih placeholder lokal.

@@ -48,11 +48,66 @@ function asArray(val: any, ...keys: string[]): any[] {
   return [];
 }
 
+function normalizeAgent(raw: any, workspaceId: string): any {
+  const base = defaultGiaAgent(workspaceId);
+  if (!raw || typeof raw !== "object") return base;
+  const isGia = Boolean(raw.isGia || raw.systemRole === "gia" || raw._id === `gia_${workspaceId}`);
+  const roleVal = String(raw.roleTitle || raw.role || (isGia ? "Growth Operations Lead" : "AI Specialist"));
+  return {
+    ...base,
+    ...raw,
+    _id: raw._id || base._id,
+    workspaceId: raw.workspaceId || workspaceId,
+    name: String(raw.name || (isGia ? "GIA" : "Assistant")),
+    role: roleVal,
+    roleTitle: roleVal,
+    systemRole: isGia ? "gia" : raw.systemRole,
+    description: typeof raw.description === "string" ? raw.description : isGia ? base.description : "",
+    instructions: typeof raw.instructions === "string" ? raw.instructions : base.instructions,
+    color: raw.color || (isGia ? "teal" : "blue"),
+    isGia,
+    enabled: raw.enabled !== false,
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    starterPrompts: Array.isArray(raw.starterPrompts) ? raw.starterPrompts : [],
+    duties: Array.isArray(raw.duties) ? raw.duties : [],
+    canDoAlone: Array.isArray(raw.canDoAlone) ? raw.canDoAlone : [],
+    escalateWhen: Array.isArray(raw.escalateWhen) ? raw.escalateWhen : [],
+    skills: Array.isArray(raw.skills) ? raw.skills : [],
+    integrations: Array.isArray(raw.integrations) ? raw.integrations : [],
+    guardrails: Array.isArray(raw.guardrails) ? raw.guardrails : [],
+    traits: {
+      formality: 50,
+      assertiveness: 50,
+      empathy: 50,
+      cadenceTags: [],
+      memory: "",
+      knowledgeBoundaries: "",
+      ...(raw.traits && typeof raw.traits === "object" ? raw.traits : {}),
+    },
+  };
+}
+
+function normalizeRoomMessage(m: any): any {
+  const isAgent = m?.senderType === "agent" || m?.authorType === "agent" || m?.role === "assistant";
+  const isSystem = m?.senderType === "system" || m?.role === "system";
+  return {
+    ...m,
+    _id: m?._id || makeId("msg"),
+    _creationTime: Number(m?._creationTime || Date.now()),
+    senderType: isSystem ? "system" : isAgent ? "agent" : "user",
+    senderName: String(m?.senderName || m?.authorName || (isAgent ? "GIA" : "You")),
+    senderColor: m?.senderColor || (isAgent ? "teal" : undefined),
+    senderUserId: !isAgent && !isSystem ? (m?.senderUserId || "me") : undefined,
+    content: String(m?.content ?? ""),
+    status: m?.status || "done",
+  };
+}
+
 function findAgentById(agentId: string, wsIdHint?: string): any {
   const inferredWs = wsIdHint || (agentId.startsWith("gia_") ? agentId.slice(4) : "");
   if (inferredWs) {
     const found = listWorkspaceAgents(inferredWs).find((a) => a._id === agentId);
-    if (found) return found;
+    if (found) return normalizeAgent(found, inferredWs);
   }
   if (typeof window !== "undefined") {
     try {
@@ -63,7 +118,7 @@ function findAgentById(agentId: string, wsIdHint?: string): any {
         for (const [k, list] of Object.entries(cols)) {
           if (!k.startsWith("agents:") || !Array.isArray(list)) continue;
           const match = list.find((a) => a && a._id === agentId);
-          if (match) return match;
+          if (match) return normalizeAgent(match, k.slice("agents:".length));
         }
       }
     } catch {
@@ -135,7 +190,7 @@ function defaultGiaAgent(workspaceId: string): any {
 }
 
 function listWorkspaceAgents(workspaceId: string): any[] {
-  const saved = getLocalList(`agents:${workspaceId}`);
+  const saved = getLocalList(`agents:${workspaceId}`).map((a) => normalizeAgent(a, workspaceId));
   const hasGia = saved.some((a) => a.isGia || a._id === `gia_${workspaceId}`);
   return hasGia ? saved : [defaultGiaAgent(workspaceId), ...saved];
 }
@@ -329,12 +384,57 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     };
   }
   if (rpcKey === "workspaces:getBusinessIdentity") {
-    const ws = wsId ? await safeGet<any>(`/workspaces/${wsId}`, null) : null;
+    if (!wsId) {
+      return {
+        businessName: "Workspace",
+        name: "Workspace",
+        industry: "",
+        customerType: "b2c",
+        defaultCurrency: "IDR",
+        tagline: "",
+        logoLightStorageId: null,
+        logoLightUrl: "",
+        logoDarkStorageId: null,
+        logoDarkUrl: "",
+        accentColor: "#2563eb",
+        businessEmail: "",
+        businessWhatsapp: "",
+        billingEmail: "",
+        website: "",
+        address: "",
+        taxId: "",
+        bankDetails: "",
+        signatureName: "",
+        signatureTitle: "Sales & Operations",
+      };
+    }
+    const [ws, settings, brandKit, crmSettings] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}`, null),
+      safeGet<any>(`/workspaces/${wsId}/settings`, null),
+      safeGet<any>(`/workspaces/${wsId}/brand-kit`, null),
+      safeGet<any>(`/workspaces/${wsId}/crm/settings`, null),
+    ]);
     return {
+      businessName: ws?.name || "Workspace",
       name: ws?.name || "Workspace",
       industry: ws?.industry || "",
       customerType: ws?.customer_type || "b2c",
-      description: "",
+      defaultCurrency: crmSettings?.default_currency || "IDR",
+      tagline: brandKit?.tagline || "",
+      logoLightStorageId: null,
+      logoLightUrl: brandKit?.logo_light_url || brandKit?.logo_url || "",
+      logoDarkStorageId: null,
+      logoDarkUrl: brandKit?.logo_dark_url || "",
+      accentColor: brandKit?.accent_color || "#2563eb",
+      businessEmail: brandKit?.email || "",
+      businessWhatsapp: settings?.business_whatsapp || brandKit?.phone || "",
+      billingEmail: settings?.billing_email || "",
+      website: brandKit?.website || "",
+      address: brandKit?.address || "",
+      taxId: brandKit?.tax_id || "",
+      bankDetails: brandKit?.bank_details || "",
+      signatureName: brandKit?.signature_name || "",
+      signatureTitle: brandKit?.signature_title || "Sales & Operations",
     };
   }
 
@@ -750,12 +850,12 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     if (!raw || typeof raw !== "object") return fallbackPack;
     return { ...fallbackPack, ...toDoc(raw) };
   }
-  if (rpcKey === "notifications:list" && wsId) {
+  if ((rpcKey === "notifications:list" || rpcKey === "notifications:listMine") && wsId) {
     return asArray(await safeGet<any>(`/workspaces/${wsId}/notifications`, [])).map(toDoc);
   }
   if (rpcKey === "notifications:getUnreadCount" && wsId) {
     const r = await safeGet<any>(`/workspaces/${wsId}/notifications/unread-count`, { count: 0 });
-    return typeof r === "number" ? r : r?.count ?? 0;
+    return { count: typeof r === "number" ? r : Number(r?.count ?? 0) };
   }
 
   // ---------------- Fase 2: Marketing, Creative, Documents, Approvals ----------------
@@ -890,15 +990,56 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "action_inbox:getPendingCount" && wsId) {
     const rows = asArray(await safeGet<any>(`/workspaces/${wsId}/approvals`, []));
     const pending = rows.filter((a) => a.status === "pending").length;
-    return { total: pending, salesOpsTotal: pending, backOfficeTotal: 0, approvals: pending, handoffs: 0 };
+    return {
+      total: pending,
+      salesOpsTotal: pending,
+      backOfficeTotal: 0,
+      approvals: pending,
+      handoffs: 0,
+      byKind: {
+        human_handoff: 0,
+        document_approval: pending,
+        automation_proposal: 0,
+        stage_suggestion: 0,
+        trigger_proposal: 0,
+        brain_promotion: 0,
+      },
+    };
   }
   if (rpcKey === "action_inbox:listPending" && wsId) {
     const rows = asArray(await safeGet<any>(`/workspaces/${wsId}/approvals`, []));
-    return rows.filter((a) => a.status === "pending").map(toDoc);
+    const items = rows
+      .filter((a) => a.status === "pending")
+      .map((a) => {
+        const d = toDoc(a);
+        return {
+          ...d,
+          sourceKind: d.sourceKind || "document_approval",
+          title: d.title || "Approval Request",
+          summary: d.summary || "",
+          createdAt: d.createdAt || new Date().toISOString(),
+        };
+      });
+    return {
+      items,
+      counts: {
+        total: items.length,
+        byKind: {
+          human_handoff: 0,
+          document_approval: items.length,
+          automation_proposal: 0,
+          stage_suggestion: 0,
+          trigger_proposal: 0,
+          brain_promotion: 0,
+        },
+      },
+      myRole: "owner",
+    };
   }
   if (rpcKey === "action_inbox:listResolvedHistory" && wsId) {
     const rows = asArray(await safeGet<any>(`/workspaces/${wsId}/approvals`, []));
-    return rows.filter((a) => a.status !== "pending").map(toDoc);
+    const items = rows.filter((a) => a.status !== "pending").map(toDoc);
+    return { items, myRole: "owner" };
   }
   if (rpcKey === "strategy_report:getReport") {
     return { report: null, foundationStats: { liveCount: 0, draftingCount: 0, totalCount: 9 } };
@@ -1220,7 +1361,20 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
   if (rpcKey === "facilitator:getDesktopLinkState") {
     return { facilitatorMode: false, token: null, hasUnread: false, latestBriefAt: null };
   }
-  if (rpcKey === "test_chat:listSessions" || rpcKey === "test_chat:listMessages" || rpcKey === "whatsapp_insights:listChatReports" || rpcKey === "auto_improve:listImprovements" || rpcKey === "handoffs:listTargetWorkspaces") {
+  if (rpcKey === "test_chat:listSessions") {
+    return getLocalList(`test_sessions:${args.agentId || "gia"}`).map((s: any) => ({
+      ...s,
+      lastMessageAt: s.lastMessageAt || new Date(Number(s.updatedAt || s._creationTime || Date.now())).toISOString(),
+      messageCount: Number(s.messageCount ?? 0),
+    }));
+  }
+  if (rpcKey === "test_chat:listMessages") {
+    return args.sessionId ? getLocalList(`test_messages:${args.sessionId}`) : [];
+  }
+  if (rpcKey === "triggers:listByAgent" || rpcKey === "triggers:listRunsByTrigger" || rpcKey === "crm_automations:list" || rpcKey === "crm_automations:listRuns") {
+    return [];
+  }
+  if (rpcKey === "whatsapp_insights:listChatReports" || rpcKey === "auto_improve:listImprovements" || rpcKey === "handoffs:listTargetWorkspaces") {
     return [];
   }
   if (rpcKey === "builder_gaps:list") {
@@ -1351,7 +1505,7 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return { members: [], humans: [], agents: wsId ? listWorkspaceAgents(wsId) : [], rooms: wsId ? getLocalList(`rooms:${wsId}`) : [] };
   }
   if (rpcKey === "rooms:listMessages") {
-    return getLocalList(`messages:${args.threadId || args.roomId}`);
+    return getLocalList(`messages:${args.threadId || args.roomId}`).map(normalizeRoomMessage);
   }
   if (rpcKey === "auto_improve:getSettings") return { enabled: false, autoApprove: false };
   if (rpcKey === "auto_improve:getSignalSummary") return { totalSignals: 0, flagged: 0, resolved: 0 };
@@ -1538,13 +1692,86 @@ export async function dispatchMutation(rpcKey: string, args: Record<string, any>
     notify();
     return id;
   }
+  if (rpcKey === "test_chat:send") {
+    const agentId = String(args.agentId || "gia");
+    const text = String(args.content ?? "");
+    const now = Date.now();
+    let sid = args.sessionId ? String(args.sessionId) : "";
+    const sessions = getLocalList(`test_sessions:${agentId}`);
+    if (!sid) {
+      sid = makeId("tsess");
+      sessions.unshift({
+        _id: sid,
+        _creationTime: now,
+        agentId,
+        title: text.slice(0, 48) || "Test chat",
+        lastMessageAt: new Date(now).toISOString(),
+        messageCount: 2,
+        updatedAt: now,
+      });
+      setLocalList(`test_sessions:${agentId}`, sessions);
+    } else {
+      const idx = sessions.findIndex((s: any) => s._id === sid);
+      if (idx >= 0) {
+        sessions[idx] = {
+          ...sessions[idx],
+          lastMessageAt: new Date(now).toISOString(),
+          messageCount: Number(sessions[idx].messageCount ?? 0) + 2,
+          updatedAt: now,
+        };
+        setLocalList(`test_sessions:${agentId}`, sessions);
+      }
+    }
+    const msgs = getLocalList(`test_messages:${sid}`);
+    msgs.push({
+      _id: makeId("tmsg"),
+      _creationTime: now,
+      sessionId: sid,
+      role: "user",
+      content: text,
+      status: "done",
+    });
+    msgs.push({
+      _id: makeId("tmsg"),
+      _creationTime: now + 1,
+      sessionId: sid,
+      role: "assistant",
+      content: "Noted. Backend logic for live AI replies is not connected yet in this build.",
+      status: "done",
+    });
+    setLocalList(`test_messages:${sid}`, msgs);
+    notify();
+    return sid;
+  }
   if (rpcKey === "rooms:send" || rpcKey === "rooms:sendMessage") {
     const key = `messages:${args.threadId || args.roomId}`;
     const list = getLocalList(key);
     const text = String(args.content ?? args.text ?? args.message ?? "");
     const now = Date.now();
-    list.push({ _id: makeId("msg"), _creationTime: now, roomId: args.roomId, threadId: args.threadId, role: "user", authorType: "user", content: text, createdAt: new Date(now).toISOString() });
-    list.push({ _id: makeId("msg"), _creationTime: now + 1, roomId: args.roomId, threadId: args.threadId, role: "assistant", authorType: "agent", authorName: "GIA", content: "Noted. Backend logic for GIA replies is not connected yet in this build.", createdAt: new Date(now + 1).toISOString() });
+    list.push({
+      _id: makeId("msg"),
+      _creationTime: now,
+      roomId: args.roomId,
+      threadId: args.threadId,
+      senderType: "user",
+      senderName: "You",
+      senderUserId: "me",
+      content: text,
+      status: "done",
+      createdAt: new Date(now).toISOString(),
+    });
+    list.push({
+      _id: makeId("msg"),
+      _creationTime: now + 1,
+      roomId: args.roomId,
+      threadId: args.threadId,
+      senderType: "agent",
+      senderName: "GIA",
+      senderColor: "teal",
+      content: "Noted. Backend logic for GIA replies is not connected yet in this build.",
+      status: "done",
+      createdAt: new Date(now + 1).toISOString(),
+    });
     setLocalList(key, list);
     notify();
     return null;
