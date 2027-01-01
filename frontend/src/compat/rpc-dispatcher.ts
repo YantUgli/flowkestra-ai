@@ -10,6 +10,8 @@ import {
   getLocalKv,
   getLocalList,
   getToken,
+  isFallbackEligibleError,
+  isLocalToken,
   makeId,
   notify,
   setLocalKv,
@@ -19,6 +21,7 @@ import { UNHANDLED, asArray, safeGet, toDoc } from "./rpc-helpers.ts";
 import { dispatchFase1Mutation } from "./mutations-fase1.ts";
 import { dispatchFase2Mutation } from "./mutations-fase2.ts";
 import { dispatchFase3Mutation } from "./mutations-fase3.ts";
+import { dispatchLocalFallbackMutation, dispatchLocalFallbackQuery } from "./local-fallback.ts";
 
 function normalizeAgent(raw: any, workspaceId: string): any {
   const base = defaultGiaAgent(workspaceId);
@@ -245,6 +248,11 @@ function mapUser(row: any): any {
 
 export async function dispatchQuery(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
+
+  if (isLocalToken(getToken())) {
+    const localRes = dispatchLocalFallbackQuery(rpcKey, args);
+    if (localRes !== UNHANDLED) return localRes;
+  }
 
   // ---------------- Public Auth / SaaS Config ----------------
   if (rpcKey === "saas/admin:getPublicAuthConfig") {
@@ -1538,21 +1546,41 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
 export async function dispatchMutation(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
 
-  // ---------------- FastAPI Fase 1, 2, 3 Bridges ----------------
-  const f1 = await dispatchFase1Mutation(rpcKey, args);
-  if (f1 !== UNHANDLED) {
-    notify();
-    return f1;
-  }
-  const f2 = await dispatchFase2Mutation(rpcKey, args);
-  if (f2 !== UNHANDLED) {
-    notify();
-    return f2;
-  }
-  const f3 = await dispatchFase3Mutation(rpcKey, args);
-  if (f3 !== UNHANDLED) {
-    notify();
-    return f3;
+  // ---------------- Local Fallback Mode (when backend lacks v2 API) ----------------
+  if (isLocalToken(getToken())) {
+    const localRes = dispatchLocalFallbackMutation(rpcKey, args);
+    if (localRes !== UNHANDLED) {
+      notify();
+      return localRes;
+    }
+  } else {
+    // ---------------- FastAPI Fase 1, 2, 3 Bridges ----------------
+    try {
+      const f1 = await dispatchFase1Mutation(rpcKey, args);
+      if (f1 !== UNHANDLED) {
+        notify();
+        return f1;
+      }
+      const f2 = await dispatchFase2Mutation(rpcKey, args);
+      if (f2 !== UNHANDLED) {
+        notify();
+        return f2;
+      }
+      const f3 = await dispatchFase3Mutation(rpcKey, args);
+      if (f3 !== UNHANDLED) {
+        notify();
+        return f3;
+      }
+    } catch (err) {
+      if (isFallbackEligibleError(err)) {
+        const localRes = dispatchLocalFallbackMutation(rpcKey, args);
+        if (localRes !== UNHANDLED) {
+          notify();
+          return localRes;
+        }
+      }
+      throw err;
+    }
   }
 
   // ---------------- Fase 4 & 5 Local Reactive Mutations ----------------
@@ -1613,7 +1641,7 @@ export async function dispatchMutation(rpcKey: string, args: Record<string, any>
     return true;
   }
   if (rpcKey === "rooms:setArchived" && args.roomId) {
-    const existing = getLocalKv(`room_obj:${args.roomId}`, null);
+    const existing = getLocalKv<any>(`room_obj:${args.roomId}`, null);
     const targetWs = existing?.workspaceId || wsId;
     if (targetWs) {
       const list = getLocalList(`rooms:${targetWs}`);
@@ -1629,7 +1657,7 @@ export async function dispatchMutation(rpcKey: string, args: Record<string, any>
     return true;
   }
   if (rpcKey === "rooms:remove" && args.roomId) {
-    const existing = getLocalKv(`room_obj:${args.roomId}`, null);
+    const existing = getLocalKv<any>(`room_obj:${args.roomId}`, null);
     const targetWs = existing?.workspaceId || wsId;
     if (targetWs) {
       setLocalList(`rooms:${targetWs}`, getLocalList(`rooms:${targetWs}`).filter((r) => r._id !== args.roomId));

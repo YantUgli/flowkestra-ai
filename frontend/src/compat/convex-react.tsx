@@ -2,7 +2,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { dispatchAction, dispatchMutation, dispatchQuery } from "./rpc-dispatcher.ts";
-import { fastapiFetch, getToken, getVersion, notify, setToken, subscribe } from "./store.ts";
+import { getLocalCurrentUser } from "./local-fallback.ts";
+import { fastapiFetch, getToken, getVersion, isFallbackEligibleError, isLocalToken, notify, setToken, subscribe } from "./store.ts";
 
 export interface AuthState {
   isAuthenticated: boolean;
@@ -64,12 +65,21 @@ function CompatAuthLoader({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
       return;
     }
+    if (isLocalToken(token)) {
+      setUser(getLocalCurrentUser());
+      setIsLoading(false);
+      return;
+    }
     try {
       const me = await fastapiFetch<any>("/users/me");
       setUser(me);
-    } catch {
-      setToken(null);
-      setUser(null);
+    } catch (err) {
+      if (isFallbackEligibleError(err) && getLocalCurrentUser()) {
+        setUser(getLocalCurrentUser());
+      } else {
+        setToken(null);
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }

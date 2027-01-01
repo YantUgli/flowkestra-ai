@@ -3,6 +3,19 @@ type Listener = () => void;
 
 const TOKEN_KEY = "fk_v2_token";
 const LOCAL_STATE_KEY = "fk_v2_ui_compat_state_v1";
+export const LOCAL_TOKEN_PREFIX = "fk_local_";
+
+export function isLocalToken(token: string | null): boolean {
+  return Boolean(token && token.startsWith(LOCAL_TOKEN_PREFIX));
+}
+
+export function isFallbackEligibleError(err: any): boolean {
+  if (!err) return true;
+  if (err.isLocalMode === true) return true;
+  const status = err.status;
+  if (status === undefined || status === null) return true;
+  return status === 404 || status === 405 || status === 502 || status === 503;
+}
 
 let version = 0;
 const listeners = new Set<Listener>();
@@ -65,6 +78,12 @@ export async function fastapiFetch<T = any>(
   }
   if (auth) {
     const token = getToken();
+    if (isLocalToken(token)) {
+      const err: any = new Error("Running in local fallback mode");
+      err.status = 404;
+      err.isLocalMode = true;
+      throw err;
+    }
     if (token) headers.Authorization = `Bearer ${token}`;
   }
   const res = await fetch(`${getApiBase()}/api/v1${path}`, {

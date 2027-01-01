@@ -5,14 +5,10 @@ const compatDir = path.resolve(process.cwd(), "src/compat");
 const convexSharedDir = path.resolve(process.cwd(), "src/convex-shared");
 
 const nextConfig: NextConfig = {
-  agentRules: false,
   images: { unoptimized: true },
   typescript: {
     // Allow rapid 1:1 port while Fase 4-5 backend endpoints use typed compat adapters
     ignoreBuildErrors: true,
-  },
-  experimental: {
-    agentUpgrade: false,
   },
   turbopack: {
     resolveAlias: {

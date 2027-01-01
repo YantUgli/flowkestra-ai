@@ -2,7 +2,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useCallback, useContext } from "react";
 import { CompatAuthContext, ConvexProvider, type ConvexReactClient } from "./convex-react.tsx";
-import { fastapiFetch, notify, setToken } from "./store.ts";
+import { clearLocalAuth, localSignIn, localSignUp } from "./local-fallback.ts";
+import { fastapiFetch, getToken, isFallbackEligibleError, isLocalToken, notify, setToken } from "./store.ts";
 
 export function ConvexAuthProvider({
   client,
@@ -48,31 +49,55 @@ export function useAuthActions() {
         throw new Error("Reset password email belum aktif di backend lokal.");
       }
       if (flow === "signUp") {
-        const res = await fastapiFetch<any>("/auth/register", {
-          method: "POST",
-          auth: false,
-          body: {
-            name: data.name || data.email?.split("@")[0] || "Owner",
+        let token: string;
+        try {
+          const res = await fastapiFetch<any>("/auth/register", {
+            method: "POST",
+            auth: false,
+            body: {
+              name: data.name || data.email?.split("@")[0] || "Owner",
+              email: data.email,
+              password: data.password,
+              workspace_name: data.workspaceName || `${data.name || "My"} Workspace`,
+            },
+          });
+          token = res.token;
+        } catch (err) {
+          if (!isFallbackEligibleError(err)) throw err;
+          const res = localSignUp({
+            name: data.name,
             email: data.email,
             password: data.password,
-            workspace_name: data.workspaceName || `${data.name || "My"} Workspace`,
-          },
-        });
-        setToken(res.token);
+            workspaceName: data.workspaceName,
+          });
+          token = res.token;
+        }
+        setToken(token);
         await refreshAuth();
         notify();
         return { signingIn: true };
       }
       // signIn
-      const res = await fastapiFetch<any>("/auth/login", {
-        method: "POST",
-        auth: false,
-        body: {
+      let token: string;
+      try {
+        const res = await fastapiFetch<any>("/auth/login", {
+          method: "POST",
+          auth: false,
+          body: {
+            email: data.email,
+            password: data.password,
+          },
+        });
+        token = res.token;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+        const res = localSignIn({
           email: data.email,
           password: data.password,
-        },
-      });
-      setToken(res.token);
+        });
+        token = res.token;
+      }
+      setToken(token);
       await refreshAuth();
       notify();
       return { signingIn: true };
@@ -81,11 +106,14 @@ export function useAuthActions() {
   );
 
   const signOut = useCallback(async () => {
-    try {
-      await fastapiFetch("/auth/logout", { method: "POST" });
-    } catch {
-      // Clear local session regardless
+    if (!isLocalToken(getToken())) {
+      try {
+        await fastapiFetch("/auth/logout", { method: "POST" });
+      } catch {
+        // Clear local session regardless
+      }
     }
+    clearLocalAuth();
     setToken(null);
     await refreshAuth();
     notify();
