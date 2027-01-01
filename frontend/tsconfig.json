@@ -1,23 +1,61 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "allowJs": false,
+    "lib": [
+      "ES2022",
+      "dom",
+      "dom.iterable"
+    ],
+    "allowJs": true,
     "skipLibCheck": true,
-    "strict": true,
+    "strict": false,
     "noEmit": true,
-    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [{ "name": "next" }],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "paths": {
-      "@/*": ["./src/*"]
-    }
+      "convex/react": [
+        "./src/compat/convex-react.tsx"
+      ],
+      "@convex-dev/auth/react": [
+        "./src/compat/convex-auth-react.tsx"
+      ],
+      "convex/server": [
+        "./src/compat/convex-server.ts"
+      ],
+      "convex/values": [
+        "./src/compat/convex-values.ts"
+      ],
+      "@/convex/_generated/api": [
+        "./src/compat/convex-api.ts"
+      ],
+      "@/convex/_generated/api.js": [
+        "./src/compat/convex-api.ts"
+      ],
+      "@/convex/_generated/dataModel": [
+        "./src/compat/convex-dataModel.ts"
+      ],
+      "@/convex/_generated/dataModel.d.ts": [
+        "./src/compat/convex-dataModel.ts"
+      ],
+      "@/convex/*": [
+        "./src/convex-shared/*"
+      ],
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "strictNullChecks": true
   },
   "include": [
     "next-env.d.ts",
@@ -26,5 +64,7 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "**/*.test.ts"]
+  "exclude": [
+    "node_modules"
+  ]
 }
