@@ -4,6 +4,7 @@ from collections.abc import Generator
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 from app.db.base import Base
@@ -23,15 +24,22 @@ def _normalize_database_url(database_url: str) -> str:
 def _build_engine(database_url: str) -> Engine:
     norm_url = _normalize_database_url(database_url)
     is_sqlite = norm_url.startswith("sqlite")
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    eng = create_engine(norm_url, connect_args=connect_args, future=True)
     if is_sqlite:
+        eng = create_engine(
+            norm_url,
+            connect_args={"check_same_thread": False},
+            future=True,
+        )
         @event.listens_for(eng, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record):  # type: ignore[no-untyped-def]
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
-    return eng
+        return eng
+    kwargs: dict = {"pool_pre_ping": True, "future": True}
+    if os.environ.get("VERCEL"):
+        kwargs["poolclass"] = NullPool
+    return create_engine(norm_url, **kwargs)
 
 
 settings = get_settings()
