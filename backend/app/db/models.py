@@ -14,6 +14,7 @@ Matches source Convex schemas verbatim:
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Float,
@@ -48,9 +49,9 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     image: Mapped[str | None] = mapped_column(String(500), nullable=True)
     email: Mapped[str | None] = mapped_column(String(160), nullable=True, index=True)
-    email_verification_time: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    email_verification_time: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     phone: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
-    phone_verification_time: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    phone_verification_time: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     is_anonymous: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     token_identifier: Mapped[str | None] = mapped_column(String(200), nullable=True, unique=True)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now_iso)
@@ -77,7 +78,7 @@ class AuthSession(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
-    expires_at: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), default=utc_now_iso)
 
 
@@ -89,8 +90,8 @@ class AuthVerificationCode(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     email: Mapped[str] = mapped_column(String(160), nullable=False)
     code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
-    expires_at: Mapped[int] = mapped_column(Integer, nullable=False)
-    used_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    used_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 # ---------------------------------------------------------------------------
@@ -138,7 +139,7 @@ class WorkspaceMember(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     phone_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    last_seen_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_seen_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class WorkspaceInvite(Base):
@@ -188,7 +189,7 @@ class UserSetting(Base):
     adapt_to_personal_style: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=True)
     pending_email: Mapped[str | None] = mapped_column(String(160), nullable=True)
     pending_email_code_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    pending_email_expires_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pending_email_expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class WorkspaceSetting(Base):
@@ -553,5 +554,5 @@ class Notification(Base):
     agent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     trigger_run_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    read_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[int] = mapped_column(Integer, default=utc_now_ms, nullable=False)
+    read_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=utc_now_ms, nullable=False)

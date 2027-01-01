@@ -7,6 +7,7 @@ Matches source Convex schemas verbatim:
 - convex/schema/discovery.ts (1 table)
 """
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Float,
@@ -381,7 +382,7 @@ class StrategyTemplate(Base):
     cycle_stage: Mapped[str] = mapped_column(String(24), nullable=False, default="strategy")
     scope: Mapped[str] = mapped_column(String(16), nullable=False, default="company")
     schedule: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
-    next_run_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_run_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     last_run_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_built_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
