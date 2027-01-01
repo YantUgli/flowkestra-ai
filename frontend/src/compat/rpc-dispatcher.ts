@@ -20,6 +20,7 @@ import { UNHANDLED, asArray, safeGet, toDoc } from "./rpc-helpers.ts";
 import { dispatchFase1Mutation } from "./mutations-fase1.ts";
 import { dispatchFase2Mutation } from "./mutations-fase2.ts";
 import { dispatchFase3Mutation } from "./mutations-fase3.ts";
+import { dispatchFase4Mutation } from "./mutations-fase4.ts";
 import { dispatchLocalFallbackMutation, dispatchLocalFallbackQuery } from "./local-fallback.ts";
 import { dispatchSaasAdminMutation, dispatchSaasAdminQuery } from "./saas-admin-compat.ts";
 
@@ -1158,9 +1159,26 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
 
   // ---------------- Fase 4 & 5 UI Parity Defaults (Reactive Local Store) ----------------
   if (rpcKey === "agents:list" || rpcKey === "agents:listByProjectRoom") {
-    return wsId ? listWorkspaceAgents(wsId) : [];
+    if (!wsId) return [];
+    if (!isLocalToken(getToken())) {
+      try {
+        const rows = await fastapiFetch<any[]>(`/workspaces/${wsId}/agents`);
+        if (Array.isArray(rows)) return rows.map((a) => normalizeAgent(a, wsId));
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
+    return listWorkspaceAgents(wsId);
   }
   if (rpcKey === "agents:get") {
+    if (args.agentId && !isLocalToken(getToken())) {
+      try {
+        const row = await fastapiFetch<any>(`/agents/${encodeURIComponent(String(args.agentId))}`);
+        if (row) return normalizeAgent(row, row.workspaceId || wsId);
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     if (args.agentId) {
       return findAgentById(String(args.agentId), wsId);
     }
@@ -1280,9 +1298,26 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return { totalOpen: 0, allHealthy: true, openItems: [], items: [], summary: "", generatedAt: Date.now() };
   }
   if (rpcKey === "rooms:list" || rpcKey === "projects:list") {
-    return wsId ? getLocalList(`rooms:${wsId}`) : [];
+    if (!wsId) return [];
+    if (!isLocalToken(getToken())) {
+      try {
+        const rows = await fastapiFetch<any[]>(`/workspaces/${wsId}/rooms`);
+        if (Array.isArray(rows)) return rows;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
+    return getLocalList(`rooms:${wsId}`);
   }
   if (rpcKey === "rooms:get" && args.roomId) {
+    if (!isLocalToken(getToken())) {
+      try {
+        const room = await fastapiFetch<any>(`/rooms/${encodeURIComponent(String(args.roomId))}`);
+        if (room) return room;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     const found =
       getLocalList(`rooms:${wsId}`).find((r) => r._id === args.roomId) ||
       getLocalKv(`room_obj:${args.roomId}`, null);
@@ -1295,6 +1330,14 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     };
   }
   if (rpcKey === "projects:listThreads") {
+    if (args.roomId && !isLocalToken(getToken())) {
+      try {
+        const rows = await fastapiFetch<any[]>(`/rooms/${encodeURIComponent(String(args.roomId))}/threads`);
+        if (Array.isArray(rows)) return rows;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     const key = `threads:${args.roomId || wsId}`;
     return getLocalList(key);
   }
@@ -1334,6 +1377,14 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return { facilitatorMode: false, token: null, hasUnread: false, latestBriefAt: null };
   }
   if (rpcKey === "test_chat:listSessions") {
+    if (args.agentId && !isLocalToken(getToken())) {
+      try {
+        const rows = await fastapiFetch<any[]>(`/agents/${encodeURIComponent(String(args.agentId))}/test-sessions`);
+        if (Array.isArray(rows)) return rows;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     return getLocalList(`test_sessions:${args.agentId || "gia"}`).map((s: any) => ({
       ...s,
       lastMessageAt: s.lastMessageAt || new Date(Number(s.updatedAt || s._creationTime || Date.now())).toISOString(),
@@ -1341,6 +1392,14 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     }));
   }
   if (rpcKey === "test_chat:listMessages") {
+    if (args.sessionId && !isLocalToken(getToken())) {
+      try {
+        const rows = await fastapiFetch<any[]>(`/test-sessions/${encodeURIComponent(String(args.sessionId))}/messages`);
+        if (Array.isArray(rows)) return rows;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     return args.sessionId ? getLocalList(`test_messages:${args.sessionId}`) : [];
   }
   if (rpcKey === "triggers:listByAgent" || rpcKey === "triggers:listRunsByTrigger" || rpcKey === "crm_automations:list" || rpcKey === "crm_automations:listRuns") {
@@ -1390,6 +1449,14 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     };
   }
   if (rpcKey === "channels:listWorkspaceChannels") {
+    if (wsId && !isLocalToken(getToken())) {
+      try {
+        const res = await fastapiFetch<any>(`/workspaces/${wsId}/channels`);
+        if (res && Array.isArray(res.channels)) return res;
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     const channels = wsId ? getLocalList(`channels:${wsId}`) : [];
     return {
       myRole: "owner",
@@ -1473,6 +1540,15 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     return { members: [], humans: [], agents: wsId ? listWorkspaceAgents(wsId) : [], rooms: wsId ? getLocalList(`rooms:${wsId}`) : [] };
   }
   if (rpcKey === "rooms:listMessages") {
+    if (args.roomId && !isLocalToken(getToken())) {
+      try {
+        const q = args.threadId ? `?thread_id=${encodeURIComponent(String(args.threadId))}` : "";
+        const rows = await fastapiFetch<any[]>(`/rooms/${encodeURIComponent(String(args.roomId))}/messages${q}`);
+        if (Array.isArray(rows)) return rows.map(normalizeRoomMessage);
+      } catch (err) {
+        if (!isFallbackEligibleError(err)) throw err;
+      }
+    }
     return getLocalList(`messages:${args.threadId || args.roomId}`).map(normalizeRoomMessage);
   }
   if (rpcKey === "auto_improve:getSettings") return { enabled: false, autoApprove: false };
@@ -1523,6 +1599,11 @@ export async function dispatchMutation(rpcKey: string, args: Record<string, any>
       if (f3 !== UNHANDLED) {
         notify();
         return f3;
+      }
+      const f4 = await dispatchFase4Mutation(rpcKey, args);
+      if (f4 !== UNHANDLED) {
+        notify();
+        return f4;
       }
     } catch (err) {
       if (isFallbackEligibleError(err)) {
