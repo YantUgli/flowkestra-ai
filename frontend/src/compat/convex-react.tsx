@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { dispatchAction, dispatchMutation, dispatchQuery } from "./rpc-dispatcher.ts";
-import { getLocalCurrentUser } from "./local-fallback.ts";
+import { clearLocalAuth, getLocalCurrentUser } from "./local-fallback.ts";
 import { fastapiFetch, getToken, getVersion, isFallbackEligibleError, isLocalToken, notify, setToken, subscribe } from "./store.ts";
 
 export interface AuthState {
@@ -66,6 +66,17 @@ function CompatAuthLoader({ children }: { children: React.ReactNode }) {
       return;
     }
     if (isLocalToken(token)) {
+      try {
+        await fastapiFetch("/saas/public-auth-config", { auth: false });
+        // Live FastAPI v2 backend is online: evict stale offline fallback session.
+        clearLocalAuth();
+        setToken(null);
+        setUser(null);
+        setIsLoading(false);
+        return;
+      } catch {
+        // Backend genuinely unavailable; keep local fallback session active.
+      }
       setUser(getLocalCurrentUser());
       setIsLoading(false);
       return;
