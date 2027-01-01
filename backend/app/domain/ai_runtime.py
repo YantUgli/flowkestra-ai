@@ -1,4 +1,6 @@
 """Live server-side AI runtime supporting Google Gemini & OpenAI with dynamic model selection."""
+import json
+import re
 import time
 from typing import Any
 
@@ -11,30 +13,32 @@ from app.db.models_fase2 import CompanyBrandKit
 from app.db.models_fase4_5 import Agent, SaasPlatformSettings
 from app.domain.secret_vault import get_decrypted_secret
 
-DEFAULT_FAST_MODEL = "gemini-3.5-flash-lite"
-DEFAULT_REASONING_MODEL = "gemini-3.8-flash"
+DEFAULT_FAST_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_REASONING_MODEL = "gemini-3.5-flash-lite"
 
 CURATED_AI_MODELS: list[dict[str, Any]] = [
-    {"id": "gemini-3.5-flash-lite", "provider": "Gemini", "label": "Gemini 3.5 Flash-Lite", "tier": "fast", "speedHint": "Fastest response", "bestFor": "Everyday chat, support replies & workflows", "estCostLabel": "Lowest cost"},
-    {"id": "gemini-3.5-flash", "provider": "Gemini", "label": "Gemini 3.5 Flash", "tier": "fast", "speedHint": "Very fast", "bestFor": "Balanced chat, copywriting & planning", "estCostLabel": "Low cost"},
-    {"id": "gemini-3.6-flash", "provider": "Gemini", "label": "Gemini 3.6 Flash", "tier": "fast", "speedHint": "Fast", "bestFor": "Campaign ideation & CRM follow-ups", "estCostLabel": "Low cost"},
-    {"id": "gemini-3.7-flash", "provider": "Gemini", "label": "Gemini 3.7 Flash", "tier": "fast", "speedHint": "Fast", "bestFor": "Multi-step planning & structured briefs", "estCostLabel": "Low-moderate cost"},
+    {"id": "gemini-3.1-flash-lite", "provider": "Gemini", "label": "Gemini 3.1 Flash-Lite", "tier": "fast", "speedHint": "Fastest response (~0.4s)", "bestFor": "Everyday chat, support replies & workflows", "estCostLabel": "Lowest cost"},
+    {"id": "gemini-3.5-flash-lite", "provider": "Gemini", "label": "Gemini 3.5 Flash-Lite", "tier": "fast", "speedHint": "Very fast (~0.7s)", "bestFor": "Balanced chat, copywriting & planning", "estCostLabel": "Lowest cost"},
+    {"id": "gemini-flash-lite-latest", "provider": "Gemini", "label": "Gemini Flash-Lite Latest", "tier": "fast", "speedHint": "Always latest lite", "bestFor": "Auto-updated fastest Gemini", "estCostLabel": "Lowest cost"},
+    {"id": "gemini-3-flash-preview", "provider": "Gemini", "label": "Gemini 3 Flash Preview", "tier": "fast", "speedHint": "Fast preview (~1.7s)", "bestFor": "Campaign ideation & CRM follow-ups", "estCostLabel": "Low cost"},
+    {"id": "gemini-3.5-flash", "provider": "Gemini", "label": "Gemini 3.5 Flash", "tier": "fast", "speedHint": "Fast balanced", "bestFor": "Balanced chat, copywriting & planning", "estCostLabel": "Low cost"},
     {"id": "gemini-3.8-flash", "provider": "Gemini", "label": "Gemini 3.8 Flash", "tier": "reasoning", "speedHint": "Balanced / smart", "bestFor": "Strategy, analysis & deep content drafts", "estCostLabel": "Moderate cost"},
     {"id": "gemini-4-hydrogen", "provider": "Gemini", "label": "Gemini 4 Hydrogen", "tier": "reasoning", "speedHint": "Deep reasoning", "bestFor": "Complex business strategy & audits", "estCostLabel": "Moderate-high cost"},
-    {"id": "gemini-4-neon", "provider": "Gemini", "label": "Gemini 4 Neon", "tier": "reasoning", "speedHint": "High accuracy", "bestFor": "Advanced orchestration & analysis", "estCostLabel": "Higher cost"},
-    {"id": "gemini-4-carbon", "provider": "Gemini", "label": "Gemini 4 Carbon", "tier": "reasoning", "speedHint": "Deep reasoning", "bestFor": "Long-horizon planning & review", "estCostLabel": "Higher cost"},
-    {"id": "gemini-4-argon", "provider": "Gemini", "label": "Gemini 4 Argon", "tier": "reasoning", "speedHint": "Reasoning", "bestFor": "Heavy analytical tasks", "estCostLabel": "Higher cost"},
-    {"id": "gemini-3-flash-preview", "provider": "Gemini", "label": "Gemini 3 Flash Preview", "tier": "fast", "speedHint": "Fast preview", "bestFor": "Preview flash reasoning", "estCostLabel": "Low cost"},
-    {"id": "gemini-3.1-pro-preview", "provider": "Gemini", "label": "Gemini 3.1 Pro Preview", "tier": "reasoning", "speedHint": "Pro preview", "bestFor": "Deep analysis & coding", "estCostLabel": "Higher cost"},
-    {"id": "gemini-flash-lite-latest", "provider": "Gemini", "label": "Gemini Flash-Lite Latest", "tier": "fast", "speedHint": "Always latest lite", "bestFor": "Auto-updated fastest Gemini", "estCostLabel": "Lowest cost"},
-    {"id": "gemini-flash-latest", "provider": "Gemini", "label": "Gemini Flash Latest", "tier": "fast", "speedHint": "Always latest flash", "bestFor": "Auto-updated balanced Gemini", "estCostLabel": "Low cost"},
-    {"id": "gemini-pro-latest", "provider": "Gemini", "label": "Gemini Pro Latest", "tier": "reasoning", "speedHint": "Always latest pro", "bestFor": "Auto-updated flagship reasoning", "estCostLabel": "Higher cost"},
+    {"id": "gemma-4-26b-a4b-it", "provider": "Gemini", "label": "Gemma 4 26B IT", "tier": "fast", "speedHint": "Fast open model", "bestFor": "General drafting & quick chat", "estCostLabel": "Low cost"},
     {"id": "gpt-4o-mini", "provider": "OpenAI", "label": "GPT-4o Mini", "tier": "fast", "speedHint": "Fastest OpenAI", "bestFor": "Everyday chat & quick drafting", "estCostLabel": "Low cost"},
     {"id": "gpt-4o", "provider": "OpenAI", "label": "GPT-4o", "tier": "reasoning", "speedHint": "Smart & versatile", "bestFor": "Strategy, copy & analysis", "estCostLabel": "Moderate-high cost"},
     {"id": "gpt-4.1-mini", "provider": "OpenAI", "label": "GPT-4.1 Mini", "tier": "fast", "speedHint": "Fast OpenAI", "bestFor": "Structured tasks & instructions", "estCostLabel": "Low cost"},
     {"id": "gpt-4.1", "provider": "OpenAI", "label": "GPT-4.1", "tier": "reasoning", "speedHint": "Strong instruction following", "bestFor": "Complex workflows & long context", "estCostLabel": "Moderate-high cost"},
     {"id": "o4-mini", "provider": "OpenAI", "label": "o4-mini", "tier": "reasoning", "speedHint": "Deliberate reasoning", "bestFor": "Deep logical planning", "estCostLabel": "Moderate cost"},
 ]
+
+_GEMINI_FALLBACK_CHAIN: tuple[str, ...] = (
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemma-4-26b-a4b-it",
+)
 
 _GEMINI_MODELS_CACHE: dict[str, Any] = {"ts": 0.0, "models": []}
 _EXCLUDED_SUBSTRS = (
@@ -48,7 +52,22 @@ _EXCLUDED_SUBSTRS = (
     "antigravity-",
     "deep-research",
     "omni-",
+    "helium",
+    "gemini-2.5-",
+    "gemini-4-argon",
+    "-customtools",
+    "gemini-pro-latest",
+    "gemini-3.1-pro",
+    "gemini-4-neon",
+    "gemini-4-carbon",
+    "gemma-4-31b",
+    "gemini-flash-latest",
 )
+
+
+def _is_excluded_model(mid: str) -> bool:
+    low = (mid or "").lower()
+    return any(bad in low for bad in _EXCLUDED_SUBSTRS)
 
 
 def _get_platform_ai_defaults(db: Session) -> tuple[str, str]:
@@ -56,6 +75,10 @@ def _get_platform_ai_defaults(db: Session) -> tuple[str, str]:
     data = row.settings_json if row and isinstance(row.settings_json, dict) else {}
     fast = str(data.get("defaultFastModel") or DEFAULT_FAST_MODEL).strip() or DEFAULT_FAST_MODEL
     reasoning = str(data.get("defaultReasoningModel") or DEFAULT_REASONING_MODEL).strip() or DEFAULT_REASONING_MODEL
+    if _is_excluded_model(fast):
+        fast = DEFAULT_FAST_MODEL
+    if _is_excluded_model(reasoning):
+        reasoning = DEFAULT_REASONING_MODEL
     return fast, reasoning
 
 
@@ -191,16 +214,10 @@ def _call_gemini(
     preferred_model: str,
 ) -> dict[str, Any]:
     candidates: list[str] = []
-    if preferred_model and ("gemini" in preferred_model.lower() or "gemma" in preferred_model.lower()):
-        candidates.append(preferred_model.strip())
-    for fallback in (
-        "gemini-3.5-flash-lite",
-        "gemini-3.5-flash",
-        "gemini-3.8-flash",
-        "gemini-4-hydrogen",
-        "gemini-flash-lite-latest",
-        "gemini-flash-latest",
-    ):
+    pref = (preferred_model or "").strip()
+    if pref and ("gemini" in pref.lower() or "gemma" in pref.lower()):
+        candidates.append(pref)
+    for fallback in _GEMINI_FALLBACK_CHAIN:
         if fallback not in candidates:
             candidates.append(fallback)
 
@@ -219,42 +236,45 @@ def _call_gemini(
     }
 
     last_error = "Gemini API error"
-    with httpx.Client(timeout=25.0) as client:
-        for model in candidates:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            try:
+    for idx, model in enumerate(candidates):
+        timeout_s = 18.0 if idx == len(candidates) - 1 else 12.0
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            with httpx.Client(timeout=timeout_s) as client:
                 resp = client.post(url, params={"key": api_key}, json=payload)
-            except httpx.TimeoutException:
-                last_error = f"Model {model} timeout"
+        except httpx.TimeoutException:
+            last_error = f"Model {model} timeout"
+            continue
+        except httpx.RequestError as exc:
+            last_error = f"Model {model} network error ({type(exc).__name__})"
+            continue
+        if resp.status_code >= 400:
+            try:
+                err_body = resp.json()
+                err_msg = err_body.get("error", {}).get("message") or f"HTTP {resp.status_code}"
+            except Exception:
+                err_msg = f"HTTP {resp.status_code}"
+            last_error = f"Model {model} unavailable ({resp.status_code}: {err_msg})"
+            if resp.status_code in (400, 403, 404, 429, 500, 502, 503, 504):
                 continue
-            if resp.status_code in (404, 503, 500):
-                last_error = f"Model {model} unavailable ({resp.status_code})"
-                continue
-            if resp.status_code >= 400:
-                try:
-                    err_body = resp.json()
-                    last_error = err_body.get("error", {}).get("message") or f"HTTP {resp.status_code}"
-                except Exception:
-                    last_error = f"HTTP {resp.status_code}"
-                return {
-                    "content": f"Gagal memanggil Gemini API ({last_error}). Cek kembali GEMINI_API_KEY di /admin?section=settings&tab=secrets.",
-                    "model_used": model,
-                    "tokens_used": 0,
-                }
-            data = resp.json()
-            cands = data.get("candidates") or []
-            text_parts: list[str] = []
-            if cands:
-                for p in (cands[0].get("content", {}) or {}).get("parts") or []:
-                    if isinstance(p, dict) and p.get("text"):
-                        text_parts.append(str(p["text"]))
-            reply = "\n".join(text_parts).strip() or "Maaf, tidak ada respons teks dari Gemini."
-            usage = data.get("usageMetadata") or {}
-            tokens = int(usage.get("totalTokenCount") or 0)
-            return {"content": reply, "model_used": model, "tokens_used": tokens}
+            continue
+        data = resp.json()
+        cands = data.get("candidates") or []
+        text_parts: list[str] = []
+        if cands:
+            for p in (cands[0].get("content", {}) or {}).get("parts") or []:
+                if isinstance(p, dict) and p.get("text") and not p.get("thought"):
+                    text_parts.append(str(p["text"]))
+        reply = "\n".join(text_parts).strip()
+        if not reply:
+            last_error = f"Model {model} returned empty text"
+            continue
+        usage = data.get("usageMetadata") or {}
+        tokens = int(usage.get("totalTokenCount") or 0)
+        return {"content": reply, "model_used": model, "tokens_used": tokens}
 
     return {
-        "content": f"Gagal memanggil Gemini API ({last_error}).",
+        "content": f"Gagal memanggil Gemini API ({last_error}). Cek kembali GEMINI_API_KEY di /admin?section=settings&tab=secrets.",
         "model_used": candidates[0],
         "tokens_used": 0,
     }
@@ -360,7 +380,7 @@ def generate_ai_reply(
         return _call_openai(openai_key or "", system_prompt, history, user_message, selected_model)
     except httpx.TimeoutException:
         return {
-            "content": "Permintaan ke provider AI timeout. Coba kirim ulang atau pilih model lain seperti gemini-3.5-flash-lite.",
+            "content": "Permintaan ke provider AI timeout. Coba kirim ulang atau pilih model lain seperti gemini-3.1-flash-lite.",
             "model_used": selected_model,
             "tokens_used": 0,
         }
@@ -370,3 +390,102 @@ def generate_ai_reply(
             "model_used": selected_model,
             "tokens_used": 0,
         }
+
+
+def _parse_json_loose(raw: str) -> dict[str, Any] | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        pass
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            parsed = json.loads(text[start : end + 1])
+            return parsed if isinstance(parsed, dict) else None
+        except Exception:
+            return None
+    return None
+
+
+def call_ai_json(
+    db: Session,
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 2400,
+    model_override: str | None = None,
+) -> dict[str, Any] | None:
+    """Invoke Gemini or OpenAI requesting JSON output with automatic fallback."""
+    gemini_key = get_decrypted_secret(db, "GEMINI_API_KEY")
+    openai_key = get_decrypted_secret(db, "OPENAI_API_KEY")
+    if not gemini_key and not openai_key:
+        return None
+
+    if gemini_key:
+        candidates: list[str] = []
+        if model_override and ("gemini" in model_override.lower() or "gemma" in model_override.lower()):
+            candidates.append(model_override.strip())
+        for m in ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"):
+            if m not in candidates:
+                candidates.append(m)
+        payload = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+            "generationConfig": {
+                "temperature": 0.4,
+                "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json",
+            },
+        }
+        for idx, model in enumerate(candidates):
+            timeout_s = 20.0 if idx == len(candidates) - 1 else 14.0
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            try:
+                with httpx.Client(timeout=timeout_s) as client:
+                    resp = client.post(url, params={"key": gemini_key}, json=payload)
+            except Exception:
+                continue
+            if resp.status_code >= 400:
+                continue
+            try:
+                data = resp.json()
+                cands = data.get("candidates") or []
+                parts = (cands[0].get("content", {}) or {}).get("parts") or [] if cands else []
+                raw = "\n".join(str(p["text"]) for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought"))
+                parsed = _parse_json_loose(raw)
+                if parsed is not None:
+                    return parsed
+            except Exception:
+                continue
+
+    if openai_key:
+        try:
+            with httpx.Client(timeout=25.0) as client:
+                resp = client.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
+                    json={
+                        "model": _map_openai_model(model_override or "gpt-4o-mini"),
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "temperature": 0.4,
+                        "response_format": {"type": "json_object"},
+                    },
+                )
+            if resp.status_code < 400:
+                choices = resp.json().get("choices") or []
+                raw = (choices[0].get("message", {}).get("content") or "") if choices else ""
+                return _parse_json_loose(raw)
+        except Exception:
+            return None
+
+    return None

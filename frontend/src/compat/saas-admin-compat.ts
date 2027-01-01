@@ -16,6 +16,12 @@ import {
 
 const ADMIN_OWNER_KEY = "saas_admin_owner_email";
 const LAST_USER_EMAIL_KEY = "saas_last_user_email";
+
+let aiModelsCache: { ts: number; data: any } | null = null;
+const AI_MODELS_TTL_MS = 60_000;
+function invalidateAiModelsCache() {
+  aiModelsCache = null;
+}
 const SETTINGS_KEY = "saas_platform_settings";
 const SECRETS_KEY = "saas_platform_secrets";
 const PLANS_KEY = "saas_plans";
@@ -320,7 +326,12 @@ async function tryRemoteSaasQuery(
     return { isAdmin: Boolean(acc?.isAdmin), email: acc?.email ?? null };
   }
   if (rpcKey === "ai:listModels") {
-    return fastapiFetch("/ai/models");
+    if (aiModelsCache && Date.now() - aiModelsCache.ts < AI_MODELS_TTL_MS) {
+      return aiModelsCache.data;
+    }
+    const data = await fastapiFetch("/ai/models");
+    aiModelsCache = { ts: Date.now(), data };
+    return data;
   }
   if (rpcKey === "saas/admin:getSettings") return fastapiFetch("/saas/admin/settings");
   if (rpcKey === "saas/secrets:getSecretStatuses") return fastapiFetch("/saas/admin/secrets");
@@ -372,15 +383,18 @@ async function tryRemoteSaasMutation(
     return fastapiFetch("/saas/admin/catalog/seed", { method: "POST", body: {} });
   }
   if (rpcKey === "saas/admin:updateSettings") {
+    invalidateAiModelsCache();
     return fastapiFetch("/saas/admin/settings", { method: "PATCH", body: args });
   }
   if (rpcKey === "saas/secrets:setPlatformSecret" && args.key) {
+    invalidateAiModelsCache();
     return fastapiFetch(`/saas/admin/secrets/${encodeURIComponent(String(args.key))}`, {
       method: "PUT",
       body: { value: String(args.value || "") },
     });
   }
   if (rpcKey === "saas/secrets:removePlatformSecret" && args.key) {
+    invalidateAiModelsCache();
     return fastapiFetch(`/saas/admin/secrets/${encodeURIComponent(String(args.key))}`, {
       method: "DELETE",
     });
@@ -507,16 +521,17 @@ export async function dispatchSaasAdminQuery(
     const s = getPlatformSettings();
     return {
       models: [
-        { id: "gemini-3.5-flash-lite", provider: "Gemini", label: "Gemini 3.5 Flash-Lite", tier: "fast", speedHint: "Fastest response", bestFor: "Everyday chat & workflows", estCostLabel: "Lowest cost" },
-        { id: "gemini-3.5-flash", provider: "Gemini", label: "Gemini 3.5 Flash", tier: "fast", speedHint: "Very fast", bestFor: "Balanced chat & copywriting", estCostLabel: "Low cost" },
-        { id: "gemini-3.8-flash", provider: "Gemini", label: "Gemini 3.8 Flash", tier: "reasoning", speedHint: "Balanced / smart", bestFor: "Strategy & analysis", estCostLabel: "Moderate cost" },
-        { id: "gemini-4-hydrogen", provider: "Gemini", label: "Gemini 4 Hydrogen", tier: "reasoning", speedHint: "Deep reasoning", bestFor: "Complex strategy & audits", estCostLabel: "Moderate-high cost" },
-        { id: "gemini-4-neon", provider: "Gemini", label: "Gemini 4 Neon", tier: "reasoning", speedHint: "High accuracy", bestFor: "Advanced orchestration", estCostLabel: "Higher cost" },
+        { id: "gemini-3.1-flash-lite", provider: "Gemini", label: "Gemini 3.1 Flash-Lite", tier: "fast", speedHint: "Fastest response", bestFor: "Everyday chat & workflows", estCostLabel: "Lowest cost" },
+        { id: "gemini-3.5-flash-lite", provider: "Gemini", label: "Gemini 3.5 Flash-Lite", tier: "fast", speedHint: "Very fast", bestFor: "Balanced chat & copywriting", estCostLabel: "Lowest cost" },
+        { id: "gemini-3-flash-preview", provider: "Gemini", label: "Gemini 3 Flash Preview", tier: "fast", speedHint: "Fast preview", bestFor: "Campaign ideation & CRM", estCostLabel: "Low cost" },
+        { id: "gemini-3.5-flash", provider: "Gemini", label: "Gemini 3.5 Flash", tier: "fast", speedHint: "Balanced", bestFor: "Copywriting & planning", estCostLabel: "Low cost" },
+        { id: "gemini-3.8-flash", provider: "Gemini", label: "Gemini 3.8 Flash", tier: "reasoning", speedHint: "Smart reasoning", bestFor: "Strategy & analysis", estCostLabel: "Moderate cost" },
+        { id: "gemma-4-26b-a4b-it", provider: "Gemini", label: "Gemma 4 26B IT", tier: "fast", speedHint: "Fast open model", bestFor: "General drafting", estCostLabel: "Low cost" },
         { id: "gpt-4o-mini", provider: "OpenAI", label: "GPT-4o Mini", tier: "fast", speedHint: "Fastest OpenAI", bestFor: "Everyday chat & quick drafting", estCostLabel: "Low cost" },
         { id: "gpt-4o", provider: "OpenAI", label: "GPT-4o", tier: "reasoning", speedHint: "Smart & versatile", bestFor: "Strategy, copy & analysis", estCostLabel: "Moderate-high cost" },
       ],
-      defaultFastModel: s.defaultFastModel || "gemini-3.5-flash-lite",
-      defaultReasoningModel: s.defaultReasoningModel || "gemini-3.8-flash",
+      defaultFastModel: s.defaultFastModel || "gemini-3.1-flash-lite",
+      defaultReasoningModel: s.defaultReasoningModel || "gemini-3.5-flash-lite",
       geminiConfigured: false,
       openaiConfigured: false,
     };

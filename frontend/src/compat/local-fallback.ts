@@ -1066,5 +1066,78 @@ export function dispatchLocalFallbackMutation(
     return next;
   }
 
+  // Guided Workspace Setup Interview, Blueprint Draft & Workspace Clone (offline fallback)
+  if (rpcKey === "guided_popup:interviewStep") {
+    const profile = { ...(args.profile || {}) };
+    const latest = String(args.latestMessage || "").trim();
+    const urlMatch = latest.match(/https?:\/\/[^\s<>"']+/i)?.[0];
+    if (urlMatch) profile.websiteUrl = urlMatch;
+    if (!profile.companyName && latest) {
+      profile.companyName = urlMatch
+        ? urlMatch.replace(/^https?:\/\/(?:www\.)?/i, "").split(/[/.]/)[0] || "My Company"
+        : latest.slice(0, 50);
+    }
+    if (!profile.businessDescription && latest && !urlMatch) {
+      profile.businessDescription = latest.slice(0, 180);
+    }
+    return {
+      reply: `Mode offline: saya mencatat informasi untuk **${profile.companyName || "perusahaan Anda"}**. Klik **Review Blueprint** untuk melanjutkan.`,
+      quickReplies: [],
+      profile,
+      readyForBlueprint: Boolean(profile.companyName),
+    };
+  }
+  if (rpcKey === "guided_popup:draftSetupBlueprint") {
+    const p = args.profile || {};
+    const name = String(p.companyName || "My Company");
+    const desc = String(p.businessDescription || "Growth Business");
+    const ct = p.customerType === "b2b" || p.customerType === "b2c" ? p.customerType : "both";
+    const cur = String(p.currency || "IDR").toUpperCase();
+    return {
+      businessTypeLabel: desc,
+      blueprint: {
+        version: 1,
+        detectedIndustry: "general",
+        customerType: ct,
+        summary: `${name} focuses on ${desc}.`,
+        settings: {
+          businessName: name,
+          tagline: desc,
+          website: p.websiteUrl || undefined,
+          defaultCurrency: cur,
+          accentColor: "#2563eb",
+          tabLabels: {},
+          enabledModules: ["marketing", "creativeSocial", "salesOps", "backOffice"],
+        },
+        pipeline: {
+          name: `${name} Pipeline`,
+          stages: [
+            { id: "new", name: "New Lead", color: "blue", order: 0 },
+            { id: "qualified", name: "Qualified", color: "indigo", order: 1 },
+            { id: "won", name: "Won", color: "emerald", order: 2 },
+          ],
+        },
+        catalogItems: [{ name: `${name} Core Offer`, category: "Core", price: cur === "IDR" ? 150000 : 99, currency: cur, description: desc }],
+        quoteWidget: { name: `${name} Form`, title: `Ask ${name}`, description: desc, basePrice: cur === "IDR" ? 150000 : 99, currency: cur, submitButtonText: "Send", whatsappMessageTemplate: `Halo ${name}`, fields: [] },
+        bookingPage: { name: `Chat with ${name}`, title: `Book with ${name}`, description: desc, durationMinutes: 30, locationType: "whatsapp_call", workingDays: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "17:00" },
+        knowledgeAndRules: { companyOverviewTitle: `${name} Overview`, companyOverviewMarkdown: `# ${name}\n\n${desc}`, sops: [], rules: [], memories: [] },
+        starterAgent: { name: `${name.split(" ")[0]} Specialist`, color: "blue", description: desc, instructions: `Support ${name}.`, starterPrompts: [], tags: ["onboarding"] },
+        tailoredDemoData: { contacts: [], campaign: { name: `${name} Campaign`, goal: "Growth", offerSummary: desc }, landingHeadline: name, landingSubheadline: desc, socialCaption: name },
+        sourcesUsed: [{ kind: "prompt", label: "Setup interview" }],
+        warnings: [],
+      },
+    };
+  }
+  if (rpcKey === "business_scan:applyWorkspaceBlueprint") {
+    return { ok: true, applied: true, strategyReportQueued: false };
+  }
+  if (rpcKey === "cartridges:cloneWorkspaceSnapshot") {
+    const id = makeId("ws");
+    const list = getLocalList(LOCAL_WORKSPACES_KEY);
+    list.unshift(fbDoc({ _id: id, id, name: String(args.newWorkspaceName || "Cloned Workspace"), role: "owner", customerType: "b2c", tabLabels: {}, stats: {} }));
+    setLocalList(LOCAL_WORKSPACES_KEY, list);
+    return id;
+  }
+
   return UNHANDLED;
 }
