@@ -82,3 +82,18 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
 - **Verifikasi:**
   - `qa_interactive.js` lokal: 13/13 PASS (`failed=0`).
   - `qa_admin_live.js` live Chrome (`https://flowkestra-web.vercel.app/admin`): 20/20 PASS (`failed=0`, `ZERO_PAGEERRORS`, termasuk claim Super Admin, 14 section/sub-tab, simpan AI & Routing, dan simpan + reload persistensi API Keys `OPENAI_API_KEY` & `GEMINI_API_KEY`).
+
+
+## Upgrade Gemini 3.5/3.8/4, Fallback Otomatis & Pemilih Model AI
+
+- **Tanggal:** 2027-01-01
+- **Akar masalah 404:** `gemini-2.5-flash` dan `gemini-1.5-flash` sudah tidak tersedia untuk API key baru dari Google; Google mengarahkan ke seri `gemini-3.5-flash-lite` / `gemini-3.5-flash` / `gemini-3.8-flash` / `gemini-4-*`.
+- **Commit `flowkestra-v2`:** `14226c7` (`migrasi/ui-port-1to1-nextjs-fastapi`) - update `ai_runtime.py` (katalog model live + fallback otomatis pada 404/503/timeout + `model_override`), tambah endpoint `GET /api/v1/ai/models` dan `GET /api/v1/saas/admin/ai-models`, update default model ke `gemini-3.5-flash-lite` / `gemini-3.8-flash`, serta tambah pemilih model di `/admin?section=settings&tab=ai` dan kotak chat GIA (`room-composer.tsx`).
+- **Commit `flowkestra-ai`:** `b083832` (`tugas/3.4-sambung-api-backend`) - sinkronkan pemilih model frontend.
+- **Env Vercel `flowkestra-v2-api`:** `GEMINI_API_KEY` disimpan sebagai env var terenkripsi (tanpa masuk ke git).
+- **Deployments:**
+  - `flowkestra-v2-api`: `dpl_7sE7eNiaCTkDLCucBGBfqzTbr9eN` (`READY`, ~23s) -> `https://flowkestra-v2-api.vercel.app`
+  - `flowkestra-web`: `dpl_A4NP6tLvXjhdeyRkHV7VqbQ6Ht18` (`READY`, ~46s) -> `https://flowkestra-web.vercel.app`
+- **Verifikasi:**
+  - `pytest -q`: 23/23 PASS.
+  - Smoke test live `flowkestra-v2-api.vercel.app`: `MODELS_COUNT: 29`, `GEMINI_CONFIGURED: True`, `MODEL_USED: gemini-3.5-flash-lite`, balasan Bahasa Indonesia kontekstual (`TOKENS: 160`).
