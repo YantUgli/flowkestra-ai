@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "convex/react";
 import { ArrowUp, Camera, Crop, FileText, Image as ImageIcon, Mic, MicOff, Plus, Quote, Square, X } from "lucide-react";
 import { toast } from "sonner";
+import { api } from "@/convex/_generated/api.js";
 import type { Id } from "@/convex/_generated/dataModel.d.ts";
 import type { CapabilityMode } from "@/convex/lib/openai_router.ts";
 import { ROOM_LIMITS } from "@/convex/lib/room_limits.ts";
@@ -95,6 +97,33 @@ export default function RoomComposer({
   const [referenceFile, setReferenceFile] = useState<{ name: string; content: string } | null>(null);
   const [readingFileName, setReadingFileName] = useState<string | null>(null);
   const [parkedHintVisible, setParkedHintVisible] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<string>(() => {
+    try {
+      return typeof window !== "undefined" ? window.localStorage.getItem("fk_selected_ai_model") || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const aiModelsData = useQuery((api as any).ai.listModels, {});
+  const aiModelChoices: Array<{ id: string; label: string; provider: string }> = Array.isArray(aiModelsData?.models)
+    ? aiModelsData.models
+    : [
+        { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", provider: "Gemini" },
+        { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash", provider: "Gemini" },
+        { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", provider: "Gemini" },
+        { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", provider: "Gemini" },
+        { id: "gpt-4o-mini", label: "GPT-4o Mini", provider: "OpenAI" },
+        { id: "gpt-4o", label: "GPT-4o", provider: "OpenAI" },
+      ];
+  const handleModelChange = (nextModel: string) => {
+    setSelectedModel(nextModel);
+    try {
+      if (nextModel) window.localStorage.setItem("fk_selected_ai_model", nextModel);
+      else window.localStorage.removeItem("fk_selected_ai_model");
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const docInputRef = useRef<HTMLInputElement>(null);
   const imgInputRef = useRef<HTMLInputElement>(null);
@@ -531,6 +560,20 @@ export default function RoomComposer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Choose AI model"
+              title="Choose AI model for GIA replies"
+              value={selectedModel}
+              onChange={(e) => handleModelChange(e.target.value)}
+              className="h-7 max-w-[148px] cursor-pointer rounded-md border border-border/70 bg-background/80 px-1.5 text-[11px] text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="">Default ({aiModelsData?.defaultFastModel || "gemini-3.5-flash-lite"})</option>
+              {aiModelChoices.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
             {busy && (
               <Button
                 type="button"

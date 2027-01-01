@@ -27,6 +27,7 @@ from app.db.models_fase4_5 import (
     utc_now_iso,
 )
 from app.db.session import get_db
+from app.domain.ai_runtime import DEFAULT_FAST_MODEL, DEFAULT_REASONING_MODEL, list_available_models
 from app.domain.secret_vault import (
     ALLOWED_SECRET_KEYS,
     SAAS_SECRET_CATALOG,
@@ -48,8 +49,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "bankAccounts": [],
     "supportEmail": "support@flowkestra.app",
     "supportWhatsapp": "",
-    "defaultFastModel": "gemini-2.5-flash",
-    "defaultReasoningModel": "gemini-2.5-flash",
+    "defaultFastModel": DEFAULT_FAST_MODEL,
+    "defaultReasoningModel": DEFAULT_REASONING_MODEL,
     "smtpHost": "",
     "smtpPort": 587,
     "smtpEncryption": "tls",
@@ -316,6 +317,16 @@ def claim_initial_admin(user: User = Depends(require_user), db: Session = Depend
 # ---------------------------------------------------------------------------
 # Settings & Encrypted Secret Vault
 # ---------------------------------------------------------------------------
+
+@router.get("/ai/models")
+def public_user_list_ai_models(_user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return list_available_models(db)
+
+
+@router.get("/saas/admin/ai-models")
+def admin_list_ai_models(_admin: SaasAdminUser = Depends(_require_platform_admin), db: Session = Depends(get_db)):
+    return list_available_models(db)
+
 
 @router.get("/saas/admin/settings")
 def admin_get_settings(_admin: SaasAdminUser = Depends(_require_platform_admin), db: Session = Depends(get_db)):

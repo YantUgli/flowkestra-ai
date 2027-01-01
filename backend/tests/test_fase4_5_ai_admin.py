@@ -61,6 +61,14 @@ def test_fase4_5_admin_vault_and_live_ai():
         if acc.json()["canClaimInitialAdmin"]:
             claim = client.post("/api/v1/saas/admin/claim", headers=h1)
             assert claim.status_code == 200
+        elif not acc.json()["isAdmin"]:
+            from app.db.models_fase4_5 import SaasAdminUser
+            from app.db.models import User
+            from sqlalchemy import select
+            with SessionLocal() as db:
+                u = db.scalar(select(User).where(User.email == f"admin_{suffix}@example.com"))
+                db.add(SaasAdminUser(id=f"adm_{suffix}", user_id=u.id, email=u.email, role="super_admin"))
+                db.commit()
 
         acc_after = client.get("/api/v1/saas/admin/access", headers=h1)
         assert acc_after.json()["isAdmin"] is True
@@ -121,13 +129,18 @@ def test_fase4_5_admin_vault_and_live_ai():
             send = client.post(
                 f"/api/v1/rooms/{room['_id']}/messages",
                 headers=h1,
-                json={"content": "Halo GIA, bantu ide promo", "threadId": thread["_id"]},
+                json={"content": "Halo GIA, bantu ide promo", "threadId": thread["_id"], "model": "gemini-3.5-flash-lite"},
             )
         assert send.status_code == 201, send.text
         body = send.json()
         assert body["agent_message"]["senderType"] == "agent"
         assert "Halo Josh!" in body["agent_message"]["content"]
+        assert body["agent_message"]["modelUsed"] == "gemini-3.5-flash-lite"
         assert body["agent_message"]["tokensUsed"] == 42
+
+        models_res = client.get("/api/v1/ai/models", headers=h1)
+        assert models_res.status_code == 200
+        assert any(m["id"] == "gemini-3.5-flash-lite" for m in models_res.json()["models"])
 
         # 6. Test Chat with real AI reply + ISO lastMessageAt
         with patch("app.domain.ai_runtime.httpx.Client", return_value=_mock_gemini_client("Siap! Ini draft follow-up WA untuk prospek kamu.")):

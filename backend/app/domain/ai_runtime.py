@@ -1,4 +1,5 @@
-"""Live server-side AI runtime supporting Google Gemini & OpenAI with workspace context."""
+"""Live server-side AI runtime supporting Google Gemini & OpenAI with dynamic model selection."""
+import time
 from typing import Any
 
 import httpx
@@ -10,13 +11,115 @@ from app.db.models_fase2 import CompanyBrandKit
 from app.db.models_fase4_5 import Agent, SaasPlatformSettings
 from app.domain.secret_vault import get_decrypted_secret
 
+DEFAULT_FAST_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_REASONING_MODEL = "gemini-3.8-flash"
+
+CURATED_AI_MODELS: list[dict[str, Any]] = [
+    {"id": "gemini-3.5-flash-lite", "provider": "Gemini", "label": "Gemini 3.5 Flash-Lite", "tier": "fast", "speedHint": "Fastest response", "bestFor": "Everyday chat, support replies & workflows", "estCostLabel": "Lowest cost"},
+    {"id": "gemini-3.5-flash", "provider": "Gemini", "label": "Gemini 3.5 Flash", "tier": "fast", "speedHint": "Very fast", "bestFor": "Balanced chat, copywriting & planning", "estCostLabel": "Low cost"},
+    {"id": "gemini-3.6-flash", "provider": "Gemini", "label": "Gemini 3.6 Flash", "tier": "fast", "speedHint": "Fast", "bestFor": "Campaign ideation & CRM follow-ups", "estCostLabel": "Low cost"},
+    {"id": "gemini-3.7-flash", "provider": "Gemini", "label": "Gemini 3.7 Flash", "tier": "fast", "speedHint": "Fast", "bestFor": "Multi-step planning & structured briefs", "estCostLabel": "Low-moderate cost"},
+    {"id": "gemini-3.8-flash", "provider": "Gemini", "label": "Gemini 3.8 Flash", "tier": "reasoning", "speedHint": "Balanced / smart", "bestFor": "Strategy, analysis & deep content drafts", "estCostLabel": "Moderate cost"},
+    {"id": "gemini-4-hydrogen", "provider": "Gemini", "label": "Gemini 4 Hydrogen", "tier": "reasoning", "speedHint": "Deep reasoning", "bestFor": "Complex business strategy & audits", "estCostLabel": "Moderate-high cost"},
+    {"id": "gemini-4-neon", "provider": "Gemini", "label": "Gemini 4 Neon", "tier": "reasoning", "speedHint": "High accuracy", "bestFor": "Advanced orchestration & analysis", "estCostLabel": "Higher cost"},
+    {"id": "gemini-4-carbon", "provider": "Gemini", "label": "Gemini 4 Carbon", "tier": "reasoning", "speedHint": "Deep reasoning", "bestFor": "Long-horizon planning & review", "estCostLabel": "Higher cost"},
+    {"id": "gemini-4-argon", "provider": "Gemini", "label": "Gemini 4 Argon", "tier": "reasoning", "speedHint": "Reasoning", "bestFor": "Heavy analytical tasks", "estCostLabel": "Higher cost"},
+    {"id": "gemini-3-flash-preview", "provider": "Gemini", "label": "Gemini 3 Flash Preview", "tier": "fast", "speedHint": "Fast preview", "bestFor": "Preview flash reasoning", "estCostLabel": "Low cost"},
+    {"id": "gemini-3.1-pro-preview", "provider": "Gemini", "label": "Gemini 3.1 Pro Preview", "tier": "reasoning", "speedHint": "Pro preview", "bestFor": "Deep analysis & coding", "estCostLabel": "Higher cost"},
+    {"id": "gemini-flash-lite-latest", "provider": "Gemini", "label": "Gemini Flash-Lite Latest", "tier": "fast", "speedHint": "Always latest lite", "bestFor": "Auto-updated fastest Gemini", "estCostLabel": "Lowest cost"},
+    {"id": "gemini-flash-latest", "provider": "Gemini", "label": "Gemini Flash Latest", "tier": "fast", "speedHint": "Always latest flash", "bestFor": "Auto-updated balanced Gemini", "estCostLabel": "Low cost"},
+    {"id": "gemini-pro-latest", "provider": "Gemini", "label": "Gemini Pro Latest", "tier": "reasoning", "speedHint": "Always latest pro", "bestFor": "Auto-updated flagship reasoning", "estCostLabel": "Higher cost"},
+    {"id": "gpt-4o-mini", "provider": "OpenAI", "label": "GPT-4o Mini", "tier": "fast", "speedHint": "Fastest OpenAI", "bestFor": "Everyday chat & quick drafting", "estCostLabel": "Low cost"},
+    {"id": "gpt-4o", "provider": "OpenAI", "label": "GPT-4o", "tier": "reasoning", "speedHint": "Smart & versatile", "bestFor": "Strategy, copy & analysis", "estCostLabel": "Moderate-high cost"},
+    {"id": "gpt-4.1-mini", "provider": "OpenAI", "label": "GPT-4.1 Mini", "tier": "fast", "speedHint": "Fast OpenAI", "bestFor": "Structured tasks & instructions", "estCostLabel": "Low cost"},
+    {"id": "gpt-4.1", "provider": "OpenAI", "label": "GPT-4.1", "tier": "reasoning", "speedHint": "Strong instruction following", "bestFor": "Complex workflows & long context", "estCostLabel": "Moderate-high cost"},
+    {"id": "o4-mini", "provider": "OpenAI", "label": "o4-mini", "tier": "reasoning", "speedHint": "Deliberate reasoning", "bestFor": "Deep logical planning", "estCostLabel": "Moderate cost"},
+]
+
+_GEMINI_MODELS_CACHE: dict[str, Any] = {"ts": 0.0, "models": []}
+_EXCLUDED_SUBSTRS = (
+    "-tts",
+    "-image",
+    "lyria",
+    "transcribe",
+    "robotics",
+    "nano-banana",
+    "computer-use",
+    "antigravity-",
+    "deep-research",
+    "omni-",
+)
+
 
 def _get_platform_ai_defaults(db: Session) -> tuple[str, str]:
     row = db.get(SaasPlatformSettings, "default")
     data = row.settings_json if row and isinstance(row.settings_json, dict) else {}
-    fast = str(data.get("defaultFastModel") or "gemini-2.5-flash")
-    reasoning = str(data.get("defaultReasoningModel") or "gemini-2.5-flash")
+    fast = str(data.get("defaultFastModel") or DEFAULT_FAST_MODEL).strip() or DEFAULT_FAST_MODEL
+    reasoning = str(data.get("defaultReasoningModel") or DEFAULT_REASONING_MODEL).strip() or DEFAULT_REASONING_MODEL
     return fast, reasoning
+
+
+def _discover_live_gemini_models(api_key: str) -> list[str]:
+    now = time.time()
+    if _GEMINI_MODELS_CACHE["models"] and (now - float(_GEMINI_MODELS_CACHE["ts"]) < 300.0):
+        return list(_GEMINI_MODELS_CACHE["models"])
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                params={"key": api_key, "pageSize": 100},
+            )
+        if resp.status_code != 200:
+            return []
+        found: list[str] = []
+        for m in resp.json().get("models", []):
+            methods = m.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            mid = str(m.get("name") or "").replace("models/", "").strip()
+            low = mid.lower()
+            if not mid or any(bad in low for bad in _EXCLUDED_SUBSTRS):
+                continue
+            if not (low.startswith("gemini-") or low.startswith("gemma-")):
+                continue
+            found.append(mid)
+        _GEMINI_MODELS_CACHE["ts"] = now
+        _GEMINI_MODELS_CACHE["models"] = found
+        return found
+    except Exception:
+        return []
+
+
+def list_available_models(db: Session) -> dict[str, Any]:
+    gemini_key = get_decrypted_secret(db, "GEMINI_API_KEY")
+    openai_key = get_decrypted_secret(db, "OPENAI_API_KEY")
+    fast_model, reasoning_model = _get_platform_ai_defaults(db)
+
+    merged: list[dict[str, Any]] = [dict(m) for m in CURATED_AI_MODELS]
+    seen = {m["id"] for m in merged}
+
+    if gemini_key:
+        for mid in _discover_live_gemini_models(gemini_key):
+            if mid not in seen:
+                seen.add(mid)
+                tier = "fast" if ("flash" in mid.lower() or "lite" in mid.lower() or "gemma" in mid.lower()) else "reasoning"
+                merged.append({
+                    "id": mid,
+                    "provider": "Gemini",
+                    "label": mid,
+                    "tier": tier,
+                    "speedHint": "Live discovered",
+                    "bestFor": "General chat & reasoning",
+                    "estCostLabel": "Gemini API",
+                })
+
+    return {
+        "models": merged,
+        "defaultFastModel": fast_model,
+        "defaultReasoningModel": reasoning_model,
+        "geminiConfigured": bool(gemini_key),
+        "openaiConfigured": bool(openai_key),
+    }
 
 
 def build_workspace_system_prompt(
@@ -88,9 +191,16 @@ def _call_gemini(
     preferred_model: str,
 ) -> dict[str, Any]:
     candidates: list[str] = []
-    if preferred_model and "gemini" in preferred_model.lower():
+    if preferred_model and ("gemini" in preferred_model.lower() or "gemma" in preferred_model.lower()):
         candidates.append(preferred_model.strip())
-    for fallback in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+    for fallback in (
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-4-hydrogen",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
+    ):
         if fallback not in candidates:
             candidates.append(fallback)
 
@@ -109,12 +219,16 @@ def _call_gemini(
     }
 
     last_error = "Gemini API error"
-    with httpx.Client(timeout=45.0) as client:
+    with httpx.Client(timeout=25.0) as client:
         for model in candidates:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            resp = client.post(url, params={"key": api_key}, json=payload)
-            if resp.status_code == 404:
-                last_error = f"Model {model} not found (404)"
+            try:
+                resp = client.post(url, params={"key": api_key}, json=payload)
+            except httpx.TimeoutException:
+                last_error = f"Model {model} timeout"
+                continue
+            if resp.status_code in (404, 503, 500):
+                last_error = f"Model {model} unavailable ({resp.status_code})"
                 continue
             if resp.status_code >= 400:
                 try:
@@ -150,7 +264,7 @@ def _map_openai_model(raw: str) -> str:
     low = (raw or "").lower()
     if any(k in low for k in ("sol", "pro", "reasoning", "gpt-4o", "o1", "o3")) and "mini" not in low:
         return "gpt-4o"
-    if raw and (raw.startswith("gpt-4") or raw.startswith("gpt-3.5") or raw.startswith("o1") or raw.startswith("o3")):
+    if raw and (raw.startswith("gpt-4") or raw.startswith("gpt-3.5") or raw.startswith("o1") or raw.startswith("o3") or raw.startswith("o4")):
         return raw
     return "gpt-4o-mini"
 
@@ -171,7 +285,7 @@ def _call_openai(
             messages.append({"role": role, "content": text})
     messages.append({"role": "user", "content": user_message})
 
-    with httpx.Client(timeout=45.0) as client:
+    with httpx.Client(timeout=35.0) as client:
         resp = client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -198,6 +312,18 @@ def _call_openai(
     }
 
 
+def _resolve_model(agent: Agent | None, fast_model: str, reasoning_model: str, model_override: str | None) -> str:
+    if model_override and model_override.strip():
+        return model_override.strip()
+    if agent and agent.model:
+        am = agent.model.strip()
+        if am.lower() == "pro":
+            return reasoning_model
+        if am.lower() not in {"lite", "default", "fast", ""}:
+            return am
+    return fast_model
+
+
 def generate_ai_reply(
     db: Session,
     workspace: Workspace | None,
@@ -205,12 +331,12 @@ def generate_ai_reply(
     history: list[dict[str, str]],
     user_message: str,
     extra_context: str = "",
+    model_override: str | None = None,
 ) -> dict[str, Any]:
     gemini_key = get_decrypted_secret(db, "GEMINI_API_KEY")
     openai_key = get_decrypted_secret(db, "OPENAI_API_KEY")
     fast_model, reasoning_model = _get_platform_ai_defaults(db)
-    use_pro = bool(agent and agent.model and "pro" in agent.model.lower())
-    selected_model = reasoning_model if use_pro else fast_model
+    selected_model = _resolve_model(agent, fast_model, reasoning_model, model_override)
 
     if not gemini_key and not openai_key:
         return {
@@ -220,15 +346,21 @@ def generate_ai_reply(
         }
 
     system_prompt = build_workspace_system_prompt(db, workspace, agent, extra_context=extra_context)
+    low = selected_model.lower()
+    is_gemini_req = "gemini" in low or "gemma" in low
+    is_openai_req = low.startswith("gpt-") or low.startswith("o1") or low.startswith("o3") or low.startswith("o4")
+
     try:
-        if gemini_key and (not openai_key or "gemini" in selected_model.lower()):
-            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model)
-        if openai_key:
+        if is_openai_req and openai_key:
             return _call_openai(openai_key, system_prompt, history, user_message, selected_model)
-        return _call_gemini(gemini_key or "", system_prompt, history, user_message, selected_model)
+        if is_gemini_req and gemini_key:
+            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model)
+        if gemini_key:
+            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model)
+        return _call_openai(openai_key or "", system_prompt, history, user_message, selected_model)
     except httpx.TimeoutException:
         return {
-            "content": "Permintaan ke provider AI timeout. Coba kirim ulang pesan kamu.",
+            "content": "Permintaan ke provider AI timeout. Coba kirim ulang atau pilih model lain seperti gemini-3.5-flash-lite.",
             "model_used": selected_model,
             "tokens_used": 0,
         }

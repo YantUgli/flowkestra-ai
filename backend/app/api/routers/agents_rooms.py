@@ -441,6 +441,7 @@ class RoomMessageSendBody(BaseModel):
     content: str
     threadId: str | None = None
     agentId: str | None = None
+    model: str | None = None
 
 
 def _ensure_room(db: Session, room_id: str, workspace_id: str, name: str, room_kind: str, area_key: str | None = None) -> Room:
@@ -720,6 +721,7 @@ def send_room_message(
         history=history,
         user_message=text,
         extra_context=f"Active room: {room.name} ({room.room_kind}).",
+        model_override=body.model,
     )
 
     now_agent = utc_now_iso()
@@ -776,6 +778,7 @@ def clear_room_messages(
 class TestChatSendBody(BaseModel):
     content: str
     sessionId: str | None = None
+    model: str | None = None
 
 
 class BulkDeleteSessionsBody(BaseModel):
@@ -864,6 +867,7 @@ def send_test_chat(agent_id: str, body: TestChatSendBody, user: User = Depends(r
         history=history,
         user_message=text,
         extra_context="This is a sandbox test chat with the workspace owner.",
+        model_override=body.model,
     )
 
     now_reply = utc_now_iso()
