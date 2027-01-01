@@ -23,6 +23,11 @@ export function CommandMenu({
 }) {
   const router = useRouter();
   const {
+    apiMode,
+    liveApiBaseUrl,
+    connectLiveDemo,
+    refreshLiveWorkspace,
+    switchToLocalDemo,
     commandOpen,
     setCommandOpen,
     businesses,
@@ -120,6 +125,38 @@ export function CommandMenu({
         label: "Setup bisnis bersama AI",
         run: () => setOnboardingOpen(true),
       },
+      ...(liveApiBaseUrl
+        ? [
+            {
+              id: "act-live-refresh",
+              group: "Aksi",
+              label:
+                apiMode === "live"
+                  ? "Sinkronkan data dari API live"
+                  : "Sambungkan ke API live backend",
+              run: () =>
+                apiMode === "live"
+                  ? void refreshLiveWorkspace()
+                  : void connectLiveDemo(false),
+            },
+            {
+              id: "act-live-new-demo",
+              group: "Aksi",
+              label: "Buat ruang demo live baru",
+              run: () => void connectLiveDemo(true),
+            },
+            ...(apiMode === "live"
+              ? [
+                  {
+                    id: "act-live-local",
+                    group: "Aksi",
+                    label: "Beralih ke mode contoh lokal",
+                    run: () => switchToLocalDemo(),
+                  },
+                ]
+              : []),
+          ]
+        : []),
       {
         id: "act-tour",
         group: "Aksi",
@@ -181,13 +218,17 @@ export function CommandMenu({
     return [...nav, ...bizItems, ...actions, ...roles, ...agents];
   }, [
     accounts,
+    apiMode,
     activeAgentId,
     activeBusinessId,
     activeRole,
     businesses,
+    connectLiveDemo,
+    liveApiBaseUrl,
     mvpFocusMode,
     motionPreference,
     onToggleAi,
+    refreshLiveWorkspace,
     resetDemo,
     resolvedTheme,
     router,
@@ -199,6 +240,7 @@ export function CommandMenu({
     setThemePreference,
     subAgents,
     switchBusiness,
+    switchToLocalDemo,
     themePreference,
     toggleMvpFocusMode,
     toggleTheme,

@@ -55,6 +55,10 @@ export function PenjualanView() {
     markSalesMessageUsed,
     pushToast,
     runCopilotPrompt,
+    apiMode,
+    liveBusyLabel,
+    generateSalesMessageWithAi,
+    openLiveWhatsAppLink,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -554,16 +558,49 @@ export function PenjualanView() {
               Setujui pesan
             </Button>
 
+            {apiMode === "live" ? (
+              <Button
+                variant="ai"
+                disabled={!isSales || !hasApprovedBrief || Boolean(liveBusyLabel)}
+                onClick={() => {
+                  const targetCustomer =
+                    activeCustomerObj?.id ??
+                    customers.find((c) => c.boleh_dihubungi)?.id;
+                  if (targetCustomer) {
+                    void generateSalesMessageWithAi([targetCustomer]);
+                  }
+                }}
+              >
+                Buat pesan WA (AI)
+              </Button>
+            ) : null}
+
             {hasApprovedBrief &&
             (salesMessage.status === "disetujui" || salesMessage.status === "dipakai") ? (
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-green-200)] bg-[var(--fk-green-50)] px-3.5 text-[13px] font-medium text-[var(--fk-green-text)] hover:opacity-90 sm:min-h-[36px]"
-              >
-                Buka pratinjau WhatsApp
-              </a>
+              apiMode === "live" && !salesMessage.id.startsWith("ast_empty_") ? (
+                <Button
+                  variant="secondary"
+                  className="border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)] hover:opacity-90"
+                  onClick={() => {
+                    void openLiveWhatsAppLink(salesMessage.id).then((res) => {
+                      if (res.ok && res.url) {
+                        window.open(res.url, "_blank", "noopener,noreferrer");
+                      }
+                    });
+                  }}
+                >
+                  Buka WhatsApp
+                </Button>
+              ) : (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="fk-interactive inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-green-200)] bg-[var(--fk-green-50)] px-3.5 text-[13px] font-medium text-[var(--fk-green-text)] hover:opacity-90 sm:min-h-[36px]"
+                >
+                  Buka pratinjau WhatsApp
+                </a>
+              )
             ) : (
               <Button variant="secondary" disabled>
                 {hasApprovedBrief

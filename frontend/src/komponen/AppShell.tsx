@@ -815,6 +815,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    apiMode,
+    liveApiBaseUrl,
+    liveConnecting,
     authSession,
     activeBusiness,
     signOutSession,
@@ -1300,6 +1303,26 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p className="truncate font-semibold text-[var(--fk-text-primary)]">
                 {currentTitle}
               </p>
+              {liveApiBaseUrl ? (
+                <span
+                  title={
+                    apiMode === "live"
+                      ? `Terhubung ke ${liveApiBaseUrl}`
+                      : "Menampilkan data contoh lokal"
+                  }
+                  className={`hidden whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium lg:inline-flex ${
+                    apiMode === "live"
+                      ? "border-[var(--fk-green-200)] bg-[var(--fk-green-50)] text-[var(--fk-green-text)]"
+                      : "border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] text-[var(--fk-text-secondary)]"
+                  }`}
+                >
+                  {liveConnecting
+                    ? "Menghubungkan..."
+                    : apiMode === "live"
+                      ? "API Live"
+                      : "Data Contoh"}
+                </span>
+              ) : null}
             </div>
           </div>
 

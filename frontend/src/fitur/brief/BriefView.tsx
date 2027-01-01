@@ -29,6 +29,9 @@ import { LandingPageBuilderPanel } from "./LandingPageBuilderPanel";
 
 export function BriefView() {
   const {
+    apiMode,
+    liveBusyLabel,
+    liveMapStages,
     activeBusiness,
     activeRole,
     setActiveRole,
@@ -207,7 +210,7 @@ export function BriefView() {
     const reduceMotion =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) {
+    if (apiMode === "live" || reduceMotion) {
       sendBriefChat(message);
       return;
     }
@@ -225,8 +228,24 @@ export function BriefView() {
     (p) => p.nama.toLowerCase() === formState.produk.toLowerCase(),
   );
   const effectiveFormCap = brief.hitungan.batas_diskon_persen;
-  const campaignMapStages = buildCampaignMapStages(activeBusiness);
-  const choicePrompt = buildBriefChoicePrompt(brief, profile, products);
+  const campaignMapStages =
+    apiMode === "live" && liveMapStages && liveMapStages.length > 0
+      ? liveMapStages
+      : buildCampaignMapStages(activeBusiness);
+  const latestAiChoiceMessage = [...briefChat]
+    .reverse()
+    .find((msg) => msg.pengirim === "ai" && Array.isArray(msg.pilihan) && msg.pilihan.length > 0);
+  const choicePrompt =
+    apiMode === "live" && latestAiChoiceMessage?.pilihan
+      ? {
+          field: "tujuan" as const,
+          pertanyaan: "Pilihan cepat dari AI:",
+          pilihan: latestAiChoiceMessage.pilihan.map((label) => ({
+            label,
+            pesan: label,
+          })),
+        }
+      : buildBriefChoicePrompt(brief, profile, products);
   const previewNormal = selectedProductObj
     ? selectedProductObj.hargaNormal
     : Number(formState.harga_normal.replace(/[^\d]/g, "")) || 0;
@@ -275,7 +294,10 @@ export function BriefView() {
     { label: "Kode promo", value: brief.isi.kode_promo ?? "Belum diisi", mono: true },
     {
       label: "Kanal",
-      value: brief.isi.channel.length > 0 ? brief.isi.channel.join(", ") : "Belum diisi",
+      value:
+        Array.isArray(brief.isi.channel) && brief.isi.channel.length > 0
+          ? brief.isi.channel.join(", ")
+          : "Belum diisi",
       mono: false,
     },
     {
@@ -563,6 +585,37 @@ export function BriefView() {
             Buat versi baru (v{briefs[briefs.length - 1].versi + 1})
           </Button>
         </div>
+      ) : null}
+
+      {apiMode === "live" && liveBusyLabel ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-4 rounded-[8px] border border-[var(--fk-blue-200)] bg-[var(--fk-blue-50)] px-3.5 py-2 text-xs font-medium text-[var(--fk-blue-700)]"
+        >
+          {liveBusyLabel}
+        </div>
+      ) : null}
+
+      {apiMode === "live" && campaigns.length === 0 ? (
+        <Card className="mb-5">
+          <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
+            Belum ada campaign di ruang demo live
+          </h2>
+          <p className="mt-1 text-xs text-[var(--fk-text-secondary)]">
+            Buat campaign pertama untuk mulai menyusun brief bersama AI melalui server
+            backend.
+          </p>
+          <div className="mt-3">
+            <Button
+              variant="primary"
+              onClick={() => createCampaign("Promo Utama")}
+              disabled={Boolean(liveBusyLabel)}
+            >
+              Buat campaign pertama
+            </Button>
+          </div>
+        </Card>
       ) : null}
 
       {/* Submission Readiness Checklist */}

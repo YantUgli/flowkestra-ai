@@ -211,6 +211,7 @@ export interface ProfileFieldView {
   label: string;
   nilai: string;
   sumber: string;
+  sumberKode?: string;
   wajib: boolean;
 }
 
@@ -227,6 +228,9 @@ export interface TaskItem {
   peran: "marketing" | "sales";
   judul: string;
   selesai: boolean;
+  rincian?: string;
+  tahap?: "TOFU" | "MOFU" | "BOFU";
+  statusKode?: string;
 }
 
 export interface ChatMessage {
@@ -235,6 +239,7 @@ export interface ChatMessage {
   nama: string;
   teks: string;
   waktu: string;
+  pilihan?: string[] | null;
 }
 
 export interface CampaignLinkItem {
@@ -243,6 +248,7 @@ export interface CampaignLinkItem {
   kanal: string;
   tujuan: "whatsapp" | "halaman";
   kunjungan: number | null;
+  url?: string;
 }
 
 export interface LogItem {

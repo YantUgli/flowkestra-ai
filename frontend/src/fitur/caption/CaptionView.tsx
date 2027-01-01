@@ -379,6 +379,9 @@ export function CaptionView() {
     pushToast,
     runCopilotPrompt,
     viewMode,
+    apiMode,
+    liveBusyLabel,
+    generateCaptionWithAi,
     setViewMode,
   } = useAppState();
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -465,15 +468,19 @@ export function CaptionView() {
             </TransitionLink>
             <Button
               variant="ai"
-              disabled={!isMarketing}
-              onClick={() =>
+              disabled={!isMarketing || Boolean(liveBusyLabel)}
+              onClick={() => {
+                if (apiMode === "live") {
+                  void generateCaptionWithAi();
+                  return;
+                }
                 runCopilotPrompt(
                   "/caption",
                   "Perbaiki draf caption agar sesuai diskon campaign aktif",
-                )
-              }
+                );
+              }}
             >
-              Perbaiki pakai AI
+              {apiMode === "live" ? "Buat caption pakai AI" : "Perbaiki pakai AI"}
             </Button>
           </>
         }

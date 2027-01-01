@@ -4,6 +4,10 @@ import { useState, type FormEvent } from "react";
 import { formatRupiah, MOCK_ERROR_SAMPLE } from "@/api/mock";
 import { BUSINESS_MODEL_META } from "@/api/roleModules";
 import type { BusinessModel } from "@/api/types";
+import {
+  countProfileEstimates,
+  isProfileEstimateSource,
+} from "@/api/liveAdapter";
 import { getMissingMandatoryProfileFields } from "@/api/workspaceHelpers";
 import { useAppState } from "@/komponen/AppContext";
 import { IconPencil, IconPlus, IconTrash } from "@/komponen/icons";
@@ -23,6 +27,12 @@ import {
 
 export function ProfilView() {
   const {
+    apiMode,
+    liveBusyLabel,
+    liveError,
+    liveProfileExtractSteps,
+    liveProfileExtractError,
+    clearLiveProfileExtractError,
     activeRole,
     setActiveRole,
     modelBisnis,
@@ -87,6 +97,7 @@ export function ProfilView() {
     (b) => !b.nilai.startsWith("Belum diisi"),
   ).length;
   const missingMandatory = getMissingMandatoryProfileFields(profile, products);
+  const estimateCount = countProfileEstimates(profile);
   const completenessPct =
     profile.bagian.length > 0
       ? Math.round((filledCount / profile.bagian.length) * 100)
@@ -212,6 +223,38 @@ export function ProfilView() {
         <StatusBanner tone="danger">{errorText}</StatusBanner>
       ) : null}
 
+      {apiMode === "live" && liveError ? (
+        <StatusBanner tone="danger">{liveError}</StatusBanner>
+      ) : null}
+
+      {estimateCount > 0 ? (
+        <StatusBanner
+          tone="warning"
+          action={
+            isOwner ? (
+              <Button
+                variant="secondary"
+                className="h-8 px-3 text-xs sm:h-8"
+                onClick={() => {
+                  const firstEst = profile.bagian.find(
+                    (field) =>
+                      isProfileEstimateSource(field.sumberKode) ||
+                      isProfileEstimateSource(field.sumber),
+                  );
+                  if (firstEst) handleStartEdit(firstEst.kunci, firstEst.nilai);
+                }}
+              >
+                Periksa perkiraan
+              </Button>
+            ) : undefined
+          }
+        >
+          {estimateCount} kolom profil berasal dari perkiraan AI (ditandai{" "}
+          <strong>Perkiraan AI · Cek Owner</strong>). Periksa dan perbarui sebelum Owner
+          mengonfirmasi profil.
+        </StatusBanner>
+      ) : null}
+
       {/* Completeness strip */}
       <Card flat className="mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,11 +346,62 @@ export function ProfilView() {
             >
               Isi /brand-contoh
             </Button>
-            <Button type="submit" variant="ai" disabled={!isOwner}>
-              Ambil dari URL
+            <Button type="submit" variant="ai" disabled={!isOwner || Boolean(liveBusyLabel)}>
+              {liveBusyLabel ? "Memproses..." : "Ambil dari URL"}
             </Button>
           </div>
         </form>
+        {liveProfileExtractSteps.length > 0 ? (
+          <div className="mt-3 rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3">
+            <p className="text-xs font-semibold text-[var(--fk-text-primary)]">
+              Progres ekstraksi halaman
+            </p>
+            <ol className="mt-2 space-y-1 text-xs text-[var(--fk-text-secondary)]">
+              {liveProfileExtractSteps.map((step) => (
+                <li key={`${step.urutan}-${step.nama}`}>
+                  <span className="font-numeric font-medium text-[var(--fk-text-primary)]">
+                    {step.urutan}.
+                  </span>{" "}
+                  {step.ringkasan}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
+        {liveProfileExtractError ? (
+          <div className="mt-3">
+            <StatusBanner
+              tone="danger"
+              action={
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    variant="secondary"
+                    className="h-8 px-3 text-xs sm:h-8"
+                    onClick={() => {
+                      const firstEmpty =
+                        profile.bagian.find(
+                          (item) => item.wajib && item.nilai.startsWith("Belum diisi"),
+                        ) ?? profile.bagian[0];
+                      if (firstEmpty) handleStartEdit(firstEmpty.kunci, firstEmpty.nilai);
+                      clearLiveProfileExtractError();
+                    }}
+                  >
+                    Isi profil manual
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2.5 text-xs sm:h-8"
+                    onClick={clearLiveProfileExtractError}
+                  >
+                    Tutup
+                  </Button>
+                </div>
+              }
+            >
+              {liveProfileExtractError.pesan}
+            </StatusBanner>
+          </div>
+        ) : null}
       </Card>
 
       {/* Product Catalog: per-company discount cap (T-03) */}
@@ -329,6 +423,12 @@ export function ProfilView() {
         </div>
 
         <div className="divide-y divide-[var(--fk-border-default)] text-[13px]">
+          {products.length === 0 ? (
+            <p className="py-3 text-xs text-[var(--fk-text-secondary)]">
+              Belum ada produk terdaftar. Tambahkan produk pertama di formulir bawah atau
+              ambil draf dari URL HTTPS.
+            </p>
+          ) : null}
           {products.map((prod) => {
             const isEditingProd = editingProdId === prod.id;
             const isDeletingProd = deletingProdIds.includes(prod.id);
@@ -574,10 +674,17 @@ export function ProfilView() {
                       data-label="Sumber"
                       className="py-3.5 pr-4 align-top text-[var(--fk-text-secondary)]"
                     >
-                      {item.sumber
-                        .replace(/\s*\(§8\.3\)/g, "")
-                        .replace(/\s*\(sintetis\)/gi, "")
-                        .replace("Data ruang demo", "Data contoh")}
+                      {isProfileEstimateSource(item.sumberKode) ||
+                      isProfileEstimateSource(item.sumber) ? (
+                        <span className="inline-flex whitespace-nowrap">
+                          <Badge tone="warning">Perkiraan AI · Cek Owner</Badge>
+                        </span>
+                      ) : (
+                        item.sumber
+                          .replace(/\s*\(§8\.3\)/g, "")
+                          .replace(/\s*\(sintetis\)/gi, "")
+                          .replace("Data ruang demo", "Data contoh")
+                      )}
                     </td>
                     <td data-label="Status" className="py-3.5 pr-4 align-top">
                       {isMissing && item.wajib ? (

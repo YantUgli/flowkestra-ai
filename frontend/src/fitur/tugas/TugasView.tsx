@@ -31,6 +31,9 @@ export function TugasView() {
     roleChat,
     sendRoleChat,
     runCopilotPrompt,
+    apiMode,
+    liveBusyLabel,
+    generateTasksWithAi,
     viewMode,
     setViewMode,
   } = useAppState();
@@ -106,17 +109,28 @@ export function TugasView() {
         title="Tugas & Chat"
         description="Daftar pekerjaan dan tanya jawab kontekstual per tim dari brief aktif."
         actions={
-          <Button
-            variant="ai"
-            onClick={() =>
-              runCopilotPrompt(
-                "/tugas",
-                "Susun prioritas pengerjaan tugas tim di ruang chat",
-              )
-            }
-          >
-            <span>Susun prioritas pakai AI</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {apiMode === "live" ? (
+              <Button
+                variant="secondary"
+                disabled={Boolean(liveBusyLabel)}
+                onClick={() => void generateTasksWithAi()}
+              >
+                {liveBusyLabel ? "Membagi tugas..." : "Bagi tugas pakai AI"}
+              </Button>
+            ) : null}
+            <Button
+              variant="ai"
+              onClick={() =>
+                runCopilotPrompt(
+                  "/tugas",
+                  "Susun prioritas pengerjaan tugas tim di ruang chat",
+                )
+              }
+            >
+              <span>Susun prioritas pakai AI</span>
+            </Button>
+          </div>
         }
       />
 

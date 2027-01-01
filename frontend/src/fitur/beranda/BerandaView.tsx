@@ -53,6 +53,9 @@ const RANGES: { key: DashboardRangeKey; label: string; caption: string }[] = [
 export function BerandaView() {
   const router = useRouter();
   const {
+    apiMode,
+    liveBusyLabel,
+    liveQueueItems,
     activeBusiness,
     companyName,
     modelBisnis,
@@ -120,8 +123,11 @@ export function BerandaView() {
     [activeBusiness],
   );
   const decisionQueue = useMemo(
-    () => buildDecisionQueue(activeBusiness, activeRole),
-    [activeBusiness, activeRole],
+    () =>
+      apiMode === "live" && liveQueueItems !== null
+        ? liveQueueItems
+        : buildDecisionQueue(activeBusiness, activeRole),
+    [activeBusiness, activeRole, apiMode, liveQueueItems],
   );
 
   const columns = useMemo<ColumnDef<DashboardActionRow, unknown>[]>(
@@ -231,11 +237,11 @@ export function BerandaView() {
         ? {
             heroLabel: "Harga promo brief aktif",
             heroValue: formatRupiah(currentBrief.hitungan.harga_promo),
-            heroNote: `Draf v${currentBrief.versi} · kode ${currentBrief.isi.kode_promo} (${currentBrief.isi.diskon_persen}%).`,
+            heroNote: `Draf v${currentBrief.versi} · kode ${currentBrief.isi.kode_promo ?? "-"} (${currentBrief.isi.diskon_persen ?? 0}%).`,
             isNumericHero: true,
             metrics: [
               { label: "Target reach", value: formatNumberId(currentBrief.isi.target_reach), note: "7 hari" },
-              { label: "Target klik WA", value: formatNumberId(currentBrief.isi.target_klik_wa), note: currentBrief.isi.channel.join(", ") },
+              { label: "Target klik WA", value: formatNumberId(currentBrief.isi.target_klik_wa), note: Array.isArray(currentBrief.isi.channel) && currentBrief.isi.channel.length > 0 ? currentBrief.isi.channel.join(", ") : "-" },
               { label: "Target pesanan", value: formatNumberId(currentBrief.isi.target_order), note: "Berbasis kode promo" },
             ],
           }
@@ -299,6 +305,10 @@ export function BerandaView() {
           </>
         }
       />
+
+      {apiMode === "live" && liveBusyLabel ? (
+        <StatusBanner tone="info">{liveBusyLabel}</StatusBanner>
+      ) : null}
 
       {/* Primary Focal Section: Decision Queue per active role (FR-22) */}
       <section aria-labelledby="antrean-keputusan-heading" className="mb-5">

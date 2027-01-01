@@ -13,6 +13,33 @@ import {
 } from "react";
 import { createIdempotencyGuard } from "@/api/idempotency";
 import {
+  createFlowkestraClient,
+  FlowkestraApiError,
+  parseSseJson,
+  type SseGagalPayload,
+  type SseLangkahPayload,
+  type SseMulaiPayload,
+} from "@/api/client";
+import type { CampaignMapStage, DecisionQueueItem } from "@/api/fase0Helpers";
+import {
+  formatLiveApiError,
+  isLiveApiConfigured,
+  mapApiAssetToUi,
+  mapApiProfileToUi,
+  mapApiQueueToDecisionItems,
+  mapProductsToProfilePatch,
+  mapProfileFieldPatchToApi,
+} from "@/api/liveAdapter";
+import {
+  buildCampaignListItemFromSummary,
+  buildEmptyLiveWorkspace,
+  ensureLiveDemoSession,
+  getRoleToken,
+  hydrateLiveWorkspace,
+  mapProcessStepsToUi,
+  type LiveDemoSession,
+} from "@/api/liveWorkspace";
+import {
   INITIAL_BUSINESSES,
   INITIAL_SUBSCRIPTIONS,
   MOCK_DEMO,
@@ -141,6 +168,27 @@ export interface ToastItem {
 }
 
 interface AppState {
+  apiMode: "live" | "demo";
+  liveApiBaseUrl: string | null;
+  liveConnecting: boolean;
+  liveError: string | null;
+  liveBusyLabel: string | null;
+  liveQueueItems: DecisionQueueItem[] | null;
+  liveMapStages: CampaignMapStage[] | null;
+  liveProfileExtractSteps: StreamStep[];
+  liveProfileExtractError: { kode: string; pesan: string } | null;
+  clearLiveProfileExtractError: () => void;
+  connectLiveDemo: (forceNew?: boolean) => Promise<void>;
+  refreshLiveWorkspace: (preferredCampaignId?: string) => Promise<void>;
+  switchToLocalDemo: () => void;
+  generateTasksWithAi: () => Promise<{ ok: boolean; error?: string }>;
+  generateCaptionWithAi: () => Promise<{ ok: boolean; error?: string }>;
+  generateSalesMessageWithAi: (
+    customerIds: string[],
+  ) => Promise<{ ok: boolean; error?: string }>;
+  openLiveWhatsAppLink: (
+    assetId: string,
+  ) => Promise<{ ok: boolean; url?: string; error?: string }>;
   businesses: BusinessWorkspace[];
   activeBusinessId: string;
   activeBusiness: BusinessWorkspace;
@@ -653,6 +701,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const idCounterRef = useRef(200);
   const guardRef = useRef(createIdempotencyGuard(1000));
+  const liveInitStartedRef = useRef(false);
+  const liveApiBaseUrl = useMemo(() => {
+    const raw = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+    return raw.length > 0 ? raw : null;
+  }, []);
+  const [apiMode, setApiMode] = useState<"live" | "demo">("demo");
+  const [liveSession, setLiveSession] = useState<LiveDemoSession | null>(null);
+  const [liveConnecting, setLiveConnecting] = useState<boolean>(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveBusyLabel, setLiveBusyLabel] = useState<string | null>(null);
+  const [liveQueueItems, setLiveQueueItems] = useState<DecisionQueueItem[] | null>(null);
+  const [liveMapStages, setLiveMapStages] = useState<CampaignMapStage[] | null>(null);
+  const [liveProfileExtractSteps, setLiveProfileExtractSteps] = useState<StreamStep[]>([]);
+  const [liveProfileExtractError, setLiveProfileExtractError] = useState<{
+    kode: string;
+    pesan: string;
+  } | null>(null);
+
+  const clearLiveProfileExtractError = useCallback(() => {
+    setLiveProfileExtractError(null);
+  }, []);
 
   const activeBusiness = useMemo(
     () => businesses.find((b) => b.id === activeBusinessId) ?? businesses[0],
@@ -733,6 +802,121 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [nextId],
   );
+
+  const refreshLiveWorkspace = useCallback(
+    async (
+      preferredCampaignId?: string,
+      sessionOverride?: LiveDemoSession,
+      roleOverride?: Role,
+    ) => {
+      const sess = sessionOverride ?? liveSession;
+      if (!sess) return;
+      const role = roleOverride ?? activeRole;
+      const targetCampId =
+        preferredCampaignId !== undefined
+          ? preferredCampaignId
+          : activeBusiness.activeCampaignId;
+      const data = await hydrateLiveWorkspace(sess, role, targetCampId || undefined);
+      setLiveError(data.error);
+      setLiveQueueItems(data.queueItems);
+      setLiveMapStages(data.activeCampaignBundle?.mapStages ?? []);
+      setBusinesses((prev) => {
+        const template = prev[0] ?? INITIAL_BUSINESSES[0];
+        const baseWs = buildEmptyLiveWorkspace(sess, template);
+        const activeBundle = data.activeCampaignBundle?.campaign ?? null;
+        const campaigns = data.campaignSummaries.map((sum) =>
+          buildCampaignListItemFromSummary(sum, activeBundle),
+        );
+        const nextWs: BusinessWorkspace = {
+          ...baseWs,
+          nama: data.companyName,
+          profile: data.profile,
+          products: data.products,
+          campaigns,
+          activeCampaignId: activeBundle?.id ?? "",
+          briefs: activeBundle?.briefs ?? baseWs.briefs,
+          activeBriefIndex: 0,
+          briefChat: activeBundle?.briefChat ?? [],
+          researchFindings: activeBundle?.researchFindings ?? [],
+          tasks: activeBundle?.tasks ?? [],
+          captionAsset: activeBundle?.captionAsset ?? baseWs.captionAsset,
+          captionAssets: activeBundle?.captionAssets ?? baseWs.captionAssets,
+          activeCaptionId: activeBundle?.activeCaptionId ?? baseWs.activeCaptionId,
+          salesMessage: activeBundle?.salesMessage ?? baseWs.salesMessage,
+          salesMessages: activeBundle?.salesMessages ?? baseWs.salesMessages,
+          activeSalesMessageId:
+            activeBundle?.activeSalesMessageId ?? baseWs.activeSalesMessageId,
+          customers: data.customers,
+          links: activeBundle?.links ?? [],
+          evaluation: activeBundle?.evaluation ?? baseWs.evaluation,
+          logs: data.activeCampaignBundle?.logs ?? [],
+        };
+        return [nextWs];
+      });
+      setActiveBusinessId(sess.perusahaan.id);
+      setSisaProsesAi(sess.sisaProsesAi);
+    },
+    [activeBusiness.activeCampaignId, activeRole, liveSession],
+  );
+
+  const connectLiveDemo = useCallback(
+    async (forceNew = false) => {
+      if (!liveApiBaseUrl) return;
+      setLiveConnecting(true);
+      setLiveError(null);
+      try {
+        const session = await ensureLiveDemoSession(liveApiBaseUrl, forceNew);
+        setLiveSession(session);
+        setApiMode("live");
+        await refreshLiveWorkspace("", session, forceNew ? "owner" : activeRole);
+        if (forceNew) {
+          setActiveRoleState("owner");
+          pushToast("Ruang demo live baru dibuat.");
+        }
+      } catch (err) {
+        const formatted = formatLiveApiError(err);
+        setLiveError(formatted.pesan);
+        pushToast(formatted.pesan);
+      } finally {
+        setLiveConnecting(false);
+      }
+    },
+    [activeRole, liveApiBaseUrl, pushToast, refreshLiveWorkspace],
+  );
+
+  const switchToLocalDemo = useCallback(() => {
+    setApiMode("demo");
+    setLiveQueueItems(null);
+    setLiveMapStages(null);
+    setLiveError(null);
+    setBusinesses(cloneInitialBusinesses());
+    setActiveBusinessId(INITIAL_BUSINESSES[0].id);
+    setSisaProsesAi(MOCK_DEMO.sisa_proses_ai);
+    pushToast("Beralih ke mode data contoh lokal.");
+  }, [pushToast]);
+
+  const recoverLiveProcess = useCallback(
+    async (session: LiveDemoSession, role: Role, processId: string) => {
+      try {
+        const client = createFlowkestraClient({
+          baseUrl: session.baseUrl,
+          token: getRoleToken(session, role),
+        });
+        const proc = await client.getProcess(processId);
+        return proc;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!isLiveApiConfigured(liveApiBaseUrl ?? undefined)) return;
+    if (liveInitStartedRef.current) return;
+    liveInitStartedRef.current = true;
+    void connectLiveDemo(false);
+  }, [connectLiveDemo, liveApiBaseUrl]);
 
   const setMotionPreference = useCallback(
     (pref: MotionPreference) => {
@@ -867,6 +1051,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!Number.isFinite(input.hargaNormal) || input.hargaNormal <= 0) {
         return { ok: false, error: "Harga normal produk harus lebih dari Rp0." };
       }
+      if (apiMode === "live" && liveSession) {
+        const nextProducts: ProductCatalogItem[] = [
+          ...activeBusiness.products,
+          {
+            id: nextId("prd_live"),
+            nama: cleanName,
+            hargaNormal: Math.round(input.hargaNormal),
+            batasDiskonPersen: Math.round(input.batasDiskonPersen || 0),
+          },
+        ];
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        setLiveBusyLabel("Menyimpan katalog produk...");
+        void client
+          .updateProfile(mapProductsToProfilePatch(nextProducts))
+          .then(async () => {
+            await refreshLiveWorkspace();
+            pushToast(`Produk ${cleanName} ditambahkan.`);
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       if (
         !Number.isFinite(input.batasDiskonPersen) ||
         input.batasDiskonPersen < 0 ||
@@ -917,7 +1126,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+    [activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, nextId, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const updateProduct = useCallback(
@@ -930,6 +1139,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const cleanName = patch.nama.trim();
       if (!cleanName) return { ok: false, error: "Nama produk wajib diisi." };
+      if (apiMode === "live" && liveSession) {
+        const nextProducts = activeBusiness.products.map((prod) =>
+          prod.id === id
+            ? {
+                ...prod,
+                nama: cleanName,
+                hargaNormal: Math.round(patch.hargaNormal || 0),
+                batasDiskonPersen: Math.round(patch.batasDiskonPersen || 0),
+              }
+            : prod,
+        );
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        setLiveBusyLabel("Menyimpan perubahan produk...");
+        void client
+          .updateProfile(mapProductsToProfilePatch(nextProducts))
+          .then(async () => {
+            await refreshLiveWorkspace();
+            pushToast(`Produk ${cleanName} diperbarui.`);
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       if (!Number.isFinite(patch.hargaNormal) || patch.hargaNormal <= 0) {
         return { ok: false, error: "Harga normal produk harus lebih dari Rp0." };
       }
@@ -986,7 +1221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const deleteProduct = useCallback(
@@ -999,6 +1234,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const target = activeBusiness.products.find((p) => p.id === id);
       if (!target) return { ok: false, error: "Produk tidak ditemukan." };
+      if (apiMode === "live" && liveSession) {
+        const nextProducts = activeBusiness.products.filter((p) => p.id !== id);
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        setLiveBusyLabel("Menghapus produk...");
+        void client
+          .updateProfile(mapProductsToProfilePatch(nextProducts))
+          .then(async () => {
+            await refreshLiveWorkspace();
+            pushToast(`Produk ${target.nama} dihapus.`);
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       const prevProducts = structuredClone(activeBusiness.products);
       const prevProfile = structuredClone(activeBusiness.profile);
       updateActiveBusiness((ws) => {
@@ -1032,13 +1284,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const selectCampaign = useCallback(
     (campaignId: string) => {
       const target = activeBusiness.campaigns.find((c) => c.id === campaignId);
       if (!target || target.id === activeBusiness.activeCampaignId) return;
+      if (apiMode === "live" && liveSession) {
+        setLiveBusyLabel(`Memuat ${target.nama}...`);
+        void refreshLiveWorkspace(campaignId)
+          .then(() => pushToast(`Beralih ke campaign ${target.nama}.`))
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return;
+      }
       setBusinesses((prev) =>
         prev.map((ws) => {
           if (ws.id !== activeBusiness.id) return ws;
@@ -1071,11 +1331,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBriefAiFeasibility(null);
       pushToast(`Beralih ke campaign ${target.nama}.`);
     },
-    [activeBusiness.activeCampaignId, activeBusiness.campaigns, activeBusiness.id, pushToast],
+    [activeBusiness.activeCampaignId, activeBusiness.campaigns, activeBusiness.id, apiMode, liveSession, pushToast, refreshLiveWorkspace],
   );
 
   const createCampaign = useCallback(
     (nama?: string) => {
+      if (apiMode === "live" && liveSession) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, activeRole),
+        });
+        setLiveBusyLabel("Membuat campaign baru...");
+        void (async () => {
+          try {
+            const created = await client.createCampaign(nama?.trim() || undefined);
+            if (!created.brief_dikerjakan && !created.brief_aktif) {
+              await client.createBriefVersion(created.id).catch(() => null);
+            }
+            await refreshLiveWorkspace(created.id);
+            pushToast(`Campaign "${created.nama}" dibuat.`);
+          } catch (err) {
+            pushToast(formatLiveApiError(err).pesan);
+          } finally {
+            setLiveBusyLabel(null);
+          }
+        })();
+        return { ok: true };
+      }
       const cleanName =
         nama?.trim() || `Campaign ${activeBusiness.campaigns.length + 1} (Draf)`;
       const campaignId = nextId("cmp");
@@ -1204,9 +1486,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBusiness.id,
       activeBusiness.profile,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       nextId,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -1414,13 +1699,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (role: Role) => {
       setActiveRoleState(role);
       pushToast(`Berpindah ke peran ${ROLE_META[role].label}.`);
+      if (apiMode === "live" && liveSession) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, role),
+        });
+        void client
+          .getQueue()
+          .then((queue) => setLiveQueueItems(mapApiQueueToDecisionItems(queue, role)))
+          .catch(() => {
+            /* keep previous queue when offline */
+          });
+      }
     },
-    [pushToast],
+    [apiMode, liveSession, pushToast],
   );
 
   const toggleProfileConfirm = useCallback(() => {
     if (activeRole !== "owner") {
       return { ok: false, error: "Hanya Owner yang dapat mengonfirmasi profil perusahaan." };
+    }
+    if (apiMode === "live" && liveSession) {
+      if (activeBusiness.profile.status === "dikonfirmasi") {
+        pushToast("Sunting salah satu kolom profil untuk mengembalikan status ke draf.");
+        return { ok: true };
+      }
+      const missingFields = getMissingMandatoryProfileFields(
+        activeBusiness.profile,
+        activeBusiness.products,
+      );
+      if (missingFields.length > 0) {
+        return {
+          ok: false,
+          error: `PROFIL_BELUM_LENGKAP: Lengkapi kolom wajib terlebih dahulu (${missingFields.join(", ")}).`,
+        };
+      }
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "owner"),
+      });
+      setLiveBusyLabel("Mengonfirmasi profil perusahaan...");
+      void client
+        .confirmProfile()
+        .then(async (updated) => {
+          const mapped = mapApiProfileToUi(updated);
+          updateActiveBusiness((ws) => ({
+            ...ws,
+            nama: updated.isi.nama?.trim() || ws.nama,
+            profile: mapped.profile,
+            products: mapped.products,
+          }));
+          await refreshLiveWorkspace();
+          pushToast("Profil perusahaan dikonfirmasi di server.");
+        })
+        .catch((err) => {
+          pushToast(formatLiveApiError(err).pesan);
+        })
+        .finally(() => setLiveBusyLabel(null));
+      return { ok: true };
     }
     const nextStatus =
       activeBusiness.profile.status === "dikonfirmasi" ? "draf" : "dikonfirmasi";
@@ -1470,7 +1806,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         })),
     );
     return { ok: true };
-  }, [activeBusiness.id, activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness]);
+  }, [activeBusiness.id, activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness]);
 
   const updateProfileField = useCallback(
     (kunci: string, nilai: string) => {
@@ -1483,6 +1819,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const cleanVal = nilai.trim();
       if (!cleanVal) {
         return { ok: false, error: "Isian profil tidak boleh kosong." };
+      }
+      if (apiMode === "live" && liveSession) {
+        const patch = mapProfileFieldPatchToApi(kunci, cleanVal);
+        if (!patch) {
+          return { ok: false, error: "Format isian profil belum valid." };
+        }
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        setLiveBusyLabel("Menyimpan profil...");
+        void client
+          .updateProfile(patch)
+          .then(async (updated) => {
+            const mapped = mapApiProfileToUi(updated);
+            updateActiveBusiness((ws) => ({
+              ...ws,
+              nama: updated.isi.nama?.trim() || ws.nama,
+              inisial: makeInitials(updated.isi.nama?.trim() || ws.nama),
+              profile: mapped.profile,
+              products: mapped.products,
+            }));
+            await refreshLiveWorkspace();
+            pushToast("Profil perusahaan disimpan ke server.");
+          })
+          .catch((err) => {
+            pushToast(formatLiveApiError(err).pesan);
+          })
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
       }
       const prevSnapshot = structuredClone(activeBusiness.profile);
       const target = activeBusiness.profile.bagian.find((b) => b.kunci === kunci);
@@ -1511,7 +1877,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const completeOnboarding = useCallback(
@@ -2013,6 +2379,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
       if (!current) return { ok: false, error: "Brief tidak ditemukan." };
+      if (apiMode === "live" && liveSession) {
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return { ok: false, error: "Anggaran harus berupa angka lebih dari Rp0." };
+        }
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "kreatif"),
+        });
+        setLiveBusyLabel("Menyimpan anggaran brief...");
+        void client
+          .updateBrief(current.id, { anggaran_rupiah: Math.round(amount) })
+          .then(async () => {
+            await refreshLiveWorkspace(current.campaign_id);
+            pushToast("Anggaran brief diperbarui.");
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       if (!isBriefEditable(current.status)) {
         return {
           ok: false,
@@ -2060,7 +2445,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, appendLog, nextId, pushToast, updateActiveBusiness],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, apiMode, appendLog, liveSession, nextId, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const updateBriefFields = useCallback(
@@ -2072,6 +2457,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       }
       const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
+      if (apiMode === "live" && liveSession && current) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "kreatif"),
+        });
+        setLiveBusyLabel("Menyimpan perubahan brief...");
+        void client
+          .updateBrief(current.id, patch)
+          .then(async () => {
+            await refreshLiveWorkspace(current.campaign_id);
+            pushToast("Draf brief disimpan ke server.");
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       if (!current) return { ok: false, error: "Brief tidak ditemukan." };
       if (!isBriefEditable(current.status)) {
         return {
@@ -2141,13 +2542,97 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const sendBriefChat = useCallback(
     (teks: string) => {
       const trimmed = teks.trim();
       if (!trimmed) return;
+      if (apiMode === "live" && liveSession) {
+        const campId = activeBusiness.activeCampaignId;
+        if (!campId) {
+          pushToast("Buat campaign terlebih dahulu sebelum mengirim chat.");
+          return;
+        }
+        const ts = formatAuditTimestamp();
+        const tempId = nextId("bc_u");
+        updateActiveBusiness((ws) => ({
+          ...ws,
+          briefChat: [
+            ...ws.briefChat,
+            {
+              id: tempId,
+              pengirim: "pengguna",
+              nama: ROLE_META[activeRole].label,
+              teks: trimmed,
+              waktu: ts,
+            },
+          ],
+        }));
+        setStreamSteps([]);
+        setLiveBusyLabel("AI sedang memproses pesan...");
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, activeRole),
+        });
+        void (async () => {
+          let activeProcessId: string | null = null;
+          let streamFailed = false;
+          try {
+            await client.sendCampaignMessageStream(campId, trimmed, (ev) => {
+              if (ev.event === "mulai") {
+                const payload = parseSseJson<SseMulaiPayload>(ev.data);
+                activeProcessId = payload?.proses_id ?? null;
+              } else if (ev.event === "langkah") {
+                const step = parseSseJson<SseLangkahPayload>(ev.data);
+                if (step) {
+                  setStreamSteps((prev) =>
+                    [
+                      ...prev.filter((item) => item.urutan !== step.urutan),
+                      { urutan: step.urutan, nama: step.nama, ringkasan: step.ringkasan },
+                    ].sort((a, b) => a.urutan - b.urutan),
+                  );
+                }
+              } else if (ev.event === "gagal") {
+                streamFailed = true;
+                const fail = parseSseJson<SseGagalPayload>(ev.data);
+                pushToast(
+                  formatLiveApiError(
+                    new FlowkestraApiError(500, {
+                      kode: fail?.kode ?? "MODEL_GAGAL",
+                      pesan: fail?.pesan ?? "AI belum bisa menjawab.",
+                      rincian: [],
+                    }),
+                  ).pesan,
+                );
+              }
+            });
+            if (!streamFailed) {
+              await refreshLiveWorkspace(campId);
+            }
+          } catch (err) {
+            if (activeProcessId) {
+              const proc = await recoverLiveProcess(
+                liveSession,
+                activeRole,
+                activeProcessId,
+              );
+              if (proc?.langkah?.length) {
+                setStreamSteps(mapProcessStepsToUi(proc.langkah));
+              }
+              if (proc?.galat) {
+                pushToast(proc.galat.pesan);
+                return;
+              }
+            }
+            pushToast(formatLiveApiError(err).pesan);
+          } finally {
+            setLiveBusyLabel(null);
+          }
+        })();
+        return;
+      }
       const current = activeBusiness.briefs[activeBusiness.activeBriefIndex];
       const userId = nextId("bc_u");
       const aiId = nextId("bc_a");
@@ -2243,13 +2728,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [
       activeBusiness.activeBriefIndex,
+      activeBusiness.activeCampaignId,
       activeBusiness.briefs,
       activeBusiness.nama,
       activeBusiness.products,
       activeBusiness.profile,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       nextId,
+      pushToast,
+      recoverLiveProcess,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -2259,6 +2750,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!current) return { ok: false, error: "Brief tidak ditemukan." };
     if (activeRole !== "kreatif") {
       return { ok: false, error: "Hanya Tim Kreatif yang dapat mengajukan brief." };
+    }
+    if (apiMode === "live" && liveSession) {
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "kreatif"),
+      });
+      setLiveBusyLabel("Mengajukan brief ke Owner...");
+      void client
+        .submitBrief(current.id)
+        .then(async () => {
+          await refreshLiveWorkspace(current.campaign_id);
+          pushToast(`Brief v${current.versi} diajukan ke Owner.`);
+        })
+        .catch((err) => pushToast(formatLiveApiError(err).pesan))
+        .finally(() => setLiveBusyLabel(null));
+      return { ok: true };
     }
     if (!current.hitungan.bisa_diajukan) {
       return { ok: false, error: "Lengkapi anggaran sebelum meminta persetujuan." };
@@ -2281,7 +2788,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveBusiness((ws) => ({ ...ws, briefs: prevBriefs })),
     );
     return { ok: true };
-  }, [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, appendLog, pushToast, updateActiveBusiness]);
+  }, [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness]);
 
   const decideBrief = useCallback(
     (decision: "setujui" | "revisi" | "tolak", note: string) => {
@@ -2299,6 +2806,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ok: false,
           error: "Catatan wajib diisi saat meminta revisi atau menolak.",
         };
+      }
+      if (apiMode === "live" && liveSession) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        setLiveBusyLabel("Menyimpan keputusan Owner...");
+        void client
+          .decideBrief(current.id, {
+            keputusan: decision,
+            catatan: trimmed || undefined,
+          })
+          .then(async () => {
+            await refreshLiveWorkspace(current.campaign_id);
+            pushToast(`Keputusan brief v${current.versi} disimpan.`);
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
       }
       if (trimmed.length > 1000) {
         return { ok: false, error: "Catatan maksimal 1.000 karakter." };
@@ -2440,8 +2966,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBusiness.salesMessage,
       activeBusiness.tasks,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -2449,6 +2978,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const createNewBriefVersion = useCallback(() => {
     if (activeRole !== "kreatif") {
       return { ok: false, error: "Hanya Tim Kreatif yang dapat membuat versi baru." };
+    }
+    if (apiMode === "live" && liveSession && activeBusiness.activeCampaignId) {
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "kreatif"),
+      });
+      setLiveBusyLabel("Membuat versi brief baru...");
+      void client
+        .createBriefVersion(activeBusiness.activeCampaignId)
+        .then(async () => {
+          await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+          pushToast("Versi brief baru dibuat.");
+        })
+        .catch((err) => pushToast(formatLiveApiError(err).pesan))
+        .finally(() => setLiveBusyLabel(null));
+      return { ok: true };
     }
     if (
       !guardRef.current.tryAcquire(
@@ -2485,12 +3030,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
     );
     return { ok: true };
-  }, [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.id, activeRole, appendLog, pushToast, updateActiveBusiness]);
+  }, [activeBusiness.activeBriefIndex, activeBusiness.activeCampaignId, activeBusiness.briefs, activeBusiness.id, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness]);
 
   const toggleTask = useCallback(
     (id: string) => {
       const target = activeBusiness.tasks.find((t) => t.id === id);
       if (!target || activeRole !== target.peran) return;
+      if (apiMode === "live" && liveSession) {
+        const nextStatus = target.selesai ? "belum" : "selesai";
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, activeRole),
+        });
+        setLiveBusyLabel("Memperbarui status tugas...");
+        void client
+          .updateTaskStatus(id, nextStatus)
+          .then(async () => {
+            await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+            pushToast(
+              nextStatus === "selesai" ? "Tugas ditandai selesai." : "Tugas dibuka kembali.",
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return;
+      }
       const prevTasks = structuredClone(activeBusiness.tasks);
       updateActiveBusiness((ws) => ({
         ...ws,
@@ -2508,7 +3072,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         () => updateActiveBusiness((ws) => ({ ...ws, tasks: prevTasks })),
       );
     },
-    [activeBusiness.tasks, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.activeCampaignId, activeBusiness.tasks, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const addTask = useCallback(
@@ -2618,6 +3182,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
           error: "Hanya Tim Marketing yang dapat menyunting dan memeriksa caption.",
         };
       }
+      if (apiMode === "live" && liveSession) {
+        const currentAsset = activeBusiness.captionAsset;
+        if (!currentAsset || currentAsset.id.startsWith("ast_empty_")) {
+          return {
+            ok: false,
+            error: "Belum ada draf caption. Klik Buat caption pakai AI terlebih dahulu.",
+          };
+        }
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "marketing"),
+        });
+        setLiveBusyLabel("Memeriksa caption ke server...");
+        void client
+          .updateAsset(currentAsset.id, { isi, diskon_persen: diskonPersen })
+          .then(async (updated) => {
+            const mapped = mapApiAssetToUi(updated);
+            updateActiveBusiness((ws) => ({
+              ...ws,
+              captionAsset: mapped,
+              captionAssets: ws.captionAssets.map((a) =>
+                a.id === mapped.id ? mapped : a,
+              ),
+            }));
+            await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+            pushToast(
+              mapped.status === "ditahan"
+                ? "Caption ditahan oleh pemeriksa server."
+                : "Caption lolos pemeriksaan server.",
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       if (
         !guardRef.current.tryAcquire(
           `caption:${activeBusiness.id}:${diskonPersen}:${isi}`,
@@ -2672,13 +3271,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [
       activeBusiness.activeBriefIndex,
+      activeBusiness.activeCampaignId,
       activeBusiness.briefs,
       activeBusiness.captionAsset,
       activeBusiness.id,
       activeBusiness.profile,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -2690,6 +3293,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ok: false,
           error: "Hanya Tim Marketing yang dapat menyetujui caption.",
         };
+      }
+      if (apiMode === "live" && liveSession) {
+        const currentAsset = activeBusiness.captionAsset;
+        if (!currentAsset || currentAsset.id.startsWith("ast_empty_")) {
+          return { ok: false, error: "Belum ada draf caption yang dapat diperbarui." };
+        }
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "marketing"),
+        });
+        setLiveBusyLabel(
+          status === "disetujui" ? "Menyetujui caption..." : "Menandai caption diunggah...",
+        );
+        const call =
+          status === "disetujui"
+            ? client.approveAsset(currentAsset.id)
+            : client.markAssetUsed(currentAsset.id);
+        void call
+          .then(async () => {
+            await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+            pushToast(
+              status === "disetujui"
+                ? "Caption disetujui."
+                : "Caption ditandai sudah diunggah.",
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
       }
       const approvedBrief = getApprovedBrief(activeBusiness.briefs);
       if (!approvedBrief) {
@@ -2734,12 +3366,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true };
     },
     [
+      activeBusiness.activeCampaignId,
       activeBusiness.briefs,
       activeBusiness.captionAsset,
       activeBusiness.id,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -2751,6 +3387,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ok: false,
           error: "Hanya Tim Sales yang dapat menyunting pesan WhatsApp.",
         };
+      }
+      if (apiMode === "live" && liveSession) {
+        const currentMsg = activeBusiness.salesMessage;
+        if (!currentMsg || currentMsg.id.startsWith("ast_empty_")) {
+          return {
+            ok: false,
+            error: "Belum ada draf pesan. Pilih pelanggan lalu buat pesan pakai AI.",
+          };
+        }
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "sales"),
+        });
+        setLiveBusyLabel("Memeriksa pesan ke server...");
+        void client
+          .updateAsset(currentMsg.id, { isi, diskon_persen: diskonPersen })
+          .then(async (updated) => {
+            const mapped = mapApiAssetToUi(updated);
+            updateActiveBusiness((ws) => ({
+              ...ws,
+              salesMessage: mapped,
+              salesMessages: ws.salesMessages.map((m) =>
+                m.id === mapped.id ? mapped : m,
+              ),
+            }));
+            await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+            pushToast(
+              mapped.status === "ditahan"
+                ? "Pesan ditahan oleh pemeriksa server."
+                : "Pesan lolos pemeriksaan server.",
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
       }
       const refBrief =
         getApprovedBrief(activeBusiness.briefs) ??
@@ -2804,13 +3475,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [
       activeBusiness.activeBriefIndex,
+      activeBusiness.activeCampaignId,
       activeBusiness.briefs,
       activeBusiness.customers,
       activeBusiness.profile,
       activeBusiness.salesMessage,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -2818,6 +3493,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const approveSalesMessage = useCallback(() => {
     if (activeRole !== "sales") {
       return { ok: false, error: "Hanya Tim Sales yang dapat menyetujui pesan." };
+    }
+    if (apiMode === "live" && liveSession) {
+      const currentMsg = activeBusiness.salesMessage;
+      if (!currentMsg || currentMsg.id.startsWith("ast_empty_")) {
+        return { ok: false, error: "Belum ada draf pesan untuk disetujui." };
+      }
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "sales"),
+      });
+      setLiveBusyLabel("Menyetujui pesan WhatsApp...");
+      void client
+        .approveAsset(currentMsg.id)
+        .then(async () => {
+          await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+          pushToast("Pesan disetujui. Tautan WhatsApp siap dibuka manual.");
+        })
+        .catch((err) => pushToast(formatLiveApiError(err).pesan))
+        .finally(() => setLiveBusyLabel(null));
+      return { ok: true };
     }
     const approvedBrief = getApprovedBrief(activeBusiness.briefs);
     if (!approvedBrief) {
@@ -2851,11 +3546,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     );
     return { ok: true };
   }, [
+    activeBusiness.activeCampaignId,
     activeBusiness.briefs,
     activeBusiness.salesMessage,
     activeRole,
+    apiMode,
     appendLog,
+    liveSession,
     pushToast,
+    refreshLiveWorkspace,
     updateActiveBusiness,
   ]);
 
@@ -2865,6 +3564,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ok: false,
         error: "Hanya Tim Sales yang dapat menandai pesan dikirim.",
       };
+    }
+    if (apiMode === "live" && liveSession) {
+      const currentMsg = activeBusiness.salesMessage;
+      if (!currentMsg || currentMsg.id.startsWith("ast_empty_")) {
+        return { ok: false, error: "Belum ada draf pesan untuk ditandai dikirim." };
+      }
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "sales"),
+      });
+      setLiveBusyLabel("Menandai pesan dikirim...");
+      void client
+        .markAssetUsed(currentMsg.id)
+        .then(async () => {
+          await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+          pushToast("Pesan ditandai sudah dikirim manual.");
+        })
+        .catch((err) => pushToast(formatLiveApiError(err).pesan))
+        .finally(() => setLiveBusyLabel(null));
+      return { ok: true };
     }
     if (!getApprovedBrief(activeBusiness.briefs)) {
       return {
@@ -2889,11 +3608,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     );
     return { ok: true };
   }, [
+    activeBusiness.activeCampaignId,
     activeBusiness.briefs,
     activeBusiness.salesMessage,
     activeRole,
+    apiMode,
     appendLog,
+    liveSession,
     pushToast,
+    refreshLiveWorkspace,
     updateActiveBusiness,
   ]);
 
@@ -2941,6 +3664,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
           error: "Hanya Tim Sales atau Owner yang dapat mengimpor CSV order.",
         };
       }
+      if (apiMode === "live" && liveSession) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "sales"),
+        });
+        setLiveBusyLabel("Mengimpor CSV order...");
+        void client
+          .importOrdersCsv(csvText)
+          .then(async (res) => {
+            await refreshLiveWorkspace(activeBusiness.activeCampaignId);
+            pushToast(
+              `Impor ${fileName}: ${res.baru} order baru, ${res.diperbarui} diperbarui, ${res.bermasalah.length} bermasalah.`,
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       const parsed = parseOrderCsvText(csvText, fileName);
       if (!parsed.ok) return { ok: false, error: parsed.error };
       const prevCustomers = structuredClone(activeBusiness.customers);
@@ -2975,12 +3716,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true, count: appended.length };
     },
     [
+      activeBusiness.activeCampaignId,
       activeBusiness.customers,
       activeBusiness.lastCsvReport,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       nextId,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -3076,6 +3821,80 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (activeRole !== "owner") {
         return { ok: false, error: "Hanya Owner yang dapat mengekstrak profil dari URL." };
       }
+      if (apiMode === "live" && liveSession) {
+        const trimmed = url.trim();
+        if (!trimmed) {
+          return { ok: false, error: "Masukkan URL halaman web HTTPS terlebih dahulu." };
+        }
+        setLiveProfileExtractError(null);
+        setLiveProfileExtractSteps([]);
+        setLiveBusyLabel("Membaca halaman web perusahaan...");
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "owner"),
+        });
+        void (async () => {
+          let activeProcessId: string | null = null;
+          let streamFailed = false;
+          try {
+            await client.extractProfileStream(trimmed, (ev) => {
+              if (ev.event === "mulai") {
+                const payload = parseSseJson<SseMulaiPayload>(ev.data);
+                activeProcessId = payload?.proses_id ?? null;
+              } else if (ev.event === "langkah") {
+                const step = parseSseJson<SseLangkahPayload>(ev.data);
+                if (step) {
+                  setLiveProfileExtractSteps((prev) => [
+                    ...prev.filter((item) => item.urutan !== step.urutan),
+                    { urutan: step.urutan, nama: step.nama, ringkasan: step.ringkasan },
+                  ].sort((a, b) => a.urutan - b.urutan));
+                }
+              } else if (ev.event === "gagal") {
+                streamFailed = true;
+                const fail = parseSseJson<SseGagalPayload>(ev.data);
+                const formatted = formatLiveApiError(
+                  new FlowkestraApiError(422, {
+                    kode: fail?.kode ?? "HALAMAN_TIDAK_TERBACA",
+                    pesan: fail?.pesan ?? "Halaman belum bisa dibaca.",
+                    rincian: [],
+                  }),
+                );
+                setLiveProfileExtractError(formatted);
+                pushToast(formatted.pesan);
+              }
+            });
+            if (!streamFailed) {
+              await refreshLiveWorkspace();
+              pushToast("Draf profil diekstrak. Periksa kolom bertanda perkiraan AI.");
+            }
+          } catch (err) {
+            if (activeProcessId) {
+              const proc = await recoverLiveProcess(liveSession, "owner", activeProcessId);
+              if (proc?.langkah?.length) {
+                setLiveProfileExtractSteps(mapProcessStepsToUi(proc.langkah));
+              }
+              if (proc?.galat) {
+                const formatted = formatLiveApiError(
+                  new FlowkestraApiError(422, {
+                    kode: proc.galat.kode,
+                    pesan: proc.galat.pesan,
+                    rincian: [],
+                  }),
+                );
+                setLiveProfileExtractError(formatted);
+                pushToast(formatted.pesan);
+                return;
+              }
+            }
+            const formatted = formatLiveApiError(err);
+            setLiveProfileExtractError(formatted);
+            pushToast(formatted.pesan);
+          } finally {
+            setLiveBusyLabel(null);
+          }
+        })();
+        return { ok: true };
+      }
       const res = extractProfileFromUrl(url);
       if (!res.ok) return { ok: false, error: res.error };
       const prevProfile = structuredClone(activeBusiness.profile);
@@ -3115,7 +3934,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.products, activeBusiness.profile, activeRole, apiMode, appendLog, liveSession, pushToast, recoverLiveProcess, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const importReachCsv = useCallback(
@@ -3125,6 +3944,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ok: false,
           error: "Hanya Tim Marketing atau Owner yang dapat mengimpor CSV reach.",
         };
+      }
+      if (apiMode === "live" && liveSession) {
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "marketing"),
+        });
+        setLiveBusyLabel("Mengimpor CSV reach...");
+        void client
+          .importMetricsCsv(campaignId, csvText)
+          .then(async (res) => {
+            await refreshLiveWorkspace(campaignId);
+            pushToast(
+              `Impor ${fileName}: ${res.baru} baris baru, ${res.diperbarui} diperbarui.`,
+            );
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
       }
       const camp = activeBusiness.campaigns.find((c) => c.id === campaignId);
       if (!camp) return { ok: false, error: "Campaign tidak ditemukan." };
@@ -3186,7 +4023,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true, totalReach: parsed.totalReach };
     },
-    [activeBusiness.campaigns, activeBusiness.evaluation, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.campaigns, activeBusiness.evaluation, activeRole, apiMode, appendLog, liveSession, pushToast, refreshLiveWorkspace, updateActiveBusiness],
   );
 
   const recordLinkClick = useCallback(
@@ -3327,6 +4164,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
           error: "Hanya Tim Marketing yang dapat membuat tautan.",
         };
       }
+      if (apiMode === "live" && liveSession) {
+        const campId = campaignId ?? activeBusiness.activeCampaignId;
+        if (!campId) return { ok: false, error: "Pilih campaign terlebih dahulu." };
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, "marketing"),
+        });
+        setLiveBusyLabel("Membuat tautan campaign...");
+        void client
+          .createLink(campId, { kanal, tujuan })
+          .then(async () => {
+            await refreshLiveWorkspace(campId);
+            pushToast(`Tautan ${kanal} dibuat.`);
+          })
+          .catch((err) => pushToast(formatLiveApiError(err).pesan))
+          .finally(() => setLiveBusyLabel(null));
+        return { ok: true };
+      }
       const targetCamp = campaignId
         ? activeBusiness.campaigns.find((c) => c.id === campaignId)
         : undefined;
@@ -3384,9 +4239,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeBusiness.id,
       activeBusiness.links,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       nextId,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -3430,6 +4288,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const generateEvaluationSummary = useCallback(
     (campaignId?: string): { ok: boolean; error?: string } => {
+      if (apiMode === "live" && liveSession) {
+        const campId = campaignId ?? activeBusiness.activeCampaignId;
+        if (!campId) return { ok: false, error: "Pilih campaign terlebih dahulu." };
+        const client = createFlowkestraClient({
+          baseUrl: liveSession.baseUrl,
+          token: getRoleToken(liveSession, activeRole),
+        });
+        setLiveBusyLabel("Menyusun penjelasan evaluasi...");
+        void (async () => {
+          try {
+            await client.explainEvaluationStream(campId, (ev) => {
+              if (ev.event === "gagal") {
+                const fail = parseSseJson<SseGagalPayload>(ev.data);
+                pushToast(fail?.pesan ?? "Gagal menyusun penjelasan evaluasi.");
+              }
+            });
+            await refreshLiveWorkspace(campId);
+            pushToast("Penjelasan evaluasi diperbarui.");
+          } catch (err) {
+            pushToast(formatLiveApiError(err).pesan);
+          } finally {
+            setLiveBusyLabel(null);
+          }
+        })();
+        return { ok: true };
+      }
       const targetCamp = campaignId
         ? activeBusiness.campaigns.find((c) => c.id === campaignId)
         : undefined;
@@ -3521,13 +4405,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: true };
     },
     [
+      activeBusiness.activeCampaignId,
       activeBusiness.campaigns,
       activeBusiness.evaluation,
       activeBusiness.id,
       activeBusiness.nama,
       activeRole,
+      apiMode,
       appendLog,
+      liveSession,
       pushToast,
+      refreshLiveWorkspace,
       updateActiveBusiness,
     ],
   );
@@ -5386,8 +6274,168 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeRole, pushToast, updateActiveBusiness],
   );
 
+  const generateTasksWithAi = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    if (apiMode !== "live" || !liveSession) {
+      return { ok: false, error: "Fitur ini memerlukan koneksi API live." };
+    }
+    const approvedBrief = getApprovedBrief(activeBusiness.briefs);
+    if (!approvedBrief) {
+      return { ok: false, error: "Brief harus disetujui Owner terlebih dahulu." };
+    }
+    setLiveBusyLabel("AI sedang membagi tugas per peran...");
+    const client = createFlowkestraClient({
+      baseUrl: liveSession.baseUrl,
+      token: getRoleToken(liveSession, activeRole),
+    });
+    try {
+      let failure: string | null = null;
+      await client.generateTasksFromBriefStream(approvedBrief.id, (ev) => {
+        if (ev.event === "gagal") {
+          const fail = parseSseJson<SseGagalPayload>(ev.data);
+          failure = fail?.pesan ?? "Gagal membagi tugas.";
+        }
+      });
+      if (failure) {
+        pushToast(failure);
+        return { ok: false, error: failure };
+      }
+      await refreshLiveWorkspace(approvedBrief.campaign_id);
+      pushToast("Daftar tugas dibagi dari brief aktif.");
+      return { ok: true };
+    } catch (err) {
+      const formatted = formatLiveApiError(err);
+      pushToast(formatted.pesan);
+      return { ok: false, error: formatted.pesan };
+    } finally {
+      setLiveBusyLabel(null);
+    }
+  }, [activeBusiness.briefs, activeRole, apiMode, liveSession, pushToast, refreshLiveWorkspace]);
+
+  const generateCaptionWithAi = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    if (apiMode !== "live" || !liveSession) {
+      return { ok: false, error: "Fitur ini memerlukan koneksi API live." };
+    }
+    const campId = activeBusiness.activeCampaignId;
+    if (!campId) return { ok: false, error: "Pilih campaign terlebih dahulu." };
+    setLiveBusyLabel("AI sedang membuat draf caption...");
+    const client = createFlowkestraClient({
+      baseUrl: liveSession.baseUrl,
+      token: getRoleToken(liveSession, "marketing"),
+    });
+    try {
+      let failure: string | null = null;
+      await client.generateCaptionStream(campId, (ev) => {
+        if (ev.event === "gagal") {
+          const fail = parseSseJson<SseGagalPayload>(ev.data);
+          failure = fail?.pesan ?? "Gagal membuat caption.";
+        }
+      });
+      if (failure) {
+        pushToast(failure);
+        return { ok: false, error: failure };
+      }
+      await refreshLiveWorkspace(campId);
+      pushToast("Draf caption dibuat dan diperiksa server.");
+      return { ok: true };
+    } catch (err) {
+      const formatted = formatLiveApiError(err);
+      pushToast(formatted.pesan);
+      return { ok: false, error: formatted.pesan };
+    } finally {
+      setLiveBusyLabel(null);
+    }
+  }, [activeBusiness.activeCampaignId, apiMode, liveSession, pushToast, refreshLiveWorkspace]);
+
+  const generateSalesMessageWithAi = useCallback(
+    async (customerIds: string[]): Promise<{ ok: boolean; error?: string }> => {
+      if (apiMode !== "live" || !liveSession) {
+        return { ok: false, error: "Fitur ini memerlukan koneksi API live." };
+      }
+      const campId = activeBusiness.activeCampaignId;
+      if (!campId) return { ok: false, error: "Pilih campaign terlebih dahulu." };
+      if (customerIds.length === 0) {
+        return { ok: false, error: "Pilih minimal satu pelanggan terlebih dahulu." };
+      }
+      setLiveBusyLabel("AI sedang membuat draf pesan WhatsApp...");
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "sales"),
+      });
+      try {
+        let failure: string | null = null;
+        await client.generateSalesMessageStream(campId, customerIds, (ev) => {
+          if (ev.event === "gagal") {
+            const fail = parseSseJson<SseGagalPayload>(ev.data);
+            failure = fail?.pesan ?? "Gagal membuat pesan WhatsApp.";
+          }
+        });
+        if (failure) {
+          pushToast(failure);
+          return { ok: false, error: failure };
+        }
+        await refreshLiveWorkspace(campId);
+        pushToast("Draf pesan dibuat dan diperiksa server.");
+        return { ok: true };
+      } catch (err) {
+        const formatted = formatLiveApiError(err);
+        pushToast(formatted.pesan);
+        return { ok: false, error: formatted.pesan };
+      } finally {
+        setLiveBusyLabel(null);
+      }
+    },
+    [activeBusiness.activeCampaignId, apiMode, liveSession, pushToast, refreshLiveWorkspace],
+  );
+
+  const openLiveWhatsAppLink = useCallback(
+    async (
+      assetId: string,
+    ): Promise<{ ok: boolean; url?: string; error?: string }> => {
+      if (apiMode !== "live" || !liveSession) {
+        return { ok: false, error: "Tautan WhatsApp server hanya aktif pada mode live." };
+      }
+      const client = createFlowkestraClient({
+        baseUrl: liveSession.baseUrl,
+        token: getRoleToken(liveSession, "sales"),
+      });
+      try {
+        const res = await client.createWhatsAppLink(assetId);
+        return { ok: true, url: res.url };
+      } catch (err) {
+        const formatted = formatLiveApiError(err);
+        pushToast(formatted.pesan);
+        return { ok: false, error: formatted.pesan };
+      }
+    },
+    [apiMode, liveSession, pushToast],
+  );
+
   const value = useMemo<AppState>(
     () => ({
+      apiMode,
+      liveApiBaseUrl,
+      liveConnecting,
+      liveError,
+      liveBusyLabel,
+      liveSession,
+      liveQueueItems,
+      liveMapStages,
+      liveProfileExtractSteps,
+      liveProfileExtractError,
+      clearLiveProfileExtractError,
+      connectLiveDemo,
+      refreshLiveWorkspace,
+      switchToLocalDemo,
+      generateTasksWithAi,
+      generateCaptionWithAi,
+      generateSalesMessageWithAi,
+      openLiveWhatsAppLink,
       businesses,
       activeBusinessId,
       activeBusiness,
@@ -5448,7 +6496,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       automationRules: activeBusiness.automationRules,
       toggleAutomationRule,
       companyName: activeBusiness.nama,
-      accounts: MOCK_DEMO.akun,
+      accounts: apiMode === "live" && liveSession ? liveSession.akun : MOCK_DEMO.akun,
       activeRole,
       setActiveRole,
       sisaProsesAi,
@@ -5578,6 +6626,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetDemo,
     }),
     [
+      apiMode,
+      liveApiBaseUrl,
+      liveConnecting,
+      liveError,
+      liveBusyLabel,
+      liveSession,
+      liveQueueItems,
+      liveMapStages,
+      liveProfileExtractSteps,
+      liveProfileExtractError,
+      clearLiveProfileExtractError,
+      connectLiveDemo,
+      refreshLiveWorkspace,
+      switchToLocalDemo,
+      generateTasksWithAi,
+      generateCaptionWithAi,
+      generateSalesMessageWithAi,
+      openLiveWhatsAppLink,
       activeBusiness,
       activeBusinessId,
       activeRole,
