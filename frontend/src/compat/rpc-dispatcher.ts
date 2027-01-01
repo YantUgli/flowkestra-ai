@@ -1,0 +1,1141 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import {
+  DEFAULT_ENABLED_MODULES,
+  DEFAULT_ENABLED_TABS,
+} from "../convex-shared/lib/workspace_settings.ts";
+import {
+  fastapiFetch,
+  getLocalKv,
+  getLocalList,
+  getToken,
+  makeId,
+  notify,
+  setLocalKv,
+  setLocalList,
+} from "./store.ts";
+
+function toCamelKey(k: string): string {
+  return k.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+}
+
+function toDoc(row: any): any {
+  if (!row || typeof row !== "object") return row;
+  if (Array.isArray(row)) return row.map(toDoc);
+  const out: Record<string, any> = {};
+  for (const [k, val] of Object.entries(row)) {
+    const ck = toCamelKey(k);
+    out[ck] = val && typeof val === "object" ? toDoc(val) : val;
+  }
+  if (row.id !== undefined && out._id === undefined) {
+    out._id = row.id;
+  }
+  if (out._creationTime === undefined) {
+    const ts = row.created_at ? Date.parse(row.created_at) : Date.now();
+    out._creationTime = Number.isFinite(ts) ? ts : Date.now();
+  }
+  return out;
+}
+
+function defaultGiaAgent(workspaceId: string): any {
+  return {
+    _id: `gia_${workspaceId}`,
+    _creationTime: Date.now(),
+    workspaceId,
+    name: "GIA",
+    role: "Growth Operations Lead",
+    roleTitle: "Growth Operations Lead",
+    systemRole: "gia",
+    description: "Built-in workspace orchestrator for strategy, marketing, CRM, and operations.",
+    color: "teal",
+    isGia: true,
+    enabled: true,
+    model: "lite",
+    config: {
+      instructions: "You are GIA, the workspace Growth Operations Lead.",
+      personality: "calm, concise, structured",
+      guardrails: "",
+      model: "lite",
+      maxRunsPerDay: 100,
+      maxStepsPerRun: 8,
+      integrations: [],
+      skills: [],
+      duties: [],
+    },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function listWorkspaceAgents(workspaceId: string): any[] {
+  const saved = getLocalList(`agents:${workspaceId}`);
+  const hasGia = saved.some((a) => a.isGia || a._id === `gia_${workspaceId}`);
+  return hasGia ? saved : [defaultGiaAgent(workspaceId), ...saved];
+}
+
+function defaultModuleSettings(workspaceId: string): any {
+  return {
+    workspaceId,
+    defaultModel: "lite",
+    defaultMaxRunsPerDay: 100,
+    defaultMaxStepsPerRun: 8,
+    billingCompanyName: "",
+    billingEmail: "",
+    billingTaxId: "",
+    billingAddress: "",
+    businessWhatsapp: "",
+    enabledModules: { ...DEFAULT_ENABLED_MODULES },
+    enabledTabs: {
+      marketing: { ...DEFAULT_ENABLED_TABS.marketing },
+      creativeSocial: { ...DEFAULT_ENABLED_TABS.creativeSocial },
+      salesOps: { ...DEFAULT_ENABLED_TABS.salesOps },
+    },
+    dismissedAreaGuides: [],
+    activePresets: {},
+  };
+}
+
+function defaultRoomObj(id: string, workspaceId: string, name: string, roomKind = "project", areaKey?: string): any {
+  return {
+    _id: id,
+    _creationTime: Date.now(),
+    workspaceId,
+    name,
+    description: "",
+    status: "active",
+    ownerType: "internal",
+    roomKind,
+    areaKey,
+    participantAgentIds: [`gia_${workspaceId}`],
+    participantUserIds: [],
+    activeThreadId: null,
+    docCount: 0,
+    memoryCount: 0,
+    lastMessageAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function mapWorkspace(row: any): any {
+  if (!row) return null;
+  const stats = row.stats || {};
+  return {
+    ...toDoc(row),
+    _id: row.id,
+    name: row.name,
+    ownerId: row.owner_id,
+    industry: row.industry ?? undefined,
+    customerType: row.customer_type ?? "b2c",
+    role: row.role ?? "owner",
+    tabLabels: row.tab_labels ?? {},
+    suspendedAt: row.suspended_at ?? undefined,
+    suspendedReason: row.suspended_reason ?? undefined,
+    createdAt: row.created_at,
+    stats,
+  };
+}
+
+function mapUser(row: any): any {
+  if (!row) return null;
+  return {
+    _id: row.id,
+    _creationTime: row.created_at ? Date.parse(row.created_at) || Date.now() : Date.now(),
+    name: row.name || row.display_name || row.email,
+    displayName: row.display_name || row.name || row.email,
+    email: row.email,
+    image: row.image ?? undefined,
+    emailVerificationTime: row.email_verification_time ?? Date.now(),
+  };
+}
+
+async function safeGet<T = any>(path: string, fallback: T): Promise<T> {
+  try {
+    return await fastapiFetch<T>(path);
+  } catch {
+    return fallback;
+  }
+}
+
+export async function dispatchQuery(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
+  const wsId = args.workspaceId || "";
+
+  // ---------------- Public Auth / SaaS Config ----------------
+  if (rpcKey === "saas/admin:getPublicAuthConfig") {
+    return {
+      brandName: "Flowkestra",
+      defaultTrialDays: 14,
+      googleAuthEnabled: false,
+      passwordAuthEnabled: true,
+      allowSignups: true,
+      waitlistMode: false,
+      requireTerms: true,
+    };
+  }
+  if (rpcKey === "saas/admin:getSupportAccess") return null;
+  if (rpcKey === "saas/admin:isAdmin" || rpcKey === "saas/admin:getMe") return { isAdmin: false };
+  if (rpcKey === "saas/admin:listPublicPlans") return [];
+
+  // ---------------- Auth & User ----------------
+  if (rpcKey === "users:getCurrentUser") {
+    if (!getToken()) return null;
+    try {
+      const me = await fastapiFetch("/users/me");
+      return mapUser(me);
+    } catch {
+      return null;
+    }
+  }
+  if (rpcKey === "users:getSettings") {
+    if (!getToken()) return null;
+    const data = await safeGet<any>("/users/settings", null);
+    return data ? toDoc(data) : { displayName: "", timezone: "Asia/Jakarta", language: "en", density: "comfortable", notifications: {} };
+  }
+
+  // ---------------- Workspaces ----------------
+  if (rpcKey === "workspaces:listMine") {
+    if (!getToken()) return [];
+    const rows = await safeGet<any[]>("/workspaces", []);
+    return Array.isArray(rows) ? rows.map(mapWorkspace) : [];
+  }
+  if (rpcKey === "workspaces:get") {
+    if (!wsId || !getToken()) return null;
+    const row = await safeGet<any>(`/workspaces/${wsId}`, null);
+    return mapWorkspace(row);
+  }
+  if (rpcKey === "workspaces:getDefaults") {
+    const base = defaultModuleSettings(wsId);
+    if (!wsId) return base;
+    const row = await safeGet<any>(`/workspaces/${wsId}/settings`, null);
+    if (!row) return base;
+    const mapped = toDoc(row);
+    return {
+      ...base,
+      ...mapped,
+      enabledModules: { ...base.enabledModules, ...(mapped.enabledModules || {}) },
+      enabledTabs: {
+        marketing: { ...base.enabledTabs.marketing, ...(mapped.enabledTabs?.marketing || {}) },
+        creativeSocial: { ...base.enabledTabs.creativeSocial, ...(mapped.enabledTabs?.creativeSocial || {}) },
+        salesOps: { ...base.enabledTabs.salesOps, ...(mapped.enabledTabs?.salesOps || {}) },
+      },
+    };
+  }
+  if (rpcKey === "workspaces:getBusinessIdentity") {
+    const ws = wsId ? await safeGet<any>(`/workspaces/${wsId}`, null) : null;
+    return {
+      name: ws?.name || "Workspace",
+      industry: ws?.industry || "",
+      customerType: ws?.customer_type || "b2c",
+      description: "",
+    };
+  }
+
+  // ---------------- Overview (Real FastAPI Aggregation) ----------------
+  if (rpcKey === "overview:getBusinessOverview") {
+    if (!wsId) return null;
+    const [ws, approvals, ticketsData, bookings, docs, contacts, companies, campaigns, members] =
+      await Promise.all([
+        safeGet<any>(`/workspaces/${wsId}`, null),
+        safeGet<any[]>(`/workspaces/${wsId}/approvals`, []),
+        safeGet<any>(`/workspaces/${wsId}/crm/tickets`, { tickets: [] }),
+        safeGet<any[]>(`/workspaces/${wsId}/crm/bookings`, []),
+        safeGet<any[]>(`/workspaces/${wsId}/documents`, []),
+        safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, []),
+        safeGet<any[]>(`/workspaces/${wsId}/crm/companies`, []),
+        safeGet<any[]>(`/workspaces/${wsId}/campaigns`, []),
+        safeGet<any[]>(`/workspaces/${wsId}/members`, []),
+      ]);
+    const stats = ws?.stats || {};
+    const pendingApprovals = Array.isArray(approvals)
+      ? approvals.filter((a) => a.status === "pending").map((a) => ({
+          _id: a.id,
+          kind: a.kind || "quotation_send",
+          title: a.title,
+          customerName: a.customer_name || "",
+          summary: a.summary || "",
+          requestedBy: a.requested_by || "",
+          createdAt: a.created_at,
+        }))
+      : [];
+    const tickets = Array.isArray(ticketsData?.tickets) ? ticketsData.tickets : [];
+    const escalated = tickets.filter((t: any) => t.stage === "escalated_human" || t.requires_human_review);
+    const openTickets = tickets.filter((t: any) => t.stage !== "resolved");
+    const wonContacts = (contacts || []).filter((c: any) => c.stage_id === "won" || c.won_at);
+    const wonValue = wonContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0);
+    const openContacts = (contacts || []).filter((c: any) => c.stage_id !== "won" && c.stage_id !== "lost");
+    const openPipelineValue = openContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0);
+    const agents = listWorkspaceAgents(wsId);
+    const rooms = getLocalList(`rooms:${wsId}`);
+    const memberList = Array.isArray(members) ? members : [];
+    const ownersAdmins = memberList.filter((m: any) => m.role === "owner" || m.role === "admin").length;
+    const unpaidDocs = (docs || []).filter((d: any) => d.status === "sent" || d.status === "accepted");
+    const paidDocs = (docs || []).filter((d: any) => d.status === "paid");
+    const waitingApprovalDocs = (docs || []).filter((d: any) => d.status === "waiting_approval");
+    const activeCampaigns = (campaigns || []).filter((c: any) => c.status === "active").length;
+    const confirmedBookings = (bookings || []).filter((b: any) => b.status === "confirmed");
+
+    const salesOps = {
+      wonDealsCount: wonContacts.length,
+      wonValue,
+      openDealsCount: openContacts.length,
+      openPipelineValue,
+      totalContacts: (contacts || []).length,
+      currency: "IDR",
+      stageCounts: [],
+      unreadConversationsCount: 0,
+      needsHumanCount: 0,
+      recentConversations: [],
+      openTicketsCount: openTickets.length,
+      overdueTicketsCount: 0,
+      humanReviewTicketsCount: escalated.length,
+      urgentTickets: escalated.slice(0, 5).map((t: any) => ({
+        _id: t.id,
+        ticketNumber: t.ticket_number,
+        title: t.title,
+        priority: t.priority || "high",
+        stage: t.stage,
+        slaDueAt: t.sla_due_at || new Date().toISOString(),
+      })),
+      upcomingBookingsCount: confirmedBookings.length,
+      upcomingBookings: confirmedBookings.slice(0, 5).map((b: any) => ({
+        _id: b.id,
+        customerName: b.customer_name,
+        bookingPageName: b.booking_page_name || "Booking",
+        startAt: b.start_at,
+        endAt: b.end_at,
+        dealAmount: b.deal_amount ?? null,
+        currency: b.currency ?? "IDR",
+      })),
+      pendingApprovalsCount: pendingApprovals.length,
+      recentApprovals: pendingApprovals.slice(0, 5),
+      pendingStageSuggestionsCount: 0,
+      waitingAutomationRunsCount: 0,
+    };
+
+    const marketing = {
+      activeCampaignsCount: activeCampaigns,
+      totalCampaignsCount: (campaigns || []).length,
+      formSubmissionsCount: (contacts || []).filter((c: any) => c.source === "form").length,
+      socialPostsCount: stats.social_posts ?? 0,
+      landingPagesCount: stats.landing_pages ?? 0,
+      scheduledPostsCount: 0,
+      briefsCount: stats.briefs ?? 0,
+    };
+
+    const backOffice = {
+      totalDocsCount: (docs || []).length,
+      waitingApprovalDocsCount: waitingApprovalDocs.length,
+      sentOrUnpaidDocsCount: unpaidDocs.length,
+      unpaidTotalValue: unpaidDocs.reduce((s: number, d: any) => s + Number(d.total || 0), 0),
+      paidTotalValue: paidDocs.reduce((s: number, d: any) => s + Number(d.total || 0), 0),
+      currency: "IDR",
+      syncedLogsCount: 0,
+      unsyncedWonDealsCount: wonContacts.length,
+      recentDocs: (docs || []).slice(0, 5).map((d: any) => ({
+        _id: d.id,
+        docNumber: d.doc_number,
+        kind: d.kind,
+        title: d.title,
+        customerName: d.customer_name,
+        total: d.total || 0,
+        currency: d.currency || "IDR",
+        status: d.status || "draft",
+        updatedAt: d.updated_at || d.created_at,
+      })),
+    };
+
+    const governanceAlerts = {
+      flaggedCount: 0,
+      failedChecksCount: 0,
+      accuracyRatePct: null,
+      recentFlagged: [],
+    };
+    const pendingPromotions = { count: 0, items: [] };
+    const totalAttentionCount = pendingApprovals.length + escalated.length;
+
+    return {
+      workspaceId: wsId,
+      workspaceName: ws?.name || "Workspace",
+      myRole: ws?.role || "owner",
+      enabledModules: { ...DEFAULT_ENABLED_MODULES },
+      agents: {
+        total: agents.length,
+        enabled: agents.filter((a) => a.enabled !== false).length,
+        disabled: agents.filter((a) => a.enabled === false).length,
+        projectAgentsCount: 0,
+        runsToday: 0,
+        topAgents: agents.slice(0, 6).map((a) => ({
+          _id: a._id,
+          name: a.name,
+          color: a.color || "teal",
+          enabled: a.enabled !== false,
+          runsToday: 0,
+        })),
+      },
+      team: {
+        total: memberList.length || 1,
+        ownersAdmins: ownersAdmins || 1,
+        membersViewers: Math.max(0, memberList.length - ownersAdmins),
+        whatsappCleared: 0,
+        activeInvitesCount: 0,
+      },
+      office: {
+        activeProjectSuitesCount: rooms.length,
+        knowledgeDocsCount: stats.knowledge_docs ?? 0,
+      },
+      pendingPromotions,
+      governanceAlerts,
+      credits: {
+        balance: 10000,
+        monthlyAllowance: 10000,
+        planSlug: "pro",
+        status: "active",
+        messagesThisMonth: 0,
+        proRunsThisMonth: 0,
+        liteRunsThisMonth: 0,
+      },
+      salesOps,
+      marketing,
+      backOffice,
+      attentionSummary: {
+        totalAttentionCount,
+        pendingPromotionsCount: 0,
+        governanceFlaggedCount: 0,
+        failedChecksCount: 0,
+        pendingApprovalsCount: pendingApprovals.length,
+        needsHumanCount: 0,
+        urgentTicketsCount: escalated.length,
+        pendingStageSuggestionsCount: 0,
+        waitingAutomationRunsCount: 0,
+      },
+      companiesCount: (companies || []).length,
+    };
+  }
+  if (rpcKey === "overview:getSalesOpsOverview" && wsId) {
+    const [ws, ticketsData, bookings, contacts, approvals] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}`, null),
+      safeGet<any>(`/workspaces/${wsId}/crm/tickets`, { tickets: [] }),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/bookings`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/approvals`, []),
+    ]);
+    const tickets = Array.isArray(ticketsData?.tickets) ? ticketsData.tickets : [];
+    const openTickets = tickets.filter((t: any) => t.stage !== "resolved");
+    const escalated = openTickets.filter((t: any) => t.stage === "escalated_human" || t.requires_human_review);
+    const wonContacts = (contacts || []).filter((c: any) => c.stage_id === "won" || c.won_at);
+    const openContacts = (contacts || []).filter((c: any) => c.stage_id !== "won" && c.stage_id !== "lost");
+    const pendingApps = (approvals || []).filter((a: any) => a.status === "pending");
+    const confirmedBookings = (bookings || []).filter((b: any) => b.status === "confirmed");
+    return {
+      workspaceId: wsId,
+      workspaceName: ws?.name || "",
+      myRole: ws?.role || "owner",
+      restrictedToAssigned: false,
+      serverNowIso: new Date().toISOString(),
+      currency: "IDR",
+      totalAttentionCount: pendingApps.length + escalated.length,
+      inbox: {
+        openConversationsCount: 0,
+        unreadConversationsCount: 0,
+        needsHumanCount: 0,
+        recentConversations: [],
+      },
+      pipeline: {
+        wonDealsCount: wonContacts.length,
+        wonValue: wonContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0),
+        openDealsCount: openContacts.length,
+        openPipelineValue: openContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0),
+        stageCounts: [],
+        totalContacts: (contacts || []).length,
+        pendingStageSuggestionsCount: 0,
+      },
+      tickets: {
+        openTicketsCount: openTickets.length,
+        overdueTicketsCount: 0,
+        humanReviewTicketsCount: escalated.length,
+        urgentTicketsAttentionCount: escalated.length,
+        urgentTickets: escalated.slice(0, 5),
+      },
+      bookings: {
+        upcomingBookingsCount: confirmedBookings.length,
+        activeBookingPagesCount: ws?.stats?.bookings ?? 0,
+        googleCalendarConnected: false,
+        upcomingBookings: confirmedBookings.slice(0, 5).map(toDoc),
+      },
+      approvals: {
+        pendingApprovalsCount: pendingApps.length,
+        recentApprovals: pendingApps.slice(0, 5).map(toDoc),
+      },
+      automations: { activeCount: 0, totalCount: 0, waitingRunsCount: 0 },
+      tasks: { openCount: 0, overdueCount: 0 },
+      catalog: { activeCount: 0, totalCount: 0 },
+      channels: { whatsappReceivingEnabled: true, googleCalendarConnected: false },
+    };
+  }
+  if (rpcKey === "marketing:getOverview" && wsId) {
+    const [ws, campaigns, contacts, forms, rotators] = await Promise.all([
+      safeGet<any>(`/workspaces/${wsId}`, null),
+      safeGet<any[]>(`/workspaces/${wsId}/campaigns`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/forms`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/rotators`, []),
+    ]);
+    const wonDeals = (contacts || []).filter((c: any) => c.stage_id === "won" || c.won_at);
+    return {
+      industry: ws?.industry || "b2c",
+      customerType: ws?.customer_type || "b2c",
+      evergreenRoomId: null,
+      foundationsSummary: {
+        doneCount: 0,
+        inProgressCount: 0,
+        totalCount: 9,
+        progressPct: 0,
+        nextStageTitle: "Positioning",
+        coreDoneCount: 0,
+        coreTotalCount: 6,
+      },
+      coreFoundations: [],
+      pillars: [],
+      foundationCount: 0,
+      campaignsCount: (campaigns || []).length,
+      activeCampaignsCount: (campaigns || []).filter((c: any) => c.status === "active").length,
+      knowledgeDocsCount: ws?.stats?.knowledge_docs ?? 0,
+      metrics: {
+        leads: (contacts || []).length,
+        wonCount: wonDeals.length,
+        conversionPct: (contacts || []).length > 0 ? Math.round((wonDeals.length / (contacts || []).length) * 100) : 0,
+        wonRevenue: wonDeals.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0),
+        demoLeadsCount: 0,
+        formsCount: (forms || []).length,
+        linksCount: (rotators || []).length,
+        broadcastsCount: 0,
+      },
+      recentCampaigns: (campaigns || []).slice(0, 6).map(toDoc),
+    };
+  }
+  if (rpcKey === "crm_tickets:getTicketSummary" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/crm/tickets`, { tickets: [] });
+    const rows = Array.isArray(r?.tickets) ? r.tickets : [];
+    const open = rows.filter((t: any) => t.stage !== "resolved");
+    return {
+      openCount: open.length,
+      needsReviewCount: open.filter((t: any) => t.requires_human_review || t.stage === "escalated_human").length,
+      overdueCount: 0,
+    };
+  }
+  if (rpcKey === "crm:getInboxAttentionCount") {
+    return 0;
+  }
+  if (rpcKey === "crm:getCampaignAttributionStats") {
+    return [];
+  }
+  if (rpcKey === "documents:getBrandAndTemplates" && wsId) {
+    const kit = await safeGet<any>(`/workspaces/${wsId}/brand-kit`, null);
+    return { brandKit: kit ? toDoc(kit) : null, templates: [] };
+  }
+  if (rpcKey === "knowledge:listCompanyMemoryOverview" && wsId) {
+    const rows = await safeGet<any[]>(`/workspaces/${wsId}/memories/company`, []);
+    const all = (rows || []).map(toDoc);
+    return {
+      memories: all,
+      active: all.filter((m: any) => !m.status || m.status === "active"),
+      proposed: all.filter((m: any) => m.status === "proposed"),
+      needsRecheck: all.filter((m: any) => m.status === "needs_recheck"),
+      pendingCount: 0,
+      staleCount: 0,
+    };
+  }
+
+  // ---------------- Fase 1: Members, Knowledge, Rules, SOPs, Governance, Notifications ----------------
+  if (rpcKey === "members:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/members`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "members:listInvites" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/invites`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "members:previewInvite" && args.token) {
+    const r = await safeGet<any>(`/invites/${args.token}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "knowledge:listDocs" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/knowledge/docs`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "knowledge:listCompanyMemories" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/memories/company`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "knowledge:getSettings" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/knowledge/settings`, {});
+    return toDoc(r);
+  }
+  if (rpcKey === "rules:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/rules`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "sops:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/sops`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "governance:listLineage" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/governance/lineage`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "governance:listCompetencyChecks" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/governance/competency-checks`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "notifications:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/notifications`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "notifications:getUnreadCount" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/notifications/unread-count`, { count: 0 });
+    return typeof r === "number" ? r : r?.count ?? 0;
+  }
+
+  // ---------------- Fase 2: Marketing, Creative, Documents, Approvals ----------------
+  if (rpcKey === "marketing:listCampaigns" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/campaigns`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "marketing:listDocs" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/marketing/docs`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "foundations:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/foundations`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "growth_checklist:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/growth-checklist`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "marketing_briefs:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/briefs`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "campaign_funnels:listFunnelCampaigns" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/campaigns`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "landing_pages:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/landing-pages`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "landing_pages:getPublic" && args.slug) {
+    const r = await safeGet<any>(`/public/landing/${encodeURIComponent(args.slug)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "social:listPosts" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/social/posts`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "social_review:listLinks" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/social/review-links`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "social_review:getPublicReview" && args.token) {
+    const r = await safeGet<any>(`/public/calendar-review/${encodeURIComponent(args.token)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "documents:getBrandKit" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/brand-kit`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "documents:listDocuments" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/documents`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "documents:listApprovals" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/approvals`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "action_inbox:getPendingCount" && wsId) {
+    const rows = await safeGet<any[]>(`/workspaces/${wsId}/approvals`, []);
+    const pending = Array.isArray(rows) ? rows.filter((a) => a.status === "pending").length : 0;
+    return { total: pending, salesOpsTotal: pending, backOfficeTotal: 0, approvals: pending, handoffs: 0 };
+  }
+  if (rpcKey === "action_inbox:listPending" && wsId) {
+    const rows = await safeGet<any[]>(`/workspaces/${wsId}/approvals`, []);
+    return Array.isArray(rows) ? rows.filter((a) => a.status === "pending").map(toDoc) : [];
+  }
+  if (rpcKey === "action_inbox:listResolvedHistory" && wsId) {
+    const rows = await safeGet<any[]>(`/workspaces/${wsId}/approvals`, []);
+    return Array.isArray(rows) ? rows.filter((a) => a.status !== "pending").map(toDoc) : [];
+  }
+  if (rpcKey === "strategy_sessions:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/strategy-sessions`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "marketing_advisor:listRecommendations" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/marketing/recommendations`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "business_scan:getBlueprint" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/blueprint`, null);
+    return r ? toDoc(r) : null;
+  }
+
+  // ---------------- Fase 3: CRM, Capture, Bookings, Chatbots, Tickets, Support ----------------
+  if (rpcKey === "crm:listPipelines" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/pipelines`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:listContacts" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:listConversations" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/conversations`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:listQuickReplies" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/quick-replies`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:listTasks" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/tasks`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:getSettings" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/crm/settings`, {});
+    return toDoc(r);
+  }
+  if (rpcKey === "crm:listStageSuggestions" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/stage-suggestions`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm:listCatalog" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/catalog`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm_companies:list" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/companies`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm_intake:listRotatorLinks" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/rotators`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm_intake:listLeadForms" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/forms`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm_intake:getPublicLeadForm" && args.slug) {
+    const r = await safeGet<any>(`/public/forms/${encodeURIComponent(args.slug)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "crm_intake:getPublicRotator" && args.slug) {
+    const r = await safeGet<any>(`/public/rotator/${encodeURIComponent(args.slug)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "crm_bookings:listBookingPages" && wsId) {
+    const pages = await safeGet<any[]>(`/workspaces/${wsId}/crm/booking-pages`, []);
+    return { pages: (pages || []).map(toDoc), googleConnected: false };
+  }
+  if (rpcKey === "crm_bookings:listBookings" && wsId) {
+    const bookings = await safeGet<any[]>(`/workspaces/${wsId}/crm/bookings`, []);
+    return { bookings: (bookings || []).map(toDoc), googleConnected: false };
+  }
+  if (rpcKey === "crm_bookings:listCalendarSlots" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/calendar-slots`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "crm_bookings:getPublicBookingPage" && args.slug) {
+    const r = await safeGet<any>(`/public/booking/${encodeURIComponent(args.slug)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "chatbots:listChatbots" && wsId) {
+    return ((await safeGet<any[]>(`/workspaces/${wsId}/crm/chatbots`, [])) || []).map(toDoc);
+  }
+  if (rpcKey === "chatbots:getPublicChatbot" && args.slug) {
+    const r = await safeGet<any>(`/public/chatbot/${encodeURIComponent(args.slug)}`, null);
+    return r ? toDoc(r) : null;
+  }
+  if (rpcKey === "crm_tickets:listTickets" && wsId) {
+    const r = await safeGet<any>(`/workspaces/${wsId}/crm/tickets`, { stages: [], tickets: [] });
+    return (r?.tickets || []).map(toDoc);
+  }
+  if (rpcKey === "support_feedback:getDoc" || rpcKey === "support_feedback:get") {
+    const r = await safeGet<any>("/support/feedback", { doc: { content: "", entry_count: 0 }, archives: [] });
+    return r?.doc ? toDoc(r.doc) : { content: "", entryCount: 0 };
+  }
+  if (rpcKey === "support_feedback:listArchives") {
+    const r = await safeGet<any>("/support/feedback", { archives: [] });
+    return (r?.archives || []).map(toDoc);
+  }
+
+  // ---------------- Fase 4 & 5 UI Parity Defaults (Reactive Local Store) ----------------
+  if (rpcKey === "agents:list" || rpcKey === "agents:listByProjectRoom") {
+    return wsId ? listWorkspaceAgents(wsId) : [];
+  }
+  if (rpcKey === "agents:get") {
+    if (args.agentId && wsId) {
+      return listWorkspaceAgents(wsId).find((a) => a._id === args.agentId) || defaultGiaAgent(wsId);
+    }
+    return wsId ? defaultGiaAgent(wsId) : null;
+  }
+  if (rpcKey === "agents:getIntegrationAccessSummary") {
+    return { grantedSlugs: [], totalAvailable: 0, connectedCount: 0 };
+  }
+  if (rpcKey === "agents:getJobDescriptionSummary") {
+    return { summary: "", duties: [], skills: [] };
+  }
+  if (rpcKey === "onboarding:getState") {
+    return getLocalKv(`onboarding:${wsId}`, {
+      completed: true,
+      dismissed: true,
+      currentStep: 0,
+      steps: [],
+      tourActive: false,
+      tourCompleted: true,
+      tourSeq: 0,
+      hasCompletedOnboarding: true,
+      phase: "done",
+    });
+  }
+  if (rpcKey === "assistant:getSetupStatus") {
+    return { completed: true, missingItems: [], step: "done" };
+  }
+  if (rpcKey === "billing:get") {
+    return {
+      plan: "pro",
+      planKey: "pro",
+      planName: "Pro",
+      status: "active",
+      isTrial: false,
+      trialDaysRemaining: 0,
+      limits: { agents: 15, members: 10, messagesPerMonth: 2000, knowledgeDocs: 50 },
+      usage: { creditsUsed: 0, agentRuns: 0, messages: 0, storageBytes: 0 },
+      creditBalance: 10000,
+    };
+  }
+  if (rpcKey === "billing:getBillingProfile") {
+    return { companyName: "", email: "", taxId: "", address: "" };
+  }
+  if (rpcKey === "workforce_advisor:listBriefing") {
+    return { totalOpen: 0, allHealthy: true, openItems: [], items: [], summary: "", generatedAt: Date.now() };
+  }
+  if (rpcKey === "rooms:list" || rpcKey === "projects:list") {
+    return wsId ? getLocalList(`rooms:${wsId}`) : [];
+  }
+  if (rpcKey === "rooms:get" && args.roomId) {
+    const found =
+      getLocalList(`rooms:${wsId}`).find((r) => r._id === args.roomId) ||
+      getLocalKv(`room_obj:${args.roomId}`, null);
+    const base = found || defaultRoomObj(String(args.roomId), wsId || "ws", "Workspace Co-Pilot", "app");
+    const roomWs = base.workspaceId || wsId || "ws";
+    return {
+      ...base,
+      participants: listWorkspaceAgents(roomWs),
+      participantUserIds: Array.isArray(base.participantUserIds) ? base.participantUserIds : [],
+    };
+  }
+  if (rpcKey === "projects:listThreads") {
+    const key = `threads:${args.roomId || wsId}`;
+    return getLocalList(key);
+  }
+  if (rpcKey === "projects:listCanvasItems") {
+    return [];
+  }
+  if (rpcKey === "room_brain:getRoomBrain") {
+    return {
+      docCount: 0,
+      docs: [],
+      memories: [],
+      supersededMemories: [],
+      pendingRuleProposals: [],
+      customFolders: [],
+      roomKnowledgeMarkdown: "",
+      roomBriefMarkdown: "",
+      isolationMode: "shared",
+      ownerType: "internal",
+    };
+  }
+  if (rpcKey === "meeting:getState") {
+    return { meeting: null, blocks: [], messages: [], threads: [], views: [], vault: [] };
+  }
+  if (rpcKey === "meeting:list" || rpcKey === "meeting:listMeetings") {
+    return wsId ? getLocalList(`meetings:${wsId}`) : [];
+  }
+  if (rpcKey === "back_office:getBackOfficeOverview") {
+    const contacts = wsId ? await safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, []) : [];
+    const wonDeals = (contacts || [])
+      .filter((c: any) => c.stage_id === "won" || c.won_at)
+      .map((c: any) => ({
+        _id: c.id,
+        name: c.name,
+        company: c.company || undefined,
+        dealValue: Number(c.deal_value || 0),
+        currency: c.currency || "IDR",
+        alreadySynced: false,
+      }));
+    return {
+      myRole: "owner",
+      defaultCurrency: "IDR",
+      connectors: [],
+      wonDeals,
+      syncLogs: [],
+    };
+  }
+  if (rpcKey === "channels:listWorkspaceChannels") {
+    return wsId ? getLocalList(`channels:${wsId}`) : [];
+  }
+  if (rpcKey === "channels:getWhatsApp") {
+    return { enabled: false, connected: false, status: "disconnected" };
+  }
+  if (rpcKey === "connections:list") return [];
+  if (rpcKey === "triggers:list") return [];
+  if (rpcKey === "builder_gaps:getOpenCount") return 0;
+  if (rpcKey === "demo_mode:getStatus") return { active: false, hasDemoData: false };
+  if (rpcKey === "area_sample_data:getAreaSampleStatus") {
+    const z = () => ({ total: 0, demo: 0 });
+    const keys = ["inbox","contacts","pipeline","bookings","catalog","automations","campaigns","links","forms","chatbots","broadcasts","landing","social","calendar","documents","foundations","briefs","approvals","tickets"];
+    const areas: Record<string, any> = {};
+    for (const k of keys) areas[k] = z();
+    return { areas, totalDemo: 0, hasSampleData: false };
+  }
+  if (rpcKey === "marketing_advisor:listBriefing") {
+    return { openItems: [], items: [], allHealthy: true, needsInitialScan: false, lastCheckedAt: Date.now() };
+  }
+  if (rpcKey === "crm:getAttributionSummary" || rpcKey === "marketing:getAttributionSummary") {
+    return { currency: "IDR", bySource: [], broadcastRoi: [], totalWonDeals: 0, totalWonValue: 0 };
+  }
+  if (rpcKey === "landing_pages:listLandingPageWorkspaceData") {
+    if (!wsId) return null;
+    const [pages, campaigns, forms, rotators, chatbots, bookingPages, brandKit, ws] = await Promise.all([
+      safeGet<any[]>(`/workspaces/${wsId}/landing-pages`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/campaigns`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/forms`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/rotators`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/chatbots`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/booking-pages`, []),
+      safeGet<any>(`/workspaces/${wsId}/brand-kit`, null),
+      safeGet<any>(`/workspaces/${wsId}`, null),
+    ]);
+    const m = (x: any) => (Array.isArray(x) ? x.map(toDoc) : []);
+    return {
+      pages: m(pages),
+      campaigns: m(campaigns),
+      forms: m(forms),
+      whatsappLinks: m(rotators),
+      chatbots: m(chatbots),
+      bookingPages: m(bookingPages),
+      brandKit: brandKit ? toDoc(brandKit) : null,
+      officialBusinessName: "",
+      workspaceName: ws?.name || "",
+      foundationSummary: "",
+    };
+  }
+  if (rpcKey === "projects:listImportableCanvasHtmlDrafts") return [];
+  if (rpcKey === "meeting:getWorkspaceDirectory") {
+    return { members: [], humans: [], agents: wsId ? listWorkspaceAgents(wsId) : [], rooms: wsId ? getLocalList(`rooms:${wsId}`) : [] };
+  }
+  if (rpcKey === "rooms:listMessages") {
+    return getLocalList(`messages:${args.threadId || args.roomId}`);
+  }
+  if (rpcKey === "auto_improve:getSettings") return { enabled: false, autoApprove: false };
+  if (rpcKey === "auto_improve:getSignalSummary") return { totalSignals: 0, flagged: 0, resolved: 0 };
+  if (rpcKey === "crm_inbox_plus:getSummary") return { unread: 0, open: 0, needsHuman: 0 };
+
+  // ---------------- Universal Safe Fallback (never stuck undefined) ----------------
+  const fnName = rpcKey.split(":")[1] || rpcKey;
+  if (/^(list|search|getAll|fetch)/i.test(fnName)) return [];
+  if (/count$/i.test(fnName)) return 0;
+  if (/(settings|status|overview|summary|analytics|config|defaults|profile|state)$/i.test(fnName)) {
+    return {};
+  }
+  return null;
+}
+
+export async function dispatchMutation(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
+  const wsId = args.workspaceId || "";
+
+  // ---------------- Workspaces ----------------
+  if (rpcKey === "workspaces:create") {
+    const created = await fastapiFetch<any>("/workspaces", {
+      method: "POST",
+      body: {
+        name: args.name,
+        industry: args.industry,
+        customer_type: args.customerType || "b2c",
+      },
+    });
+    notify();
+    return created?.id || created?._id;
+  }
+  if (rpcKey === "workspaces:update" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}`, {
+      method: "PATCH",
+      body: {
+        name: args.name,
+        industry: args.industry,
+        customer_type: args.customerType,
+        tab_labels: args.tabLabels,
+      },
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:remove" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}`, { method: "DELETE" });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:saveDefaults" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/settings`, {
+      method: "PATCH",
+      body: {
+        default_model: args.defaultModel,
+        default_max_runs_per_day: args.defaultMaxRunsPerDay,
+        default_max_steps_per_run: args.defaultMaxStepsPerRun,
+        billing_company_name: args.billingCompanyName,
+        billing_email: args.billingEmail,
+        billing_tax_id: args.billingTaxId,
+        billing_address: args.billingAddress,
+        business_whatsapp: args.businessWhatsapp,
+      },
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:setModuleEnabled" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/modules/toggle`, {
+      method: "POST",
+      body: { module_key: args.moduleKey, enabled: args.enabled },
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:setTabEnabled" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/tabs/toggle`, {
+      method: "POST",
+      body: { module_key: args.moduleKey, tab_key: args.tabKey, enabled: args.enabled },
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:applyModulePreset" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/modules/preset`, {
+      method: "POST",
+      body: { preset_key: args.presetKey },
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "workspaces:dismissAreaGuide" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/guides/dismiss`, {
+      method: "POST",
+      body: { area_key: args.areaKey },
+    });
+    notify();
+    return true;
+  }
+
+  // ---------------- Fase 1: Notifications, Rules, SOPs ----------------
+  if (rpcKey === "notifications:markRead" && args.notificationId) {
+    await fastapiFetch(`/notifications/${args.notificationId}/read`, { method: "POST" });
+    notify();
+    return true;
+  }
+  if (rpcKey === "notifications:markAllRead" && wsId) {
+    await fastapiFetch(`/workspaces/${wsId}/notifications/read-all`, { method: "POST" });
+    notify();
+    return true;
+  }
+
+  // ---------------- Fase 3: Support Feedback ----------------
+  if (rpcKey === "support_feedback:appendEntry") {
+    const res = await fastapiFetch<any>("/support/feedback/append", {
+      method: "POST",
+      body: {
+        kind: args.kind || "bug",
+        title: args.title || "Feedback",
+        summary: args.summary || "",
+        steps_or_context: args.stepsOrContext,
+        severity: args.severity,
+        page_path: args.pagePath,
+        workspace_name: args.workspaceName,
+      },
+    });
+    notify();
+    return toDoc(res);
+  }
+
+  // ---------------- Fase 5 Local Reactive Mutations ----------------
+  if (rpcKey === "agents:ensureGia" && wsId) {
+    return `gia_${wsId}`;
+  }
+  if (rpcKey === "agents:createFromBlueprint" && wsId) {
+    const list = getLocalList(`agents:${wsId}`);
+    const id = makeId("agent");
+    list.push({
+      _id: id,
+      _creationTime: Date.now(),
+      workspaceId: wsId,
+      name: args.name || "Specialist Agent",
+      role: args.role || "Assistant",
+      roleTitle: args.roleTitle || args.role || "Assistant",
+      description: args.description || "",
+      systemRole: undefined,
+      color: args.color || "blue",
+      enabled: true,
+      isGia: false,
+      config: args.config || { instructions: args.instructions || "", model: "lite", skills: [], integrations: [], duties: [] },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    setLocalList(`agents:${wsId}`, list);
+    notify();
+    return id;
+  }
+  if (rpcKey === "rooms:ensureAppRoom" && wsId) {
+    const id = `app_${wsId}_${args.areaKey || "office"}`;
+    const room = defaultRoomObj(id, wsId, "Workspace Co-Pilot", "app", args.areaKey);
+    setLocalKv(`room_obj:${id}`, room);
+    return id;
+  }
+  if (rpcKey === "rooms:ensureMeetingRoom" && wsId) {
+    const id = `meeting_${wsId}`;
+    const room = defaultRoomObj(id, wsId, "Meeting Room", "meeting");
+    setLocalKv(`room_obj:${id}`, room);
+    return id;
+  }
+  if (rpcKey === "projects:ensureMajorAreaThread" && args.roomId) {
+    const key = `threads:${args.roomId}`;
+    const existing = getLocalList(key);
+    const found = existing.find((t) => t.areaKey === args.areaKey);
+    if (found) return found._id;
+    const id = makeId("thr");
+    existing.unshift({
+      _id: id,
+      _creationTime: Date.now(),
+      roomId: args.roomId,
+      title: args.title || "Main Thread",
+      areaKey: args.areaKey || "general",
+      createdAt: new Date().toISOString(),
+    });
+    setLocalList(key, existing);
+    notify();
+    return id;
+  }
+  if (rpcKey === "rooms:send" || rpcKey === "rooms:sendMessage") {
+    const key = `messages:${args.threadId || args.roomId}`;
+    const list = getLocalList(key);
+    const text = String(args.content ?? args.text ?? args.message ?? "");
+    const now = Date.now();
+    list.push({ _id: makeId("msg"), _creationTime: now, roomId: args.roomId, threadId: args.threadId, role: "user", authorType: "user", content: text, createdAt: new Date(now).toISOString() });
+    list.push({ _id: makeId("msg"), _creationTime: now + 1, roomId: args.roomId, threadId: args.threadId, role: "assistant", authorType: "agent", authorName: "GIA", content: "Noted. Backend logic for GIA replies is not connected yet in this build.", createdAt: new Date(now + 1).toISOString() });
+    setLocalList(key, list);
+    notify();
+    return null;
+  }
+  if (rpcKey === "rooms:create" && wsId) {
+    const list = getLocalList(`rooms:${wsId}`);
+    const id = makeId("room");
+    const room = {
+      ...defaultRoomObj(id, wsId, args.name || "New Project", args.kind || "project"),
+      description: args.description || "",
+      ownerType: args.ownerType || "client",
+      department: args.department || undefined,
+      clientName: args.clientName || undefined,
+      participantAgentIds: Array.isArray(args.participantAgentIds) ? args.participantAgentIds : [`gia_${wsId}`],
+    };
+    list.unshift(room);
+    setLocalList(`rooms:${wsId}`, list);
+    setLocalKv(`room_obj:${id}`, room);
+    notify();
+    return id;
+  }
+  if (rpcKey === "onboarding:complete" || rpcKey === "onboarding:dismiss" || rpcKey === "onboarding:skipTour") {
+    setLocalKv(`onboarding:${wsId}`, {
+      completed: true,
+      dismissed: true,
+      tourActive: false,
+      tourCompleted: true,
+      hasCompletedOnboarding: true,
+      phase: "done",
+    });
+    notify();
+    return true;
+  }
+  if (rpcKey === "meeting:heartbeat") {
+    return { ok: true };
+  }
+
+  notify();
+  return null;
+}
+
+export async function dispatchAction(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
+  return dispatchMutation(rpcKey, args);
+}
