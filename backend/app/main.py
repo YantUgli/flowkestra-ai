@@ -33,7 +33,7 @@ log = logging.getLogger("flowkestra")
 app = FastAPI(title="Flowkestra API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[pengaturan().frontend_origin],
+    allow_origins=pengaturan().frontend_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
