@@ -58,3 +58,16 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
 
 ## Catatan
 - Logika backend AI/agent LLM, WhatsApp gateway, billing/SaaS admin, serta orkestrasi room/meeting live masuk ke cakupan Fase 4-5 berikutnya. Balasan GIA di chat panel kanan masih placeholder lokal.
+
+
+## Replace Frontend & Deploy Production Vercel (`flowkestra-web.vercel.app`)
+
+- **Tanggal:** 2027-01-01
+- **Commit `flowkestra-v2`:** `8f250f1` (`migrasi/ui-port-1to1-nextjs-fastapi`) - tambah mode fallback lokal otomatis (`src/compat/local-fallback.ts`, `store.ts`, `convex-auth-react.tsx`, `convex-react.tsx`, `rpc-dispatcher.ts`, `local-fallback.test.ts`).
+- **Commit `flowkestra-ai`:** `b277c5c` (`tugas/3.4-sambung-api-backend`) - ganti hanya folder `frontend/` dengan hasil migrasi 1:1 dan fallback lokal (`backend/`, `kontrak/`, `.github/` tetap utuh).
+- **Deployment Vercel:** `dpl_7onP8GFTcGMCKmmqQP3PTz1RbVdk` (`production`, `READY`, ~51 detik) -> `https://flowkestra-web.vercel.app/`
+- **Verifikasi:**
+  - Unit test fallback lokal (`src/compat/local-fallback.test.ts`): 3/3 PASS.
+  - Regression lokal (`flowkestra-v2` -> FastAPI `8010`): `qa_backend_wiring.js` 17/17 PASS, `qa_interactive.js` 13/13 PASS.
+  - Build `flowkestra-ai/frontend` (`NEXT_PUBLIC_API_URL=https://flowkestra-api.vercel.app`): EXIT 0.
+  - Live QA Chrome (`https://flowkestra-web.vercel.app/`): 15/15 PASS (`failed=0`, `ZERO_PAGEERRORS`).
