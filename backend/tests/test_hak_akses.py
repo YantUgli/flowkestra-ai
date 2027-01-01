@@ -44,6 +44,7 @@ RULES: dict[tuple[str, str], tuple[tuple[str, ...], object]] = {
     ("GET", "/brief/{brief_id}"): (ALL, None),
     ("GET", "/proses/{process_id}"): (ALL, None),
     ("PATCH", "/profil"): (("owner",), {"nama": "Profil baru"}),
+    ("POST", "/profil/ekstrak"): (("owner",), {"url": "https://example.com/"}),
     ("POST", "/profil/konfirmasi"): (("owner",), None),
     ("POST", "/brief/{brief_id}/keputusan"): (("owner",), {"keputusan": "setujui"}),
     ("POST", "/brief/{brief_id}/tugas"): (("owner",), None),
