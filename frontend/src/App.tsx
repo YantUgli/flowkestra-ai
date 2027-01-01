@@ -264,6 +264,8 @@ export default function App() {
                     <Route path="/login" element={<AuthPage />} />
                     <Route path="/signup" element={<AuthPage />} />
                     <Route path="/forgot-password" element={<AuthPage />} />
+                    <Route path="/auth" element={<Navigate replace to="/login" />} />
+                    <Route path="/dashboard" element={<Navigate replace to="/" />} />
                     <Route path="/terms" element={<LegalPage />} />
                     <Route path="/privacy" element={<LegalPage />} />
                     <Route path="/data-deletion" element={<LegalPage />} />
@@ -297,6 +299,14 @@ export default function App() {
                       {ALL_SECTIONS.filter((s) => s.slug !== "sops" && s.slug !== "governance").map((s) => (
                         <Route key={s.slug} path={s.slug} element={<CompanySectionPage slug={s.slug} />} />
                       ))}
+                      <Route path="projects" element={<Navigate replace to="../rooms" />} />
+                      <Route path="vault" element={<Navigate replace to="../knowledge" />} />
+                      <Route path="company" element={<Navigate replace to="../knowledge" />} />
+                      <Route path="dashboard" element={<Navigate replace to=".." />} />
+                      <Route path="team" element={<Navigate replace to="../settings?tab=team" />} />
+                      <Route path="channels" element={<Navigate replace to="../settings?tab=channels" />} />
+                      <Route path="integrations" element={<Navigate replace to="../settings?tab=integrations" />} />
+                      <Route path="modules" element={<Navigate replace to="../settings?tab=modules" />} />
                       <Route path="members" element={<Navigate replace to="../settings?tab=team" />} />
                       <Route path="billing" element={<Navigate replace to="../settings?tab=billing" />} />
                       <Route path="agents" element={<WorkspaceHome />} />
