@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routers import (
+    agents_rooms,
     auth,
     blueprints_discovery,
     creative,
@@ -20,6 +21,7 @@ from app.api.routers import (
     members,
     notifications,
     rules,
+    saas_admin,
     sops,
     workspaces,
 )
@@ -35,10 +37,11 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     cfg = get_settings()
+    init_db()
     app = FastAPI(
         title="Flowkestra v2 API",
-        version="0.3.0",
-        description="Fase 1-3: Foundation, Marketing, Creative, CRM Pipeline, Lead Forms, WA Rotator, Booking, Chatbot & Support Tickets.",
+        version="0.5.0",
+        description="Fase 1-5: Foundation, Marketing, Creative, CRM, AI Agents & Rooms (Gemini/OpenAI), Platform Super Admin & Encrypted Secret Vault.",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -66,6 +69,8 @@ def create_app() -> FastAPI:
         crm_capture.router,
         crm_bookings_chatbots.router,
         crm_tickets_support.router,
+        agents_rooms.router,
+        saas_admin.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

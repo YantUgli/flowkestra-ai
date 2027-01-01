@@ -3,9 +3,11 @@ import { PLANS, PLAN_IDS } from "../convex-shared/lib/plans.ts";
 import { getLocalCurrentUser, listLocalWorkspaces } from "./local-fallback.ts";
 import { UNHANDLED, safeGet } from "./rpc-helpers.ts";
 import {
+  fastapiFetch,
   getLocalKv,
   getLocalList,
   getToken,
+  isFallbackEligibleError,
   isLocalToken,
   makeId,
   setLocalKv,
@@ -298,10 +300,160 @@ function getBuilderGapsState(filter?: { status?: string; module?: string; severi
   };
 }
 
+async function tryRemoteSaasQuery(
+  rpcKey: string,
+  args: Record<string, any>,
+): Promise<any> {
+  if (rpcKey === "saas/admin:getPublicAuthConfig") {
+    return fastapiFetch("/saas/public-auth-config", { auth: false });
+  }
+  if (rpcKey === "saas/admin:getSupportAccess") return null;
+  if (rpcKey === "saas/admin:getAdminAccess") {
+    if (!getToken()) {
+      return { signedIn: false, isAdmin: false, canClaimInitialAdmin: false, email: null };
+    }
+    return fastapiFetch("/saas/admin/access");
+  }
+  if (rpcKey === "saas/admin:isAdmin" || rpcKey === "saas/admin:getMe") {
+    if (!getToken()) return { isAdmin: false, email: null };
+    const acc = await fastapiFetch("/saas/admin/access");
+    return { isAdmin: Boolean(acc?.isAdmin), email: acc?.email ?? null };
+  }
+  if (rpcKey === "saas/admin:getSettings") return fastapiFetch("/saas/admin/settings");
+  if (rpcKey === "saas/secrets:getSecretStatuses") return fastapiFetch("/saas/admin/secrets");
+  if (rpcKey === "saas/admin:listCatalog") return fastapiFetch("/saas/admin/catalog");
+  if (rpcKey === "saas/admin:listPublicPlans") {
+    const cat = await fastapiFetch("/saas/admin/catalog");
+    return Array.isArray(cat?.plans) ? cat.plans.filter((p: any) => p.isActive && p.isPublic) : [];
+  }
+  if (rpcKey === "saas/admin:listBusinesses") return fastapiFetch("/saas/admin/businesses");
+  if (rpcKey === "saas/admin:getBusinessHealth" && args.workspaceId) {
+    return fastapiFetch(`/saas/admin/businesses/${args.workspaceId}/health`);
+  }
+  if (rpcKey === "saas/admin:listOrders") return fastapiFetch("/saas/admin/orders");
+  if (rpcKey === "saas/admin:listAuditLogs") {
+    const q = new URLSearchParams();
+    if (args.action) q.set("action", String(args.action));
+    if (args.search) q.set("search", String(args.search));
+    if (args.limit) q.set("limit", String(args.limit));
+    return fastapiFetch(`/saas/admin/audit-logs?${q.toString()}`);
+  }
+  if (rpcKey === "saas/admin:getDashboard") return fastapiFetch("/saas/admin/dashboard");
+  if (rpcKey === "saas/admin:getGrowthCharts") return fastapiFetch("/saas/admin/growth-charts");
+  if (rpcKey === "saas/admin:getTelemetryOverview") return fastapiFetch("/saas/admin/telemetry");
+  if (rpcKey === "saas/orders:getCustomerOverview" && args.workspaceId) {
+    return fastapiFetch(`/workspaces/${args.workspaceId}/billing/overview`);
+  }
+  if (rpcKey === "builder_gaps:getOpenCount") {
+    if (!getToken()) return { openCount: 0 };
+    return fastapiFetch("/saas/admin/builder-gaps/open-count");
+  }
+  if (rpcKey === "builder_gaps:list") {
+    const q = new URLSearchParams();
+    if (args.status) q.set("status", String(args.status));
+    if (args.module) q.set("module", String(args.module));
+    if (args.severity) q.set("severity", String(args.severity));
+    return fastapiFetch(`/saas/admin/builder-gaps?${q.toString()}`);
+  }
+  return UNHANDLED;
+}
+
+async function tryRemoteSaasMutation(
+  rpcKey: string,
+  args: Record<string, any>,
+): Promise<any> {
+  if (rpcKey === "saas/admin:claimInitialAdmin") {
+    return fastapiFetch("/saas/admin/claim", { method: "POST", body: {} });
+  }
+  if (rpcKey === "saas/admin:ensureCatalogSeeded") {
+    return fastapiFetch("/saas/admin/catalog/seed", { method: "POST", body: {} });
+  }
+  if (rpcKey === "saas/admin:updateSettings") {
+    return fastapiFetch("/saas/admin/settings", { method: "PATCH", body: args });
+  }
+  if (rpcKey === "saas/secrets:setPlatformSecret" && args.key) {
+    return fastapiFetch(`/saas/admin/secrets/${encodeURIComponent(String(args.key))}`, {
+      method: "PUT",
+      body: { value: String(args.value || "") },
+    });
+  }
+  if (rpcKey === "saas/secrets:removePlatformSecret" && args.key) {
+    return fastapiFetch(`/saas/admin/secrets/${encodeURIComponent(String(args.key))}`, {
+      method: "DELETE",
+    });
+  }
+  if (rpcKey === "mail:sendTestEmail") {
+    return fastapiFetch("/saas/admin/mail/test", { method: "POST", body: args });
+  }
+  if (rpcKey === "saas/admin:upsertPlan") {
+    return fastapiFetch("/saas/admin/plans", { method: "PUT", body: args });
+  }
+  if (rpcKey === "saas/admin:deletePlan" && args.planId) {
+    return fastapiFetch(`/saas/admin/plans/${encodeURIComponent(String(args.planId))}`, { method: "DELETE" });
+  }
+  if (rpcKey === "saas/admin:upsertCreditPack") {
+    return fastapiFetch("/saas/admin/credit-packs", { method: "PUT", body: args });
+  }
+  if (rpcKey === "saas/admin:deleteCreditPack" && args.packId) {
+    return fastapiFetch(`/saas/admin/credit-packs/${encodeURIComponent(String(args.packId))}`, { method: "DELETE" });
+  }
+  if (rpcKey === "saas/admin:reviewOrder" && args.orderId) {
+    return fastapiFetch(`/saas/admin/orders/${encodeURIComponent(String(args.orderId))}/review`, {
+      method: "POST",
+      body: args,
+    });
+  }
+  if (rpcKey === "saas/admin:adminCreateBusiness") {
+    return fastapiFetch("/saas/admin/businesses", { method: "POST", body: args });
+  }
+  const bizActions: Record<string, string> = {
+    "saas/admin:overrideBusinessSubscription": "override_subscription",
+    "saas/admin:adjustBusinessCredits": "adjust_credits",
+    "saas/admin:toggleBusinessSuspended": "toggle_suspended",
+    "saas/admin:softDeleteBusiness": "soft_delete",
+    "saas/admin:restoreDeletedBusiness": "restore",
+    "saas/admin:updateBusinessOwner": "update_owner",
+    "saas/admin:overrideBusinessExpiry": "override_expiry",
+  };
+  if (bizActions[rpcKey] && args.workspaceId) {
+    return fastapiFetch(`/saas/admin/businesses/${encodeURIComponent(String(args.workspaceId))}`, {
+      method: "PATCH",
+      body: { ...args, action: bizActions[rpcKey] },
+    });
+  }
+  if (rpcKey === "builder_gaps:createManual") {
+    return fastapiFetch("/saas/admin/builder-gaps", { method: "POST", body: args });
+  }
+  if (rpcKey === "builder_gaps:updateTicket" && args.ticketId) {
+    return fastapiFetch(`/saas/admin/builder-gaps/${encodeURIComponent(String(args.ticketId))}`, {
+      method: "PATCH",
+      body: args,
+    });
+  }
+  if (rpcKey === "builder_gaps:bulkUpdateStatus") {
+    return fastapiFetch("/saas/admin/builder-gaps/bulk-status", { method: "POST", body: args });
+  }
+  if (rpcKey === "builder_gaps:remove" && args.ticketId) {
+    return fastapiFetch(`/saas/admin/builder-gaps/${encodeURIComponent(String(args.ticketId))}`, {
+      method: "DELETE",
+    });
+  }
+  return UNHANDLED;
+}
+
 export async function dispatchSaasAdminQuery(
   rpcKey: string,
   args: Record<string, any> = {},
 ): Promise<any> {
+  if (!isLocalToken(getToken())) {
+    try {
+      const remote = await tryRemoteSaasQuery(rpcKey, args);
+      if (remote !== UNHANDLED) return remote;
+    } catch (err) {
+      if (!isFallbackEligibleError(err)) throw err;
+    }
+  }
+  const wsId = String(args.workspaceId || "");
   if (rpcKey === "saas/admin:getPublicAuthConfig") {
     const s = getPlatformSettings();
     return {
@@ -552,6 +704,14 @@ export async function dispatchSaasAdminMutation(
   rpcKey: string,
   args: Record<string, any> = {},
 ): Promise<any> {
+  if (!isLocalToken(getToken())) {
+    try {
+      const remote = await tryRemoteSaasMutation(rpcKey, args);
+      if (remote !== UNHANDLED) return remote;
+    } catch (err) {
+      if (!isFallbackEligibleError(err)) throw err;
+    }
+  }
   if (rpcKey === "saas/admin:claimInitialAdmin") {
     const user = await resolveCurrentUserEmail();
     const email = user.email || "admin@flowkestra.app";
