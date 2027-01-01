@@ -6,4 +6,7 @@ node_modules/
 .venv/
 __pycache__/
 *.tsbuildinfo
+*.db
+*.db-*
+storage/
 .DS_Store

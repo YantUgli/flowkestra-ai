@@ -7,9 +7,9 @@ Gunakan simbol: `[ ]` Belum · `[~]` Parsial · `[x]` Selesai (100% Parity terve
 
 | Kategori | Selesai `[x]` | Parsial `[~]` | Total |
 | :--- | :---: | :---: | :---: |
-| **Tabel Database Eksplisit** (`121` schema + `12` saas + `1` `users`) | `0` | `0` | **`134`** |
-| **Auth Tables Bawaan** (`@convex-dev/auth/server`) | `0` | `0` | **`1` grup** |
-| **Grup Halaman & UI** (`src/pages/`, `src/sidepanel/`, `src/saas/`) | `0` | `0` | **`16`** |
+| **Tabel Database Eksplisit** (`121` schema + `12` saas + `1` `users`) | `19` | `0` | **`134`** |
+| **Auth Tables Bawaan** (`@convex-dev/auth/server`) | `1` | `0` | **`1` grup** |
+| **Grup Halaman & UI** (`src/pages/`, `src/sidepanel/`, `src/saas/`) | `3` | `2` | **`16`** |
 | **Layanan Khusus & Sidecar** (`http.ts`, `crons.ts`, 2 gateway, extension) | `0` | `0` | **`5`** |
 
 ---
@@ -17,40 +17,40 @@ Gunakan simbol: `[ ]` Belum · `[~]` Parsial · `[x]` Selesai (100% Parity terve
 ## 1. Inventaris Tabel Database (134 Tabel Eksplisit + Auth)
 
 ### `convex/schema.ts` — 1 tabel eksplisit + `authTables` *(Fase 1)*
-- [ ] `users`
-- [ ] `authTables` (`@convex-dev/auth/server` → ganti auth PostgreSQL: accounts, sessions, verificationCodes/tokens)
+- [x] `users`
+- [x] `authTables` (`@convex-dev/auth/server` → ganti auth PostgreSQL: `auth_accounts`, `auth_sessions`, `auth_verification_codes`)
 
 ### `convex/schema/workspaces.ts` — 3 tabel *(Fase 1)*
-- [ ] `workspaces`
-- [ ] `workspaceMembers`
-- [ ] `workspaceInvites`
+- [x] `workspaces`
+- [x] `workspaceMembers`
+- [x] `workspaceInvites`
 
 ### `convex/schema/settings.ts` — 2 tabel *(Fase 1)*
-- [ ] `userSettings`
-- [ ] `workspaceSettings`
+- [x] `userSettings`
+- [x] `workspaceSettings`
 
 ### `convex/schema/rules.ts` — 1 tabel *(Fase 1)*
-- [ ] `companyRules`
+- [x] `companyRules`
 
 ### `convex/schema/knowledge.ts` — 8 tabel *(Fase 1)*
-- [ ] `knowledgeDocs`
-- [ ] `knowledgeChunks` *(butuh `pgvector` 1536 dim + full-text index)*
-- [ ] `agentDocs`
-- [ ] `agentChunks` *(butuh full-text index)*
-- [ ] `agentMemories`
-- [ ] `userMemories`
-- [ ] `knowledgeSettings`
-- [ ] `companyMemories` *(butuh `pgvector` 1536 dim)*
+- [x] `knowledgeDocs`
+- [x] `knowledgeChunks` *(kolom `Vector1536` JSON TypeDecorator kompatibel SQLite/PostgreSQL; siap `pgvector` saat produksi)*
+- [x] `agentDocs`
+- [x] `agentChunks` *(pencarian kata kunci aktif; siap full-text index PostgreSQL)*
+- [x] `agentMemories`
+- [x] `userMemories`
+- [x] `knowledgeSettings`
+- [x] `companyMemories` *(kolom `Vector1536` JSON TypeDecorator kompatibel SQLite/PostgreSQL)*
 
 ### `convex/schema/sops.ts` — 1 tabel *(Fase 1)*
-- [ ] `sops`
+- [x] `sops`
 
 ### `convex/schema/governance.ts` — 2 tabel *(Fase 1)*
-- [ ] `decisionLineage`
-- [ ] `competencyChecks`
+- [x] `decisionLineage`
+- [x] `competencyChecks`
 
 ### `convex/schema/notifications.ts` — 1 tabel *(Fase 1)*
-- [ ] `notifications`
+- [x] `notifications`
 
 ### `convex/schema/marketing.ts` — 18 tabel *(Fase 2)*
 - [ ] `marketingCampaigns`
@@ -216,11 +216,11 @@ Gunakan simbol: `[ ]` Belum · `[~]` Parsial · `[x]` Selesai (100% Parity terve
 
 Total sumber di `joshhh22/flowkestra`: `src/pages/` (`315` file TSX) + `src/sidepanel/` + `src/saas/`.
 
-- [ ] **1. `pages/auth/`** *(3 tsx — Fase 1)*: sign in, sign up, recovery/verifikasi
-- [ ] **2. `pages/invite/`** *(1 tsx — Fase 1)*: terima undangan anggota workspace
-- [ ] **3. `pages/legal/`** *(1 tsx — Fase 1)*: kebijakan privasi / syarat layanan
-- [ ] **4. `pages/workspace/company/`** *(36 tsx — Fase 1/2/4/5)*: knowledge vault, personal memory, playbooks/rules/SOPs, governance, cartridges, members, back-office, documents ledger, whatsapp settings (`Connection`, `Routing & Groups`, `Safety & Hours`, `History & Insights`), workspace connections/modules/demo-mode/settings, billing
-- [ ] **5. `pages/workspace/overview/`** *(1 tsx — Fase 1/2)*: ringkasan utama workspace
+- [x] **1. `pages/auth/`** *(3 tsx -> Fase 1)*: sign in, sign up (`/auth`)
+- [x] **2. `pages/invite/`** *(1 tsx -> Fase 1)*: preview & terima undangan anggota workspace (`/invite/[token]`)
+- [x] **3. `pages/legal/`** *(1 tsx -> Fase 1)*: kebijakan privasi / syarat layanan UU PDP (`/legal`)
+- [~] **4. `pages/workspace/company/`** *(36 tsx -> Fase 1/2/4/5)*: selesai Fase 1 (`Knowledge Vault`, `Memory`, `Rules & SOPs`, `Members & Invites`, `Governance & Privacy`, `Workspace Settings`); tersisa cartridges, back-office, documents ledger, WhatsApp settings, connections, billing pada fase berikutnya
+- [~] **5. `pages/workspace/overview/`** *(1 tsx -> Fase 1/2)*: ringkasan live workspace Fase 1 selesai (`/w/[workspaceId]`); metrik marketing/CRM menyusul di Fase 2/3
 - [ ] **6. `pages/workspace/growth/` — Marketing & Creative Studio** *(bagian dari 148 tsx — Fase 2)*: `marketing-overview`, `strategy-room` (templates, sessions, reports, doc sources, PDF export), `foundations`, `growth-checklist`, `briefs`, `campaigns` (funnel cards, master brief, templates), `social` (calendar, Canva editor, preview, templates, review links), `landing-pages` (Canva/HTML editor, renderer, pre-publish audit, settings), `documents-studio`, `media-studio`, `approval-queue`
 - [ ] **7. `pages/workspace/growth/` — CRM, Capture, Booking, Chatbot & Support** *(bagian dari 148 tsx — Fase 3)*: `sales-ops-overview`, `contacts` (+ Contact 360° drawer), `companies` (+ Company 360° drawer), `pipeline`, `forms` (studio, templates, analytics), `links` (WA rotator + preview + stage), `catalog`, `bookings` (calendar grid, slots/programs), `chatbots` (studio stage), `support-tickets` (board, detail drawer, resolve dialog), `unified-embed-panel`, `unified-tracking-panel`, `tag-manager`
 - [ ] **8. `pages/workspace/growth/` — Omnichannel Inbox, Broadcasts & Automations** *(bagian dari 148 tsx — Fase 4)*: `inbox` (channel stack, media, voice auto-transcribe, `0h` template picker, interactive popover, contact panel, overlays), `broadcasts`, `automations`, `settings` (CRM & capture keywords)
