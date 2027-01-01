@@ -221,5 +221,29 @@ export async function dispatchFase4Mutation(
     return true;
   }
 
+  // Guided Workspace Setup Interview, Blueprint Draft & Workspace Clone
+  if (rpcKey === "guided_popup:interviewStep") {
+    return fastapiFetch("/guided-popup/interview-step", {
+      method: "POST",
+      body: args,
+    });
+  }
+  if (rpcKey === "guided_popup:draftSetupBlueprint") {
+    return fastapiFetch("/guided-popup/draft-blueprint", {
+      method: "POST",
+      body: args,
+    });
+  }
+  if (rpcKey === "cartridges:cloneWorkspaceSnapshot" && args.sourceWorkspaceId && args.newWorkspaceName) {
+    const res = await fastapiFetch<any>("/workspaces/clone", {
+      method: "POST",
+      body: {
+        sourceWorkspaceId: String(args.sourceWorkspaceId),
+        newWorkspaceName: String(args.newWorkspaceName),
+      },
+    });
+    return extractId(res);
+  }
+
   return UNHANDLED;
 }

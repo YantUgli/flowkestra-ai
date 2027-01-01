@@ -288,10 +288,26 @@ export async function dispatchFase2Mutation(
     return toDoc(res);
   }
   if (rpcKey === "business_scan:applyWorkspaceBlueprint") {
+    if (args.workspaceId && args.blueprint) {
+      const res = await fastapiFetch<any>(
+        `/workspaces/${encodeURIComponent(String(args.workspaceId))}/blueprints/apply-payload`,
+        {
+          method: "POST",
+          body: {
+            blueprintId: args.blueprintId || undefined,
+            blueprint: args.blueprint,
+            sections: args.sections || undefined,
+            businessTypeLabel: args.businessTypeLabel || undefined,
+            transitionToTour: Boolean(args.transitionToTour),
+          },
+        },
+      );
+      return { strategyReportQueued: false, ...toDoc(res) };
+    }
     const id = args.blueprintId || args.bpId;
     if (id) {
       const res = await fastapiFetch(`/blueprints/${id}/apply`, { method: "POST" });
-      return toDoc(res);
+      return { strategyReportQueued: false, ...toDoc(res) };
     }
   }
 
