@@ -1304,6 +1304,78 @@
         "title": "LogEntry",
         "type": "object"
       },
+      "MapAsset": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jenis": {
+            "enum": [
+              "caption",
+              "pesan"
+            ],
+            "title": "Jenis",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "lolos",
+              "ditahan",
+              "disetujui",
+              "dipakai",
+              "kedaluwarsa"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jenis",
+          "status"
+        ],
+        "title": "MapAsset",
+        "type": "object"
+      },
+      "MapTask": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judul": {
+            "title": "Judul",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "belum",
+              "selesai"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "peran",
+          "judul",
+          "status"
+        ],
+        "title": "MapTask",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "nama": {
@@ -1332,6 +1404,22 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MessageCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "isi": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Isi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isi"
+        ],
+        "title": "MessageCreate",
+        "type": "object"
+      },
       "MessageResponse": {
         "properties": {
           "dari": {
@@ -1355,12 +1443,27 @@
           "isi": {
             "title": "Isi",
             "type": "string"
+          },
+          "pilihan": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilihan"
           }
         },
         "required": [
           "id",
           "dari",
           "isi",
+          "pilihan",
           "dibuat_pada"
         ],
         "title": "MessageResponse",
@@ -1460,6 +1563,35 @@
         "title": "ProcessResponse",
         "type": "object"
       },
+      "ProductChange": {
+        "additionalProperties": false,
+        "properties": {
+          "harga_normal": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harga Normal"
+          },
+          "nama": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nama",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nama"
+        ],
+        "title": "ProductChange",
+        "type": "object"
+      },
       "ProductInfo": {
         "properties": {
           "harga_normal": {
@@ -1483,6 +1615,140 @@
           "nama"
         ],
         "title": "ProductInfo",
+        "type": "object"
+      },
+      "ProfileChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "batas_diskon_persen": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batas Diskon Persen"
+          },
+          "gaya_bahasa": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaya Bahasa"
+          },
+          "kata_terlarang": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kata Terlarang"
+          },
+          "manfaat_boleh_diklaim": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manfaat Boleh Diklaim"
+          },
+          "nama": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nama"
+          },
+          "no_wa": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Wa"
+          },
+          "pembeli_utama": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pembeli Utama"
+          },
+          "produk": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProductChange"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Produk"
+          },
+          "url_halaman": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url Halaman"
+          }
+        },
+        "title": "ProfileChanges",
         "type": "object"
       },
       "ProfileContent": {
@@ -1601,6 +1867,22 @@
         "title": "ProfileContent",
         "type": "object"
       },
+      "ProfileExtract": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ProfileExtract",
+        "type": "object"
+      },
       "ProfileResponse": {
         "properties": {
           "dikonfirmasi_oleh": {
@@ -1667,6 +1949,66 @@
         "title": "ProfileResponse",
         "type": "object"
       },
+      "QueueItem": {
+        "properties": {
+          "alasan": {
+            "title": "Alasan",
+            "type": "string"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jenis": {
+            "enum": [
+              "profil",
+              "brief",
+              "caption",
+              "pesan"
+            ],
+            "title": "Jenis",
+            "type": "string"
+          },
+          "judul": {
+            "title": "Judul",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draf",
+              "menunggu",
+              "perlu_revisi",
+              "ditahan",
+              "lolos"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jenis",
+          "id",
+          "campaign_id",
+          "judul",
+          "status",
+          "alasan"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
       "Recipient": {
         "properties": {
           "id": {
@@ -1707,6 +2049,142 @@
         "title": "RowProblem",
         "type": "object"
       },
+      "SalesMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "pelanggan_id": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Pelanggan Id",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pelanggan_id"
+        ],
+        "title": "SalesMessageRequest",
+        "type": "object"
+      },
+      "StageCard": {
+        "properties": {
+          "alasan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alasan"
+          },
+          "aset": {
+            "items": {
+              "$ref": "#/components/schemas/MapAsset"
+            },
+            "title": "Aset",
+            "type": "array"
+          },
+          "hasil": {
+            "$ref": "#/components/schemas/StageResult"
+          },
+          "status": {
+            "enum": [
+              "belum_ada",
+              "ditahan",
+              "lolos",
+              "disetujui",
+              "dipakai",
+              "kedaluwarsa"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tahap": {
+            "enum": [
+              "TOFU",
+              "MOFU",
+              "BOFU"
+            ],
+            "title": "Tahap",
+            "type": "string"
+          },
+          "tautan": {
+            "items": {
+              "$ref": "#/components/schemas/LinkResponse"
+            },
+            "title": "Tautan",
+            "type": "array"
+          },
+          "tugas": {
+            "items": {
+              "$ref": "#/components/schemas/MapTask"
+            },
+            "title": "Tugas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tahap",
+          "status",
+          "alasan",
+          "tugas",
+          "aset",
+          "tautan",
+          "hasil"
+        ],
+        "title": "StageCard",
+        "type": "object"
+      },
+      "StageResult": {
+        "properties": {
+          "hasil": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasil"
+          },
+          "status": {
+            "enum": [
+              "tercapai",
+              "tidak_tercapai",
+              "belum_bisa_dinilai"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "ukuran": {
+            "enum": [
+              "reach",
+              "klik_wa",
+              "order"
+            ],
+            "title": "Ukuran",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ukuran",
+          "target",
+          "hasil",
+          "status"
+        ],
+        "title": "StageResult",
+        "type": "object"
+      },
       "StepResponse": {
         "properties": {
           "durasi_ms": {
@@ -1743,6 +2221,76 @@
           "durasi_ms"
         ],
         "title": "StepResponse",
+        "type": "object"
+      },
+      "TaskResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judul": {
+            "title": "Judul",
+            "type": "string"
+          },
+          "peran": {
+            "enum": [
+              "marketing",
+              "sales"
+            ],
+            "title": "Peran",
+            "type": "string"
+          },
+          "rincian": {
+            "title": "Rincian",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "belum",
+              "selesai"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tahap": {
+            "enum": [
+              "tofu",
+              "mofu",
+              "bofu"
+            ],
+            "title": "Tahap",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "peran",
+          "tahap",
+          "judul",
+          "rincian",
+          "status"
+        ],
+        "title": "TaskResponse",
+        "type": "object"
+      },
+      "TaskStatusUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "belum",
+              "selesai"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TaskStatusUpdate",
         "type": "object"
       },
       "ValidationError": {
@@ -1802,6 +2350,19 @@
         ],
         "title": "Violation",
         "type": "object"
+      },
+      "WhatsAppLinkResponse": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "WhatsAppLinkResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1817,6 +2378,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/antrean": {
+      "get": {
+        "description": "Menampilkan daftar item yang menunggu keputusan peran pengguna beserta alasannya.",
+        "operationId": "get_queue_api_v1_antrean_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItem"
+                  },
+                  "title": "Response Get Queue Api V1 Antrean Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Queue"
+      }
+    },
     "/api/v1/aset/{asset_id}": {
       "patch": {
         "description": "Mengubah isi atau diskon aset, lalu memeriksanya ulang. Aset yang sudah disetujui perlu disetujui lagi.",
@@ -2083,6 +2682,92 @@
           }
         ],
         "summary": "Mark Asset Used"
+      }
+    },
+    "/api/v1/aset/{asset_id}/tautan-wa": {
+      "post": {
+        "description": "Membuat tautan WhatsApp untuk pesan yang sudah disetujui tanpa mengirim atau mengubah status aset.",
+        "operationId": "create_whatsapp_link_api_v1_aset__asset_id__tautan_wa_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Whatsapp Link"
       }
     },
     "/api/v1/brief/{brief_id}": {
@@ -2427,6 +3112,102 @@
         "summary": "Decide Brief"
       }
     },
+    "/api/v1/brief/{brief_id}/tugas": {
+      "post": {
+        "description": "Membagi brief yang sudah disetujui menjadi tugas Marketing dan Sales.",
+        "operationId": "create_tasks_api_v1_brief__brief_id__tugas_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE penyusunan tugas."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Tasks"
+      }
+    },
     "/api/v1/campaign": {
       "get": {
         "description": "Membaca daftar campaign milik perusahaan pengguna, terbaru lebih dulu.",
@@ -2681,6 +3462,208 @@
           }
         ],
         "summary": "List Assets"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/aset/caption": {
+      "post": {
+        "description": "Meminta AI menulis satu caption dari brief yang disetujui lalu memeriksanya dengan aturan sistem.",
+        "operationId": "create_caption_api_v1_campaign__campaign_id__aset_caption_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE pembuatan caption."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Caption"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/aset/pesan": {
+      "post": {
+        "description": "Meminta AI menulis satu pesan WhatsApp per pelanggan terpilih lalu memeriksanya dengan aturan sistem.",
+        "operationId": "create_sales_messages_api_v1_campaign__campaign_id__aset_pesan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalesMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE pembuatan pesan WhatsApp Sales."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Sales Messages"
       }
     },
     "/api/v1/campaign/{campaign_id}/brief": {
@@ -3175,6 +4158,190 @@
           }
         ],
         "summary": "List Messages"
+      },
+      "post": {
+        "description": "Mengirim pesan ke AI: menyusun brief untuk Kreatif, atau menjawab dari brief dan profil untuk Marketing dan Sales.",
+        "operationId": "send_message_api_v1_campaign__campaign_id__pesan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE chat campaign."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message"
+      }
+    },
+    "/api/v1/campaign/{campaign_id}/peta": {
+      "get": {
+        "description": "Membaca peta campaign dalam tiga kartu berurutan: TOFU, MOFU, dan BOFU.",
+        "operationId": "get_campaign_map_api_v1_campaign__campaign_id__peta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StageCard"
+                  },
+                  "title": "Response Get Campaign Map Api V1 Campaign  Campaign Id  Peta Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Campaign Map"
       }
     },
     "/api/v1/campaign/{campaign_id}/tautan": {
@@ -3411,6 +4578,76 @@
         "summary": "List Findings"
       }
     },
+    "/api/v1/campaign/{campaign_id}/tugas": {
+      "get": {
+        "description": "Membaca daftar tugas dari brief aktif milik campaign perusahaan pengguna.",
+        "operationId": "list_tasks_api_v1_campaign__campaign_id__tugas_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResponse"
+                  },
+                  "title": "Response List Tasks Api V1 Campaign  Campaign Id  Tugas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Tasks"
+      }
+    },
     "/api/v1/demo": {
       "post": {
         "description": "Membuat satu perusahaan dan empat akun, lalu membalas empat token.",
@@ -3629,6 +4866,226 @@
           }
         ],
         "summary": "Get Profile"
+      },
+      "patch": {
+        "description": "Memperbarui draf profil perusahaan atau membuat draf versi baru dari profil terkonfirmasi.",
+        "operationId": "update_profile_api_v1_profil_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile"
+      }
+    },
+    "/api/v1/profil/ekstrak": {
+      "post": {
+        "description": "Merangkum halaman web perusahaan menjadi draf profil dengan sumber setiap isian.",
+        "operationId": "extract_profile_api_v1_profil_ekstrak_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileExtract"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Aliran progres SSE ekstraksi draf profil dari halaman web."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Extract Profile"
+      }
+    },
+    "/api/v1/profil/konfirmasi": {
+      "post": {
+        "description": "Mengonfirmasi draf profil terbaru agar menjadi acuan campaign baru.",
+        "operationId": "confirm_profile_api_v1_profil_konfirmasi_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Profile"
       }
     },
     "/api/v1/proses/{process_id}": {
@@ -3746,6 +5203,102 @@
           }
         },
         "summary": "Sehat"
+      }
+    },
+    "/api/v1/tugas/{task_id}": {
+      "patch": {
+        "description": "Mengubah status tugas milik peran Marketing atau Sales.",
+        "operationId": "update_task_status_api_v1_tugas__task_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Task Status"
       }
     },
     "/t/{kode}": {

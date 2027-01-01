@@ -56,6 +56,25 @@ class ModelServer:
             "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1]},
         }).encode())
 
+    @classmethod
+    def tool_calls(cls, *calls, usage=(10, 5), **extra):
+        """Jawaban model yang meminta tool. Satu panggilan: (id, nama, argumen dict atau teks mentah)."""
+        message = {"role": "assistant", "content": None, **extra, "tool_calls": [
+            {"id": id, "type": "function", "function": {
+                "name": name, "arguments": args if isinstance(args, str) else json.dumps(args)}}
+            for id, name, args in calls
+        ]}
+        return cls.raw(json.dumps({
+            "choices": [{"message": message, "finish_reason": "tool_calls"}],
+            "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1]},
+        }).encode())
+
+    @classmethod
+    def search(cls, *results, status: int = 200):
+        """Balasan Tavily. Satu hasil: (judul, url, isi), atau nilai lain untuk hasil yang rusak."""
+        items = [dict(zip(("title", "url", "content"), r)) if isinstance(r, tuple) else r for r in results]
+        return cls.raw(json.dumps({"results": items}).encode(), status)
+
 
 @pytest.fixture
 def model_server():

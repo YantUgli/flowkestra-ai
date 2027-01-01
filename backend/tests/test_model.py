@@ -1,10 +1,11 @@
 """Tes satu panggilan ke penyedia model, memakai server HTTP lokal."""
+import json
 import time
 
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from app.agen.model import ModelError, ModelReply, Provider, call_model, configured_providers, parse_reply
+from app.agen.model import ModelError, ModelReply, Provider, ToolCall, call_model, configured_providers, parse_reply
 from app.config import pengaturan
 
 MESSAGES = [{"role": "user", "content": "Diskon 10% untuk serum"}]
@@ -121,3 +122,73 @@ def test_parse_reply_rejects(content, finish):
 
 def test_parse_reply_ok():
     assert parse_reply(ModelReply('{"jumlah": 3}', "stop", 0, 0), Answer) == Answer(jumlah=3)
+
+
+# ─── tool ─────────────────────────────────────────────────────────────────────
+
+TOOLS = [{"type": "function", "function": {"name": "cari_web", "description": "Cari", "parameters": {}}}]
+
+
+def _call_tools(server) -> ModelReply:
+    return call_model(Provider(server.url, SecretStr(KEY), "model-uji", {"x": 1}), MESSAGES, None, 5, TOOLS)
+
+
+def test_tool_request_and_reply(model_server):
+    """Permintaan dengan tool tidak memuat response_format. Pesan asli disimpan utuh."""
+    model_server.replies = [model_server.tool_calls(
+        ("a", "cari_web", {"kata_kunci": "serum"}), ("b", "lain", "bukan json"), usage=(7, 2), extra_content={"t": "x"})]
+    reply = _call_tools(model_server)
+    assert model_server.requests[0][1] == {
+        "model": "model-uji", "messages": MESSAGES, "max_tokens": 4000, "x": 1,
+        "tools": TOOLS, "tool_choice": "auto",
+    }
+    assert reply.tool_calls == (ToolCall("a", "cari_web", '{"kata_kunci": "serum"}'), ToolCall("b", "lain", "bukan json"))
+    assert (reply.content, reply.tokens_in, reply.tokens_out) == (None, 7, 2)
+    assert reply.message["extra_content"] == {"t": "x"} and len(reply.message["tool_calls"]) == 2
+
+
+@pytest.mark.parametrize("message", [{"content": "selesai"}, {"content": "selesai", "tool_calls": None}])
+def test_no_tool_calls(model_server, message):
+    model_server.replies = [model_server.raw(json.dumps({"choices": [{"message": message}]}).encode())]
+    assert _call_tools(model_server).tool_calls == ()
+
+
+@pytest.mark.parametrize("schema, tools", [(Answer, TOOLS), (None, None), (None, [])])
+def test_schema_or_tools(model_server, schema, tools):
+    with pytest.raises(ValueError):
+        call_model(Provider(model_server.url, SecretStr(KEY), "m", {}), MESSAGES, schema, 5, tools)
+    assert model_server.requests == []
+
+
+def _tool_call(**changes) -> dict:
+    return {"id": "a", "function": {"name": "cari_web", "arguments": "{}"}, **changes}
+
+
+@pytest.mark.parametrize("calls, reason", [
+    ({"id": "a"}, "bentuk respons tidak sesuai"),
+    (["cari_web"], "bentuk respons tidak sesuai"),
+    ([_tool_call(id=None)], "bentuk respons tidak sesuai"),
+    ([_tool_call(id=" ")], "bentuk respons tidak sesuai"),
+    ([_tool_call(function=None)], "bentuk respons tidak sesuai"),
+    ([_tool_call(function={"arguments": "{}"})], "bentuk respons tidak sesuai"),
+    ([_tool_call(function={"name": 5, "arguments": "{}"})], "bentuk respons tidak sesuai"),
+    ([_tool_call(function={"name": "cari_web", "arguments": {}})], "bentuk respons tidak sesuai"),
+    ([_tool_call(function={"name": "cari_web", "arguments": "a\x00"})], "isi memuat karakter tidak sah"),
+    ([_tool_call(function={"name": "cari_web", "arguments": r'"\u0000"'})], "isi memuat karakter tidak sah"),
+    ([_tool_call(function={"name": "cari_web", "arguments": "\ud800"})], "isi memuat karakter tidak sah"),
+])
+def test_bad_tool_calls(model_server, calls, reason):
+    body = {"choices": [{"message": {"content": None, "tool_calls": calls}}]}
+    model_server.replies = [model_server.raw(json.dumps(body).encode())]
+    with pytest.raises(ModelError) as error:
+        _call_tools(model_server)
+    assert str(error.value) == reason
+
+
+def test_parse_reply_rejects_nul():
+    """PostgreSQL tidak bisa menyimpan karakter NUL."""
+    class Text(BaseModel):
+        isi: str
+
+    with pytest.raises(ModelError, match="isi memuat karakter tidak sah"):
+        parse_reply(ModelReply(r'{"isi": "a\u0000"}', "stop", 0, 0), Text)

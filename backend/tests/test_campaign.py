@@ -112,7 +112,7 @@ def test_messages_per_role(make_room):
     messages = read("kreatif")
     assert [(m["dari"], m["isi"]) for m in messages] == [
         ("ai", "pertama"), ("pengguna", "kedua"), ("pengguna", "ketiga"), ("ai", "keempat")]
-    assert set(messages[0]) == {"id", "dari", "isi", "dibuat_pada"}
+    assert set(messages[0]) == {"id", "dari", "isi", "pilihan", "dibuat_pada"}
     assert [m["isi"] for m in read("sales")] == ["chat sales"]
     assert read("marketing") == []
 
