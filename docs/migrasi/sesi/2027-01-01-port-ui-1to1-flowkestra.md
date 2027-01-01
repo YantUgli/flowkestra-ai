@@ -97,3 +97,20 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
 - **Verifikasi:**
   - `pytest -q`: 23/23 PASS.
   - Smoke test live `flowkestra-v2-api.vercel.app`: `MODELS_COUNT: 29`, `GEMINI_CONFIGURED: True`, `MODEL_USED: gemini-3.5-flash-lite`, balasan Bahasa Indonesia kontekstual (`TOKENS: 160`).
+
+
+## Hubungkan Neon PostgreSQL 18.7, Perbaikan BIGINT & Auto-Evict Token Lokal Usang
+
+- **Tanggal:** 2027-01-01
+- **Akar masalah screenshot lama:** browser masih menyimpan token offline `fk_local_...` dari sebelum backend v2 online sehingga chat GIA masih memakai placeholder lokal.
+- **Perbaikan:**
+  - `backend/app/db/session.py` (`c823228`): aktifkan `pool_pre_ping=True` dan `NullPool` di Vercel Serverless untuk Neon PgBouncer pooler.
+  - `backend/app/db/models.py` & `models_fase2.py` (`28b0023`): ubah 10 kolom timestamp epoch-ms dari `Integer` (32-bit) menjadi `BigInteger` (64-bit) untuk PostgreSQL; jalankan `ALTER TABLE ... TYPE BIGINT` pada Neon Postgres (84 tabel aktif).
+  - `frontend/src/compat/convex-react.tsx` (`c823228` / `2c2c57d`): otomatis evict token `fk_local_...` usang ketika backend FastAPI v2 aktif.
+- **Env Vercel `flowkestra-v2-api`:** `DATABASE_URL` dan `DATABASE_URL_UNPOOLED` (Neon `ap-southeast-1`) disimpan terenkripsi.
+- **Deployments:**
+  - `flowkestra-v2-api`: `dpl_DyvdyZc3pJXrR9PnhrH8zY8dLEjV` (`READY`, ~26s) -> `https://flowkestra-v2-api.vercel.app`
+  - `flowkestra-web`: `dpl_AgGbEB2MZHNciW5AuaQKPfaF91vn` (`READY`, ~44s) -> `https://flowkestra-web.vercel.app`
+- **Verifikasi Live:**
+  - Direct API smoke test: `REGISTER: 201`, `ROUND 0-2: me=200 ws=200`, `CHAT: 201`, `MODEL_USED: gemini-3.5-flash-lite`.
+  - `qa_neon_gemini_live.js` di Chrome (`1440x900`): **`8/8 PASS (failed=0)`**, `STALE_LOCAL_TOKEN_AUTO_EVICTED`, `NEON_REAL_FASTAPI_AUTH`, `NEON_SESSION_PERSISTS_RELOAD`, `LIVE_MODEL_PICKER_RENDERED (options=30)`, `LIVE_GIA_GEMINI_REPLY_OK`, `LIVE_ADMIN_ACCESS_200`, `ZERO_401_ERRORS`, `ZERO_PAGEERRORS`.
