@@ -105,3 +105,22 @@ export function IconLogout({ className = "h-4 w-4" }: IconProps) {
     </svg>
   );
 }
+
+export function IconMegaphone({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className={className} aria-hidden="true">
+      <path d="M4 11v2a1 1 0 0 0 1 1h2l9 4V6L7 10H5a1 1 0 0 0-1 1Z" strokeLinejoin="round" />
+      <path d="M7 14l1.5 5H11l-1.2-4.2" strokeLinejoin="round" />
+      <path d="M19 9.5a3.5 3.5 0 0 1 0 5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconLayout({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className={className} aria-hidden="true">
+      <rect x="3.5" y="4" width="17" height="16" rx="1.5" />
+      <path d="M3.5 9.5h17M9.5 9.5V20" strokeLinecap="square" />
+    </svg>
+  );
+}

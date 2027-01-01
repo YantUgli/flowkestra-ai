@@ -24,6 +24,14 @@ from app.db.models import (
     WorkspaceSetting,
     utc_now_iso,
 )
+from app.db.models_fase2 import (
+    ApprovalQueueItem,
+    BusinessDocument,
+    LandingPage,
+    MarketingBrief,
+    MarketingCampaign,
+    SocialPost,
+)
 from app.db.session import get_db
 from app.domain.knowledge import DEFAULT_KNOWLEDGE_SETTINGS
 from app.domain.validation import clean_text
@@ -195,6 +203,17 @@ def get_workspace(
     rules_count = db.scalar(select(func.count(CompanyRule.id)).where(CompanyRule.workspace_id == workspace_id)) or 0
     sops_count = db.scalar(select(func.count(Sop.id)).where(Sop.workspace_id == workspace_id)) or 0
     members_count = db.scalar(select(func.count(WorkspaceMember.id)).where(WorkspaceMember.workspace_id == workspace_id)) or 0
+    campaigns_count = db.scalar(select(func.count(MarketingCampaign.id)).where(MarketingCampaign.workspace_id == workspace_id)) or 0
+    briefs_count = db.scalar(select(func.count(MarketingBrief.id)).where(MarketingBrief.workspace_id == workspace_id)) or 0
+    social_posts_count = db.scalar(select(func.count(SocialPost.id)).where(SocialPost.workspace_id == workspace_id)) or 0
+    landing_pages_count = db.scalar(select(func.count(LandingPage.id)).where(LandingPage.workspace_id == workspace_id)) or 0
+    documents_count = db.scalar(select(func.count(BusinessDocument.id)).where(BusinessDocument.workspace_id == workspace_id)) or 0
+    pending_approvals_count = db.scalar(
+        select(func.count(ApprovalQueueItem.id)).where(
+            ApprovalQueueItem.workspace_id == workspace_id,
+            ApprovalQueueItem.status == "pending",
+        )
+    ) or 0
     payload = _serialize_workspace(ctx.workspace, ctx.membership.role)
     payload["stats"] = {
         "knowledge_docs": docs_count,
@@ -202,6 +221,12 @@ def get_workspace(
         "company_rules": rules_count,
         "sops": sops_count,
         "members": members_count,
+        "campaigns": campaigns_count,
+        "briefs": briefs_count,
+        "social_posts": social_posts_count,
+        "landing_pages": landing_pages_count,
+        "business_documents": documents_count,
+        "pending_approvals": pending_approvals_count,
     }
     return payload
 

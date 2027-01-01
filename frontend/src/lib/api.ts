@@ -125,6 +125,12 @@ export interface WorkspaceStats {
   company_rules: number;
   sops: number;
   members: number;
+  campaigns?: number;
+  briefs?: number;
+  social_posts?: number;
+  landing_pages?: number;
+  business_documents?: number;
+  pending_approvals?: number;
 }
 
 export interface WorkspaceSummary {
@@ -562,4 +568,463 @@ export const api = {
         method: "POST",
       }),
   },
+  marketing: {
+    catalog: (workspaceId: string) =>
+      request<MarketingCatalog>(`/workspaces/${workspaceId}/marketing/catalog`),
+    listCampaigns: (workspaceId: string) =>
+      request<MarketingCampaign[]>(`/workspaces/${workspaceId}/campaigns`),
+    createCampaign: (
+      workspaceId: string,
+      payload: {
+        name: string;
+        goal?: string;
+        offer_summary?: string;
+        funnel_blueprint: string;
+        template_slug?: string;
+      },
+    ) =>
+      request<MarketingCampaign>(`/workspaces/${workspaceId}/campaigns`, {
+        method: "POST",
+        body: payload,
+      }),
+    updateCampaignStatus: (campaignId: string, status: "draft" | "active" | "completed") =>
+      request<MarketingCampaign>(`/campaigns/${campaignId}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    updateFunnelCard: (
+      campaignId: string,
+      payload: { stage_id: string; card_id: string; status: string },
+    ) =>
+      request<MarketingCampaign>(`/campaigns/${campaignId}/funnel-card`, {
+        method: "PATCH",
+        body: payload,
+      }),
+    deleteCampaign: (campaignId: string) =>
+      request<{ ok: boolean }>(`/campaigns/${campaignId}`, { method: "DELETE" }),
+    listFoundations: (workspaceId: string) =>
+      request<FoundationCardRow[]>(`/workspaces/${workspaceId}/foundations`),
+    saveFoundation: (
+      workspaceId: string,
+      payload: { stage_id: string; card_key: string; content: string; status: "draft" | "synced" },
+    ) =>
+      request<FoundationCardRow>(`/workspaces/${workspaceId}/foundations`, {
+        method: "PUT",
+        body: payload,
+      }),
+    syncFoundationPlaybook: (workspaceId: string, stageId: string) =>
+      request<{ stage_id: string; synced_cards: number }>(
+        `/workspaces/${workspaceId}/foundations/${stageId}/sync-playbook`,
+        { method: "POST" },
+      ),
+    listStrategySessions: (workspaceId: string) =>
+      request<StrategySessionRow[]>(`/workspaces/${workspaceId}/strategy-sessions`),
+    createStrategySession: (
+      workspaceId: string,
+      payload: { template_slug?: string; title?: string; cycle_stage?: string },
+    ) =>
+      request<StrategySessionRow>(`/workspaces/${workspaceId}/strategy-sessions`, {
+        method: "POST",
+        body: payload,
+      }),
+    updateStrategySession: (
+      sessionId: string,
+      payload: { status?: "draft" | "synced" | "archived"; groups?: StrategySessionRow["groups"] },
+    ) =>
+      request<StrategySessionRow>(`/strategy-sessions/${sessionId}`, {
+        method: "PATCH",
+        body: payload,
+      }),
+    deleteStrategySession: (sessionId: string) =>
+      request<{ ok: boolean }>(`/strategy-sessions/${sessionId}`, { method: "DELETE" }),
+    listBriefs: (workspaceId: string) =>
+      request<MarketingBriefRow[]>(`/workspaces/${workspaceId}/briefs`),
+    createBrief: (
+      workspaceId: string,
+      payload: { brief_type: string; title: string; goal_prompt?: string; target_audience?: string },
+    ) =>
+      request<MarketingBriefRow>(`/workspaces/${workspaceId}/briefs`, {
+        method: "POST",
+        body: payload,
+      }),
+    updateBriefStatus: (briefId: string, status: "draft" | "ready_for_creative" | "sent") =>
+      request<MarketingBriefRow>(`/briefs/${briefId}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    deleteBrief: (briefId: string) =>
+      request<{ ok: boolean }>(`/briefs/${briefId}`, { method: "DELETE" }),
+    listRecommendations: (workspaceId: string) =>
+      request<MarketingRecommendationRow[]>(`/workspaces/${workspaceId}/recommendations`),
+    scanRecommendations: (workspaceId: string) =>
+      request<MarketingRecommendationRow[]>(`/workspaces/${workspaceId}/recommendations/scan`, {
+        method: "POST",
+      }),
+    patchRecommendation: (recId: string, status: "open" | "accepted" | "dismissed") =>
+      request<MarketingRecommendationRow>(`/recommendations/${recId}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    listDiscoverySessions: (workspaceId: string) =>
+      request<DiscoverySessionRow[]>(`/workspaces/${workspaceId}/discovery-sessions`),
+    createDiscovery: (
+      workspaceId: string,
+      payload: { mode: "company" | "client"; subject_name: string; seed_url?: string; seed_notes?: string },
+    ) =>
+      request<DiscoverySessionRow>(`/workspaces/${workspaceId}/discovery-sessions`, {
+        method: "POST",
+        body: payload,
+      }),
+    addDiscoveryMessage: (sessionId: string, content: string) =>
+      request<DiscoverySessionRow>(`/discovery-sessions/${sessionId}/messages`, {
+        method: "POST",
+        body: { content },
+      }),
+    synthesizeDiscovery: (sessionId: string) =>
+      request<DiscoverySessionRow>(`/discovery-sessions/${sessionId}/synthesize`, {
+        method: "POST",
+      }),
+    saveDiscoveryToVault: (sessionId: string) =>
+      request<{ session: DiscoverySessionRow; knowledge_doc_id: string }>(
+        `/discovery-sessions/${sessionId}/save-to-vault`,
+        { method: "POST" },
+      ),
+  },
+  creative: {
+    listLandingPages: (workspaceId: string) =>
+      request<LandingPageRow[]>(`/workspaces/${workspaceId}/landing-pages`),
+    createLandingPage: (
+      workspaceId: string,
+      payload: {
+        title: string;
+        slug?: string;
+        html_content: string;
+        css_content: string;
+        seo_description?: string;
+      },
+    ) =>
+      request<LandingPageRow>(`/workspaces/${workspaceId}/landing-pages`, {
+        method: "POST",
+        body: payload,
+      }),
+    publishLandingPage: (pageId: string) =>
+      request<LandingPageRow>(`/landing-pages/${pageId}/publish`, { method: "POST" }),
+    deleteLandingPage: (pageId: string) =>
+      request<{ ok: boolean }>(`/landing-pages/${pageId}`, { method: "DELETE" }),
+    listSocialPosts: (workspaceId: string) =>
+      request<SocialPostRow[]>(`/workspaces/${workspaceId}/social/posts`),
+    createSocialPost: (
+      workspaceId: string,
+      payload: {
+        title: string;
+        platform: string;
+        format: string;
+        status: string;
+        scheduled_at?: string;
+        caption: string;
+        content_pillar?: string;
+      },
+    ) =>
+      request<SocialPostRow>(`/workspaces/${workspaceId}/social/posts`, {
+        method: "POST",
+        body: payload,
+      }),
+    updateSocialPostStatus: (postId: string, status: string) =>
+      request<SocialPostRow>(`/social/posts/${postId}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    deleteSocialPost: (postId: string) =>
+      request<{ ok: boolean }>(`/social/posts/${postId}`, { method: "DELETE" }),
+    listReviewLinks: (workspaceId: string) =>
+      request<SocialReviewLinkRow[]>(`/workspaces/${workspaceId}/social/review-links`),
+    createReviewLink: (
+      workspaceId: string,
+      payload: { title: string; include_ideas: boolean; expiry_days: number },
+    ) =>
+      request<SocialReviewLinkCreated>(`/workspaces/${workspaceId}/social/review-links`, {
+        method: "POST",
+        body: payload,
+      }),
+    revokeReviewLink: (linkId: string) =>
+      request<{ ok: boolean }>(`/social/review-links/${linkId}/revoke`, { method: "POST" }),
+    getBrandKit: (workspaceId: string) =>
+      request<BrandKitRow>(`/workspaces/${workspaceId}/brand-kit`),
+    saveBrandKit: (workspaceId: string, payload: Partial<BrandKitRow> & { company_name: string }) =>
+      request<BrandKitRow>(`/workspaces/${workspaceId}/brand-kit`, {
+        method: "PUT",
+        body: payload,
+      }),
+    listDocuments: (workspaceId: string) =>
+      request<BusinessDocumentRow[]>(`/workspaces/${workspaceId}/documents`),
+    createDocument: (
+      workspaceId: string,
+      payload: {
+        kind: "quotation" | "invoice" | "letter" | "proposal";
+        customer_name: string;
+        title: string;
+        items: { name: string; qty: number; unit_price: number }[];
+        discount: number;
+        tax_rate: number;
+        currency?: string;
+      },
+    ) =>
+      request<BusinessDocumentRow>(`/workspaces/${workspaceId}/documents`, {
+        method: "POST",
+        body: payload,
+      }),
+    submitDocumentApproval: (docId: string) =>
+      request<ApprovalQueueRow>(`/documents/${docId}/submit-approval`, { method: "POST" }),
+    deleteDocument: (docId: string) =>
+      request<{ ok: boolean }>(`/documents/${docId}`, { method: "DELETE" }),
+    listApprovals: (workspaceId: string) =>
+      request<ApprovalQueueRow[]>(`/workspaces/${workspaceId}/approvals`),
+    decideApproval: (
+      approvalId: string,
+      payload: { decision: "approve" | "reject"; rejection_reason?: string },
+    ) =>
+      request<ApprovalQueueRow>(`/approvals/${approvalId}/decide`, {
+        method: "POST",
+        body: payload,
+      }),
+  },
+  publicViews: {
+    getLanding: (slug: string) =>
+      request<PublicLandingView>(`/public/landing/${encodeURIComponent(slug)}`, { auth: false }),
+    getCalendarReview: (token: string) =>
+      request<PublicCalendarReview>(`/public/calendar-review/${encodeURIComponent(token)}`, {
+        auth: false,
+      }),
+    submitPostReview: (
+      token: string,
+      postId: string,
+      payload: { reviewer_name: string; decision: "approve" | "request_changes"; note?: string },
+    ) =>
+      request<SocialPostRow>(
+        `/public/calendar-review/${encodeURIComponent(token)}/posts/${encodeURIComponent(postId)}/review`,
+        { method: "POST", body: payload, auth: false },
+      ),
+  },
 };
+
+export interface MarketingCatalog {
+  pillars: { id: string; letter: string; title: string; tagline: string }[];
+  checklist_sections: { id: string; pillar: string; title: string; phase: string }[];
+  foundation_card_defs: { cardKey: string; stageId: string; title: string; hint: string; segment: string }[];
+  funnel_blueprints: { key: string; title: string; summary: string; popular?: boolean }[];
+  campaign_templates: { slug: string; title: string; summary: string }[];
+  brief_templates: { slug: string; briefType: string; title: string; summary: string }[];
+  strategy_templates: { slug: string; title: string; summary: string; shelf: string; cycleStage: string }[];
+}
+
+export interface FunnelCardItem {
+  id: string;
+  code: string;
+  title: string;
+  assetKind: string;
+  toolLabel: string;
+  status: string;
+  goal: string;
+  hook: string;
+  cta: string;
+  owner: string;
+}
+
+export interface MarketingCampaign {
+  id: string;
+  name: string;
+  slug: string;
+  goal: string | null;
+  offer_summary: string | null;
+  status: "draft" | "active" | "completed";
+  funnel_blueprint: string | null;
+  funnel_steps: { id: string; label: string; cards: FunnelCardItem[] }[];
+  proposed_deliverables: { id: string; title: string; folder: string; description: string; status: string }[];
+  updated_at: string;
+}
+
+export interface FoundationCardRow {
+  id: string;
+  stage_id: string;
+  card_key: string;
+  content: string;
+  status: "draft" | "synced";
+  updated_at: string;
+}
+
+export interface StrategySessionRow {
+  id: string;
+  template_slug: string | null;
+  title: string;
+  summary: string;
+  cycle_stage: string;
+  status: "draft" | "synced" | "archived";
+  groups: {
+    heading: string;
+    hint: string;
+    cards: { cardId: string; title: string; hint: string; content: string; status: string }[];
+  }[];
+  updated_at: string;
+}
+
+export interface MarketingBriefRow {
+  id: string;
+  brief_type: string;
+  template_slug: string | null;
+  title: string;
+  summary: string | null;
+  goal_prompt: string;
+  status: "draft" | "ready_for_creative" | "sent";
+  used_strategy_report: boolean;
+  context_sources: string[];
+  groups: {
+    heading: string;
+    hint: string;
+    cards: { cardId: string; title: string; content: string; prefilledFromFoundation?: boolean }[];
+  }[];
+  updated_at: string;
+}
+
+export interface MarketingRecommendationRow {
+  id: string;
+  dedup_key: string;
+  kind: string;
+  severity: "high" | "medium" | "low";
+  title: string;
+  summary: string;
+  evidence: string;
+  target_tab: string | null;
+  action_label: string;
+  status: "open" | "accepted" | "dismissed";
+}
+
+export interface DiscoverySessionRow {
+  id: string;
+  mode: "company" | "client";
+  subject_name: string;
+  seed_url: string | null;
+  messages: { id: string; role: string; content: string; createdAt: string }[];
+  status: string;
+  draft_title: string | null;
+  draft_summary: string | null;
+  draft_markdown: string | null;
+  saved_doc_id: string | null;
+  updated_at: string;
+}
+
+export interface LandingPageRow {
+  id: string;
+  title: string;
+  slug: string;
+  status: "draft" | "published";
+  html_content: string;
+  css_content: string;
+  accent_color: string;
+  seo_description: string | null;
+  views_count: number;
+  version_count: number;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export interface SocialPostRow {
+  id: string;
+  title: string;
+  platform: string;
+  format: string;
+  status: string;
+  scheduled_at: string | null;
+  caption: string;
+  content_pillar: string | null;
+  review_note: string | null;
+  reviewed_by_name: string | null;
+  review_bucket: "waiting" | "approved" | "changes_requested";
+  updated_at: string;
+}
+
+export interface SocialReviewLinkRow {
+  id: string;
+  title: string;
+  token_prefix: string;
+  include_ideas: boolean;
+  expires_at: string;
+  revoked_at: string | null;
+}
+
+export interface SocialReviewLinkCreated {
+  id: string;
+  title: string;
+  token: string;
+  token_prefix: string;
+  expires_at: string;
+  public_path: string;
+}
+
+export interface BrandKitRow {
+  workspace_id: string;
+  company_name: string;
+  tagline: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  bank_details: string | null;
+  signature_name: string | null;
+  signature_title: string | null;
+  accent_color: string | null;
+  brand_voice_tone: string | null;
+}
+
+export interface BusinessDocumentRow {
+  id: string;
+  doc_number: string;
+  kind: "quotation" | "invoice" | "letter" | "proposal";
+  customer_name: string;
+  title: string;
+  items: { name: string; qty: number; unit_price: number; total: number }[];
+  currency: string;
+  subtotal: number;
+  discount: number;
+  tax_rate: number;
+  tax_amount: number;
+  total: number;
+  total_formatted: string;
+  valid_until: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface ApprovalQueueRow {
+  id: string;
+  kind: string;
+  status: "pending" | "approved" | "rejected";
+  title: string;
+  summary: string;
+  document_id: string | null;
+  customer_name: string;
+  draft_message: string;
+  requested_by: string;
+  reviewed_by: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+}
+
+export interface PublicLandingView {
+  title: string;
+  slug: string;
+  html_content: string;
+  css_content: string;
+  accent_color: string;
+  seo_title: string;
+  seo_description: string | null;
+  published_at: string | null;
+  views_count: number;
+}
+
+export interface PublicCalendarReview {
+  title: string;
+  workspace_name: string;
+  expires_at: string;
+  counts: { total: number; waiting: number; approved: number; changes_requested: number };
+  posts: SocialPostRow[];
+}

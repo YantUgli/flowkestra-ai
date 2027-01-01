@@ -11,7 +11,9 @@ import {
   IconBuilding,
   IconClose,
   IconGrid,
+  IconLayout,
   IconLogout,
+  IconMegaphone,
   IconMenu,
   IconMoon,
   IconPlus,
@@ -159,8 +161,12 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
   const activeWorkspace = workspaces.find((w) => w.id === workspaceId);
   const overviewHref = `/w/${workspaceId}`;
   const companyHref = `/w/${workspaceId}/company`;
+  const marketingHref = `/w/${workspaceId}/marketing`;
+  const creativeHref = `/w/${workspaceId}/creative`;
   const isOverview = pathname === overviewHref;
   const isCompany = pathname.startsWith(companyHref);
+  const isMarketing = pathname.startsWith(marketingHref);
+  const isCreative = pathname.startsWith(creativeHref);
 
   const closeDrawer = () => {
     drawerRef.current?.close();
@@ -251,6 +257,44 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
             <IconBuilding />
             <span>Company Hub</span>
           </Link>
+
+          <p className="px-2 pb-1 pt-3 text-xs font-semibold text-[var(--text-subtle)]">
+            Marketing
+          </p>
+          <Link
+            href={marketingHref}
+            onClick={inDrawer ? closeDrawer : undefined}
+            aria-current={isMarketing ? "page" : undefined}
+            className={`flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control)] px-3 text-sm font-medium transition-colors ${
+              isMarketing
+                ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            }`}
+          >
+            <IconMegaphone />
+            <span>Marketing Studio</span>
+          </Link>
+
+          <p className="px-2 pb-1 pt-3 text-xs font-semibold text-[var(--text-subtle)]">
+            Creative & Docs
+          </p>
+          <Link
+            href={creativeHref}
+            onClick={inDrawer ? closeDrawer : undefined}
+            aria-current={isCreative ? "page" : undefined}
+            className={`flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control)] px-3 text-sm font-medium transition-colors ${
+              isCreative
+                ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
+            }`}
+          >
+            <IconLayout />
+            <span>Creative & Docs</span>
+          </Link>
+
+          <p className="px-2 pb-1 pt-3 text-xs font-semibold text-[var(--text-subtle)]">
+            Kepatuhan
+          </p>
           <Link
             href="/legal"
             onClick={inDrawer ? closeDrawer : undefined}
@@ -311,7 +355,13 @@ export function AppShell({ workspaceId, children }: AppShellProps) {
                 {activeWorkspace?.name || "Workspace"}
               </p>
               <p className="truncate text-xs text-[var(--text-subtle)]">
-                {isCompany ? "Company Hub" : "Ringkasan"}
+                {isCompany
+                  ? "Company Hub"
+                  : isMarketing
+                    ? "Marketing Studio"
+                    : isCreative
+                      ? "Creative & Docs"
+                      : "Ringkasan"}
                 {activeWorkspace?.role ? ` · ${activeWorkspace.role}` : ""}
               </p>
             </div>

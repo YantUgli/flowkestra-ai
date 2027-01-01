@@ -47,8 +47,8 @@ def test_health_and_table_count(client: TestClient):
     res = client.get("/api/v1/health")
     assert res.status_code == 200
     assert res.json()["status"] == "ok"
-    # Verify all 22 SQLAlchemy tables (19 explicit Fase 1 + 3 auth) are registered.
-    assert len(Base.metadata.tables) == 22
+    # Verify all 46 SQLAlchemy tables (19 Fase 1 + 3 auth + 24 Fase 2) are registered.
+    assert len(Base.metadata.tables) == 46
 
 
 def test_full_fase1_user_workspace_rbac_and_knowledge_flow(client: TestClient):

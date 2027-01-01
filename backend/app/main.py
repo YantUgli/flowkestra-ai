@@ -6,9 +6,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routers import (
     auth,
+    blueprints_discovery,
+    creative,
+    documents,
     governance,
     health,
     knowledge,
+    marketing,
     members,
     notifications,
     rules,
@@ -29,8 +33,8 @@ def create_app() -> FastAPI:
     cfg = get_settings()
     app = FastAPI(
         title="Flowkestra v2 API",
-        version="0.1.0",
-        description="Fase 1 Foundation: Auth, Workspaces, Knowledge Vault/RAG, Memory Governance, Rules, SOPs, Governance & Notifications.",
+        version="0.2.0",
+        description="Fase 1 & 2: Foundation, Marketing Studio, Creative Studio, Landing Pages, Social Calendar, Documents Studio & Discovery.",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -50,6 +54,10 @@ def create_app() -> FastAPI:
         knowledge.router,
         governance.router,
         notifications.router,
+        marketing.router,
+        creative.router,
+        documents.router,
+        blueprints_discovery.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

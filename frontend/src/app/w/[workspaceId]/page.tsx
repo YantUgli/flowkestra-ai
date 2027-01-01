@@ -118,21 +118,26 @@ export default function WorkspaceOverviewPage() {
         )}
 
         {!loading && !error && stats && (
-          <section aria-label="Jumlah data aktif di workspace">
-            <h2 className="mb-3 text-sm font-semibold text-[var(--text-subtle)]">
+          <section aria-label="Jumlah data aktif di workspace" className="space-y-4">
+            <h2 className="text-sm font-semibold text-[var(--text-subtle)]">
               Data tersimpan di backend saat ini
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[
-                { label: "Dokumen Vault", value: stats.knowledge_docs, tab: "knowledge" },
-                { label: "Memori Perusahaan", value: stats.company_memories, tab: "memory" },
-                { label: "Aturan Aktif", value: stats.company_rules, tab: "rules" },
-                { label: "SOP", value: stats.sops, tab: "rules" },
-                { label: "Anggota", value: stats.members, tab: "members" },
+                { label: "Dokumen Vault", value: stats.knowledge_docs, href: `/w/${workspaceId}/company?tab=knowledge` },
+                { label: "Memori Perusahaan", value: stats.company_memories, href: `/w/${workspaceId}/company?tab=memory` },
+                { label: "Aturan Aktif", value: stats.company_rules, href: `/w/${workspaceId}/company?tab=rules` },
+                { label: "SOP", value: stats.sops, href: `/w/${workspaceId}/company?tab=rules` },
+                { label: "Anggota", value: stats.members, href: `/w/${workspaceId}/company?tab=members` },
+                { label: "Kampanye", value: stats.campaigns ?? 0, href: `/w/${workspaceId}/marketing?tab=campaigns` },
+                { label: "Brief", value: stats.briefs ?? 0, href: `/w/${workspaceId}/marketing?tab=briefs` },
+                { label: "Postingan Sosial", value: stats.social_posts ?? 0, href: `/w/${workspaceId}/creative?tab=social` },
+                { label: "Landing Pages", value: stats.landing_pages ?? 0, href: `/w/${workspaceId}/creative?tab=landing` },
+                { label: "Dokumen Bisnis", value: stats.business_documents ?? 0, href: `/w/${workspaceId}/creative?tab=documents` },
               ].map((item) => (
                 <Link
                   key={item.label}
-                  href={`/w/${workspaceId}/company?tab=${item.tab}`}
+                  href={item.href}
                   className="fk-panel flex flex-col justify-between gap-2 p-4 transition-colors hover:border-[var(--accent)]"
                 >
                   <span className="text-xs font-medium text-[var(--text-subtle)]">
@@ -144,8 +149,42 @@ export default function WorkspaceOverviewPage() {
                 </Link>
               ))}
             </div>
+            {(stats.pending_approvals ?? 0) > 0 && (
+              <Link
+                href={`/w/${workspaceId}/creative?tab=approvals`}
+                className="fk-alert fk-alert-warning flex items-center justify-between gap-3"
+              >
+                <span>
+                  Ada {stats.pending_approvals} item menunggu persetujuan di Approval Queue.
+                </span>
+                <span className="font-semibold underline">Buka antrean</span>
+              </Link>
+            )}
           </section>
         )}
+
+        <section className="grid gap-3 md:grid-cols-2">
+          <Link
+            href={`/w/${workspaceId}/marketing`}
+            className="fk-panel flex flex-col gap-1.5 p-5 transition-colors hover:border-[var(--accent)]"
+          >
+            <h2 className="text-lg font-semibold text-[var(--text)]">Marketing Studio</h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              Strategy Room, Foundations, Briefs dengan auto-prefill, Kampanye funnel, dan
+              Advisor/Discovery.
+            </p>
+          </Link>
+          <Link
+            href={`/w/${workspaceId}/creative`}
+            className="fk-panel flex flex-col gap-1.5 p-5 transition-colors hover:border-[var(--accent)]"
+          >
+            <h2 className="text-lg font-semibold text-[var(--text)]">Creative & Docs Studio</h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              Landing Pages terbit (/p/[slug]), Social Calendar & client review (/review/[token]),
+              Brand Kit, Quotation/Invoice, dan Approval Queue.
+            </p>
+          </Link>
+        </section>
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Bagian Company Hub</h2>
