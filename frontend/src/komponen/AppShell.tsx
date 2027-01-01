@@ -98,6 +98,39 @@ const MVP_ROUTE_ITEMS: NavItem[] = [
   { href: "/riwayat", label: "Riwayat", icon: IconHistory },
 ];
 
+const MVP_CORE_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Beranda",
+    items: [
+      { href: "/", label: "Beranda", icon: IconHome },
+      { href: "/persetujuan", label: "Persetujuan", icon: IconCheckShield },
+    ],
+  },
+  {
+    label: "Campaign",
+    items: [
+      { href: "/brief", label: "Brief & Peta", icon: IconBrief },
+      { href: "/evaluasi", label: "Evaluasi", icon: IconChart },
+      { href: "/tugas", label: "Tugas", icon: IconTasks },
+    ],
+  },
+  {
+    label: "Studio",
+    items: [{ href: "/caption", label: "Caption & Tautan", icon: IconCaption }],
+  },
+  {
+    label: "Pelanggan",
+    items: [{ href: "/penjualan", label: "Pelanggan & WA", icon: IconMessage }],
+  },
+  {
+    label: "Perusahaan",
+    items: [
+      { href: "/profil", label: "Profil", icon: IconBuilding },
+      { href: "/riwayat", label: "Riwayat", icon: IconHistory },
+    ],
+  },
+];
+
 const EXPANSION_ITEMS: NavItem[] = [
   { href: "/strategi", label: "Strategi", icon: IconCompass },
   { href: "/finance", label: "Finance & Kas", icon: IconWallet },
@@ -616,79 +649,104 @@ function SidebarContent({
       />
 
       <nav aria-label="Navigasi utama" className="fk-scroll flex-1 space-y-5 overflow-y-auto">
-        <div>
-          {collapsed ? null : (
-            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
-              Inti MVP
-            </p>
-          )}
-          <ul className="space-y-0.5">
-            {WORKSPACE_ITEMS.map((item) => (
-              <NavRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </ul>
-        </div>
+        {mvpFocusMode ? (
+          MVP_CORE_GROUPS.map((group) => (
+            <div key={group.label}>
+              {collapsed ? null : (
+                <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+                  {group.label}
+                </p>
+              )}
+              <ul className="space-y-0.5">
+                {group.items.map((item) => (
+                  <NavRow
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <>
+            <div>
+              {collapsed ? null : (
+                <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+                  Inti MVP
+                </p>
+              )}
+              <ul className="space-y-0.5">
+                {WORKSPACE_ITEMS.map((item) => (
+                  <NavRow
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+            </div>
 
-        <div>
-          {collapsed ? null : (
-            <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
-              Peran: {ROLE_META[activeRole].label}
-            </p>
-          )}
-          <ul className="space-y-0.5">
-            {roleItems.map((item) => (
-              <NavRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </ul>
-          {collapsed ? null : (
-            <>
-              <button
-                type="button"
-                aria-expanded={showOther}
-                onClick={() => setShowOther((prev) => !prev)}
-                className="fk-interactive mt-1 flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
-              >
-                <span>
-                  {showOther
-                    ? "Tutup modul MVP lain"
-                    : `Modul MVP lain (${extraItems.length})`}
-                </span>
-                <IconChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
-                    showOther ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              <div className="fk-collapse" data-open={showOther ? "true" : "false"}>
-                <div className="fk-collapse-inner" inert={!showOther}>
-                  <ul className="mt-1 space-y-0.5">
-                    {extraItems.map((item) => (
-                      <NavRow
-                        key={item.href}
-                        item={item}
-                        pathname={pathname}
-                        collapsed={collapsed}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+            <div>
+              {collapsed ? null : (
+                <p className="mb-1 px-2.5 text-[11px] font-medium text-[var(--fk-text-sidebar-muted)]">
+                  Peran: {ROLE_META[activeRole].label}
+                </p>
+              )}
+              <ul className="space-y-0.5">
+                {roleItems.map((item) => (
+                  <NavRow
+                    key={item.href}
+                    item={item}
+                    pathname={pathname}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+              {collapsed ? null : (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={showOther}
+                    onClick={() => setShowOther((prev) => !prev)}
+                    className="fk-interactive mt-1 flex min-h-[34px] w-full items-center justify-between rounded-[8px] px-2.5 text-xs font-medium text-[var(--fk-text-sidebar-muted)] hover:bg-[var(--fk-bg-sidebar-hover)] hover:text-[var(--fk-text-sidebar-active)]"
+                  >
+                    <span>
+                      {showOther
+                        ? "Tutup modul MVP lain"
+                        : `Modul MVP lain (${extraItems.length})`}
+                    </span>
+                    <IconChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                        showOther ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  <div className="fk-collapse" data-open={showOther ? "true" : "false"}>
+                    <div className="fk-collapse-inner" inert={!showOther}>
+                      <ul className="mt-1 space-y-0.5">
+                        {extraItems.map((item) => (
+                          <NavRow
+                            key={item.href}
+                            item={item}
+                            pathname={pathname}
+                            collapsed={collapsed}
+                            onNavigate={onNavigate}
+                          />
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
 
         {mvpFocusMode ? null : (
           <div className="border-t border-[var(--fk-border-default)] pt-3">
@@ -797,6 +855,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   /* Support QA preview via URL query ?state=loading|empty|error without cluttering UI */
   useEffect(() => {
     if (typeof window === "undefined") return;
+    window.scrollTo({ top: 0, behavior: "instant" });
     const raw = new URLSearchParams(window.location.search).get("state");
     if (raw === "loading" || raw === "empty" || raw === "error" || raw === "normal") {
       setViewMode(raw as ViewMode);

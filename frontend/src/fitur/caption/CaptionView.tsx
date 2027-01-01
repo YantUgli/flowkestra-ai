@@ -453,21 +453,29 @@ export function CaptionView() {
   return (
     <>
       <PageHeader
-        title="Caption (TOFU)"
+        title="Studio: Caption & Tautan"
         description="Caption diperiksa penuh terhadap aturan P-01 sampai P-08 dari brief yang disetujui Owner."
         actions={
-          <Button
-            variant="ai"
-            disabled={!isMarketing}
-            onClick={() =>
-              runCopilotPrompt(
-                "/caption",
-                "Perbaiki draf caption agar sesuai diskon campaign aktif",
-              )
-            }
-          >
-            Perbaiki pakai AI
-          </Button>
+          <>
+            <TransitionLink
+              href="/evaluasi"
+              className="fk-interactive inline-flex h-10 items-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:h-9"
+            >
+              Kelola tautan campaign
+            </TransitionLink>
+            <Button
+              variant="ai"
+              disabled={!isMarketing}
+              onClick={() =>
+                runCopilotPrompt(
+                  "/caption",
+                  "Perbaiki draf caption agar sesuai diskon campaign aktif",
+                )
+              }
+            >
+              Perbaiki pakai AI
+            </Button>
+          </>
         }
       />
 

@@ -12,6 +12,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import { buildBriefChoicePrompt } from "@/api/fase0Helpers";
 import { STRATEGY_STAGE_META } from "@/api/mock";
 import type { CopilotAudioAttachment, CopilotImageAttachment } from "@/api/types";
 import { useAppState } from "./AppContext";
@@ -242,6 +243,10 @@ export function AiCopilotPanel({
   const pathname = usePathname();
   const {
     companyName,
+    profile,
+    products,
+    briefs,
+    activeBriefIndex,
     sisaProsesAi,
     activeStrategyStage,
     subAgents,
@@ -251,6 +256,11 @@ export function AiCopilotPanel({
     runCopilotPrompt,
     clearCopilotChat,
   } = useAppState();
+  const activeBrief = briefs[activeBriefIndex] ?? briefs[0] ?? null;
+  const briefChoices =
+    pathname.startsWith("/brief") && activeBrief
+      ? buildBriefChoicePrompt(activeBrief, profile, products)
+      : null;
 
   const [prompt, setPrompt] = useState("");
   const [stagedImages, setStagedImages] = useState<CopilotImageAttachment[]>([]);
@@ -865,19 +875,35 @@ export function AiCopilotPanel({
         onDrop={handleDrop}
         className="border-t border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] p-3.5"
       >
-        {/* Contextual Quick Action Chips */}
-        {contextInfo.quickActions.length > 0 && !isRecording ? (
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {contextInfo.quickActions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                onClick={() => runCopilotPrompt(pathname, action.prompt)}
-                className="fk-interactive min-h-[34px] rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)]"
-              >
-                {action.label}
-              </button>
-            ))}
+        {/* Contextual Quick Action Chips (including FR-23 Brief choices) */}
+        {(briefChoices || contextInfo.quickActions.length > 0) && !isRecording ? (
+          <div className="mb-2.5 space-y-1.5">
+            {briefChoices ? (
+              <p className="text-[11px] font-medium text-[var(--fk-text-secondary)]">
+                {briefChoices.pertanyaan}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              {(briefChoices
+                ? briefChoices.pilihan.map((opt) => ({
+                    label: opt.label,
+                    prompt: opt.pesan,
+                  }))
+                : contextInfo.quickActions
+              ).map((action) => (
+                <button
+                  key={action.label}
+                  type="button"
+                  onClick={() => runCopilotPrompt(pathname, action.prompt)}
+                  className="fk-interactive min-h-[34px] whitespace-nowrap rounded-[6px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-2.5 text-xs font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)]"
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-[var(--fk-text-secondary)]">
+              AI hanya menyusun draf dan tidak menyetujui brief atau membalas pelanggan otomatis.
+            </p>
           </div>
         ) : null}
 

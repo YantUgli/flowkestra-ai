@@ -54,14 +54,14 @@ describe("briefChatEngine", () => {
     assert.equal(res.updatedBrief.hitungan.bisa_diajukan, false);
   });
 
-  it("binds selected product baseline discount cap and rejects excess discount", () => {
+  it("binds selected product price and enforces per-company discount cap (T-03)", () => {
     const empty = createEmptyBrief({
       id: "brf_toner",
       campaignId: "cmp_toner",
       batasDiskonPersen: 15,
     });
     const res = parseBriefChatMessage({
-      text: "Buatkan brief untuk Toner Hydrating 100 ml dengan diskon campaign 15% dan anggaran 2 juta",
+      text: "Buatkan brief untuk Toner Hydrating 100 ml dengan diskon campaign 20% dan anggaran 2 juta",
       brief: empty,
       products: PRODUCTS,
       companyDiscountCap: 15,
@@ -69,9 +69,9 @@ describe("briefChatEngine", () => {
     });
     assert.equal(res.updatedBrief.isi.produk, "Toner Hydrating 100 ml");
     assert.equal(res.updatedBrief.isi.harga_normal, 95000);
-    assert.equal(res.updatedBrief.hitungan.batas_diskon_persen, 10);
+    assert.equal(res.updatedBrief.hitungan.batas_diskon_persen, 15);
     assert.equal(res.updatedBrief.isi.diskon_persen, null);
-    assert.ok(res.rejectedReasons.some((r) => r.includes("10%")));
+    assert.ok(res.rejectedReasons.some((r) => r.includes("15%") && r.includes("perusahaan")));
     assert.equal(res.updatedBrief.isi.anggaran_rupiah, 2000000);
     assert.ok((res.researchFindings?.length ?? 0) >= 2);
   });

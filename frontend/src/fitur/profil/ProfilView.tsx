@@ -310,15 +310,19 @@ export function ProfilView() {
         </form>
       </Card>
 
-      {/* Multi-Product Catalog & Per-Product Baseline Discount Cap */}
+      {/* Product Catalog: per-company discount cap (T-03) */}
       <Card className="mb-5">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-3">
           <div>
             <h2 className="text-sm font-semibold text-[var(--fk-text-primary)]">
-              Daftar Produk &amp; Baseline Batas Diskon
+              Katalog Produk
             </h2>
             <p className="mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-              Setiap produk memiliki harga normal dan batas diskon maksimal sendiri. Brief campaign Tim Kreatif tidak boleh melewati baseline produk yang dipilih.
+              Batas diskon maksimal diatur satu kali di level perusahaan (saat ini{" "}
+              <strong className="font-numeric text-[var(--fk-text-primary)]">
+                {readField("batas_diskon_persen")}
+              </strong>
+              ). Batas diskon per produk direncanakan setelah lomba.
             </p>
           </div>
           <Badge tone="neutral">{products.length} produk</Badge>
@@ -389,9 +393,9 @@ export function ProfilView() {
                         {prod.nama}
                       </p>
                       <p className="font-numeric mt-0.5 text-xs text-[var(--fk-text-secondary)]">
-                        Harga normal {formatRupiah(prod.hargaNormal)} · Baseline maks diskon{" "}
+                        Harga normal {formatRupiah(prod.hargaNormal)} · Ikut batas perusahaan{" "}
                         <strong className="text-[var(--fk-text-primary)]">
-                          {prod.batasDiskonPersen}%
+                          {readField("batas_diskon_persen")}
                         </strong>
                       </p>
                     </div>

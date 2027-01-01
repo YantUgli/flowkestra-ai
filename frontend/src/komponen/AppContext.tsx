@@ -632,7 +632,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [activeRole, setActiveRoleState] = useState<Role>("owner");
   const [viewMode, setViewMode] = useState<ViewMode>("normal");
   const [commandOpen, setCommandOpen] = useState(false);
-  const [mvpFocusMode, setMvpFocusMode] = useState(false);
+  const [mvpFocusMode, setMvpFocusMode] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toast = toasts[0] ?? null;
   const [sisaProsesAi, setSisaProsesAi] = useState<number>(
@@ -2080,7 +2080,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       }
       const nextIsi = { ...current.isi, ...patch };
-      let cap = current.hitungan.batas_diskon_persen;
+      const cap = readCompanyDiscountCap(activeBusiness.profile);
       if (patch.produk) {
         const matched = activeBusiness.products.find(
           (p) => p.nama.toLowerCase() === patch.produk?.toLowerCase(),
@@ -2088,13 +2088,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (matched) {
           nextIsi.produk = matched.nama;
           nextIsi.harga_normal = matched.hargaNormal;
-          cap = matched.batasDiskonPersen;
         }
       }
       if (nextIsi.diskon_persen !== null && nextIsi.diskon_persen > cap) {
         return {
           ok: false,
-          error: `Diskon campaign (${nextIsi.diskon_persen}%) melewati baseline batas diskon produk (${cap}%).`,
+          error: `Diskon campaign (${nextIsi.diskon_persen}%) melewati batas diskon perusahaan (${cap}%).`,
         };
       }
       if (
@@ -2103,7 +2102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ) {
         return {
           ok: false,
-          error: `Batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%) melewati baseline batas diskon produk (${cap}%).`,
+          error: `Batas diskon Sales (${nextIsi.diskon_sales_maks_persen}%) melewati batas diskon perusahaan (${cap}%).`,
         };
       }
       if (
@@ -2142,7 +2141,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return { ok: true };
     },
-    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.products, activeRole, appendLog, pushToast, updateActiveBusiness],
+    [activeBusiness.activeBriefIndex, activeBusiness.briefs, activeBusiness.products, activeBusiness.profile, activeRole, appendLog, pushToast, updateActiveBusiness],
   );
 
   const sendBriefChat = useCallback(

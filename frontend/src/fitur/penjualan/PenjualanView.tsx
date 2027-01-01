@@ -593,7 +593,7 @@ export function PenjualanView() {
             </div>
           ) : (
             <p className="mt-2.5 text-xs text-[var(--fk-text-secondary)]">
-              Setiap perubahan isi pesan akan diperiksa ulang dan mengembalikan status ke Lolos/Ditahan sebelum dapat disetujui ulang.
+              AI tidak membalas pelanggan otomatis selama lomba. Setiap perubahan isi pesan diperiksa ulang ke aturan brief dan tetap dikirim manual oleh Tim Sales lewat WhatsApp.
             </p>
           )}
         </Card>

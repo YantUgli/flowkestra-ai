@@ -348,20 +348,19 @@ export function parseBriefChatMessage(input: {
     ...input.brief.isi,
     channel: [...input.brief.isi.channel],
   };
-  let nextCap = input.brief.hitungan.batas_diskon_persen || input.companyDiscountCap;
+  const nextCap = Math.max(0, Math.min(100, Math.round(input.companyDiscountCap)));
   const changedFields: string[] = [];
   const rejectedReasons: string[] = [];
 
-  // 1. Product match from company catalog binds normal price and product baseline cap
+  // 1. Product match from company catalog binds normal price; discount cap stays per-company (T-03)
   const matchedProduct = input.products.find((p) =>
     lower.includes(p.nama.toLowerCase()),
   );
   if (matchedProduct) {
     nextIsi.produk = matchedProduct.nama;
     nextIsi.harga_normal = matchedProduct.hargaNormal;
-    nextCap = matchedProduct.batasDiskonPersen;
     changedFields.push(
-      `produk (${matchedProduct.nama}, harga ${formatRp(matchedProduct.hargaNormal)}, batas diskon ${matchedProduct.batasDiskonPersen}%)`,
+      `produk (${matchedProduct.nama}, harga ${formatRp(matchedProduct.hargaNormal)})`,
     );
   } else {
     const productByClause = input.products.find((p) => {
@@ -371,9 +370,8 @@ export function parseBriefChatMessage(input: {
     if (productByClause && !nextIsi.produk) {
       nextIsi.produk = productByClause.nama;
       nextIsi.harga_normal = productByClause.hargaNormal;
-      nextCap = productByClause.batasDiskonPersen;
       changedFields.push(
-        `produk (${productByClause.nama}, harga ${formatRp(productByClause.hargaNormal)}, batas diskon ${productByClause.batasDiskonPersen}%)`,
+        `produk (${productByClause.nama}, harga ${formatRp(productByClause.hargaNormal)})`,
       );
     }
   }
@@ -431,7 +429,7 @@ export function parseBriefChatMessage(input: {
     changedFields.push(`anggaran (${formatRp(explicitBudget)})`);
   }
 
-  // 6. Sales max discount & campaign discount validated against product baseline cap
+  // 6. Sales max discount & campaign discount validated against company discount cap (T-03)
   const salesDiscMatch =
     /(?:maks(?:imal)?\s+(?:diskon\s+)?sales|diskon\s+(?:sales\s+)?maks(?:imal)?(?:\s+sales)?)\s*(?:adalah|yaitu|:|=)?\s*(\d{1,3})\s*%/i.exec(
       text,
@@ -440,7 +438,7 @@ export function parseBriefChatMessage(input: {
     const val = Number(salesDiscMatch[1]);
     if (val > nextCap) {
       rejectedReasons.push(
-        `Diskon maksimal Sales ${val}% ditolak karena melebihi baseline batas diskon produk (${nextCap}%).`,
+        `Diskon maksimal Sales ${val}% ditolak karena melebihi batas diskon perusahaan (${nextCap}%).`,
       );
     } else if (nextIsi.diskon_persen !== null && val < nextIsi.diskon_persen) {
       rejectedReasons.push(
@@ -460,7 +458,7 @@ export function parseBriefChatMessage(input: {
     const val = Number(campaignDiscMatch[1]);
     if (val > nextCap) {
       rejectedReasons.push(
-        `Diskon campaign ${val}% ditolak karena melebihi baseline batas diskon produk (${nextCap}%).`,
+        `Diskon campaign ${val}% ditolak karena melebihi batas diskon perusahaan (${nextCap}%).`,
       );
     } else if (
       nextIsi.diskon_sales_maks_persen !== null &&
@@ -561,7 +559,7 @@ export function parseBriefChatMessage(input: {
   }
   if (nextCalculated.harga_promo !== null && changedFields.some((f) => f.includes("diskon") || f.includes("produk"))) {
     replyParts.push(
-      `Harga promo dihitung kode: ${formatRp(nextCalculated.harga_promo)} (batas diskon produk ${nextCap}%).`,
+      `Harga promo dihitung kode: ${formatRp(nextCalculated.harga_promo)} (batas diskon perusahaan ${nextCap}%).`,
     );
   }
   if (research) {
@@ -637,7 +635,7 @@ export function answerRoleQuestion(input: {
       }
     } else if (campDisc !== null && campDisc !== undefined) {
       parts.push(
-        `Diskon campaign aktif (${brief?.isi.nama_campaign ?? "-"}) adalah ${campDisc}% (batas diskon produk ${cap ?? campDisc}%, maks Sales ${salesMax ?? campDisc}%).`,
+        `Diskon campaign aktif (${brief?.isi.nama_campaign ?? "-"}) adalah ${campDisc}% (batas diskon perusahaan ${cap ?? campDisc}%, maks Sales ${salesMax ?? campDisc}%).`,
       );
     } else {
       parts.push("Besaran diskon campaign belum diisi di brief aktif.");
@@ -814,7 +812,7 @@ export function computeBriefVersionDiff(
   if (capBefore !== capAfter) {
     rows.push({
       field: "batas_diskon_persen",
-      label: "baseline diskon produk",
+      label: "batas diskon perusahaan",
       before: capBefore,
       after: capAfter,
     });

@@ -9,11 +9,13 @@ import {
   buildPeriodTrendSeries,
   type DashboardActionRow,
 } from "@/api/dashboardMetrics";
+import { buildDecisionQueue } from "@/api/fase0Helpers";
 import {
   EVALUATION_STATUS_META,
   formatNumberId,
   formatRupiah,
   MOCK_ERROR_SAMPLE,
+  ROLE_META,
 } from "@/api/mock";
 import {
   BUSINESS_MODEL_META,
@@ -57,6 +59,7 @@ export function BerandaView() {
     setBusinessModel,
     activeRole,
     setActiveRole,
+    mvpFocusMode,
     dashboardRange,
     setDashboardRange,
     dashboardAiNote,
@@ -115,6 +118,10 @@ export function BerandaView() {
   const actionRows = useMemo(
     () => buildDashboardActionRows(activeBusiness),
     [activeBusiness],
+  );
+  const decisionQueue = useMemo(
+    () => buildDecisionQueue(activeBusiness, activeRole),
+    [activeBusiness, activeRole],
   );
 
   const columns = useMemo<ColumnDef<DashboardActionRow, unknown>[]>(
@@ -259,16 +266,25 @@ export function BerandaView() {
   return (
     <>
       <PageHeader
-        title={`Dashboard ${companyName}`}
-        description="Performa campaign, capaian funnel, dan prioritas kerja hari ini."
+        title={`Beranda ${companyName}`}
+        description="Antrean keputusan peran aktif, capaian funnel campaign, dan prioritas kerja hari ini."
         actions={
           <>
-            <TransitionLink
-              href="/strategi"
-              className="fk-interactive inline-flex h-10 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:h-9"
-            >
-              Strategi 4 Tahap
-            </TransitionLink>
+            {mvpFocusMode ? (
+              <TransitionLink
+                href="/brief"
+                className="fk-interactive inline-flex h-10 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:h-9"
+              >
+                Buka Brief &amp; Peta
+              </TransitionLink>
+            ) : (
+              <TransitionLink
+                href="/strategi"
+                className="fk-interactive inline-flex h-10 items-center rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-[13px] font-medium text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-secondary)] sm:h-9"
+              >
+                Strategi 4 Tahap
+              </TransitionLink>
+            )}
             <Button
               variant="ai"
               onClick={() =>
@@ -283,6 +299,59 @@ export function BerandaView() {
           </>
         }
       />
+
+      {/* Primary Focal Section: Decision Queue per active role (FR-22) */}
+      <section aria-labelledby="antrean-keputusan-heading" className="mb-5">
+        <Card>
+          <SectionHeader
+            title={`Antrean keputusan (${ROLE_META[activeRole].label})`}
+            description="Setiap item menunggu tindakan manusia. AI tidak menyetujui brief atau membalas pelanggan otomatis."
+            actions={
+              <span
+                role="status"
+                aria-atomic="true"
+                className="font-numeric inline-flex items-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--fk-text-primary)]"
+              >
+                {decisionQueue.length} item menunggu
+              </span>
+            }
+          />
+          {decisionQueue.length === 0 ? (
+            <p className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] px-3.5 py-3 text-[13px] text-[var(--fk-text-secondary)]">
+              Tidak ada keputusan yang menunggu untuk {ROLE_META[activeRole].label}. Periksa peta campaign atau ganti peran di menu bawah kiri untuk meninjau antrean tim lain.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--fk-border-default)]">
+              {decisionQueue.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-2.5 py-3 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={item.statusTone}>
+                        <span className="whitespace-nowrap">{item.statusLabel}</span>
+                      </Badge>
+                      <span className="text-[13px] font-semibold text-[var(--fk-text-primary)]">
+                        {item.judul}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
+                      {item.alasan}
+                    </p>
+                  </div>
+                  <TransitionLink
+                    href={item.href}
+                    className="fk-interactive inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3.5 text-xs font-semibold text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] sm:min-h-[34px]"
+                  >
+                    {item.ctaLabel}
+                  </TransitionLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
 
       {profile.status !== "dikonfirmasi" ? (
         <StatusBanner
@@ -427,7 +496,8 @@ export function BerandaView() {
         </div>
       ) : null}
 
-      {/* Role Feature Directory so every user discovers all B2C/UMKM/B2B tools at a glance */}
+      {/* Role Feature Directory shown when full expansion mode is active */}
+      {mvpFocusMode ? null : (
       <section aria-labelledby="peta-peran-heading" className="mb-6">
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -485,6 +555,7 @@ export function BerandaView() {
           })}
         </div>
       </section>
+      )}
 
       {/* Sortable & Filterable Operational Table (@tanstack/react-table) */}
       <section aria-labelledby="operasional-heading">

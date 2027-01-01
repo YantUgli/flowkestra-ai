@@ -2,6 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  buildBriefChoicePrompt,
+  buildCampaignMapStages,
+} from "@/api/fase0Helpers";
+import {
   BRIEF_STATUS_META,
   formatNumberId,
   formatRupiah,
@@ -10,6 +14,7 @@ import {
 } from "@/api/mock";
 import { useAppState } from "@/komponen/AppContext";
 import { IconCheck, IconPencil, IconPlus } from "@/komponen/icons";
+import { TransitionLink } from "@/komponen/TransitionLink";
 import {
   Badge,
   Button,
@@ -24,8 +29,10 @@ import { LandingPageBuilderPanel } from "./LandingPageBuilderPanel";
 
 export function BriefView() {
   const {
+    activeBusiness,
     activeRole,
     setActiveRole,
+    profile,
     products,
     campaigns,
     activeCampaignId,
@@ -54,7 +61,7 @@ export function BriefView() {
   const [showNewCampaignForm, setShowNewCampaignForm] = useState(false);
   const [aiProcessingStep, setAiProcessingStep] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
-  const [activeTab, setActiveTab] = useState<"brief" | "landing" | "brandkit">("brief");
+  const [activeTab, setActiveTab] = useState<"brief" | "peta" | "landing" | "brandkit">("brief");
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const brief = briefs[activeBriefIndex] ?? briefs[0];
@@ -217,8 +224,9 @@ export function BriefView() {
   const selectedProductObj = products.find(
     (p) => p.nama.toLowerCase() === formState.produk.toLowerCase(),
   );
-  const effectiveFormCap =
-    selectedProductObj?.batasDiskonPersen ?? brief.hitungan.batas_diskon_persen;
+  const effectiveFormCap = brief.hitungan.batas_diskon_persen;
+  const campaignMapStages = buildCampaignMapStages(activeBusiness);
+  const choicePrompt = buildBriefChoicePrompt(brief, profile, products);
   const previewNormal = selectedProductObj
     ? selectedProductObj.hargaNormal
     : Number(formState.harga_normal.replace(/[^\d]/g, "")) || 0;
@@ -265,7 +273,11 @@ export function BriefView() {
       mono: true,
     },
     { label: "Kode promo", value: brief.isi.kode_promo ?? "Belum diisi", mono: true },
-    { label: "Kanal", value: brief.isi.channel.join(", "), mono: false },
+    {
+      label: "Kanal",
+      value: brief.isi.channel.length > 0 ? brief.isi.channel.join(", ") : "Belum diisi",
+      mono: false,
+    },
     {
       label: "Periode",
       value:
@@ -312,21 +324,103 @@ export function BriefView() {
 
       <WorkspaceTabs
         idPrefix="brief"
-        label="Modul Tim Kreatif"
-        activeTab={mvpFocusMode ? "brief" : activeTab}
+        label="Modul Campaign"
+        activeTab={
+          mvpFocusMode && (activeTab === "landing" || activeTab === "brandkit")
+            ? "brief"
+            : activeTab
+        }
         onChange={setActiveTab}
         tabs={
           mvpFocusMode
-            ? [{ key: "brief", label: "Brief Campaign" }]
+            ? [
+                { key: "brief", label: "Brief Campaign" },
+                { key: "peta", label: "Peta Campaign" },
+              ]
             : [
                 { key: "brief", label: "Brief Campaign" },
+                { key: "peta", label: "Peta Campaign" },
                 { key: "landing", label: "Landing Page AI" },
                 { key: "brandkit", label: "Brand Kit & Aset" },
               ]
         }
       />
 
-      {activeTab === "landing" ? (
+      {activeTab === "peta" ? (
+        <div
+          key="peta"
+          className="fk-tab-panel space-y-4"
+          role="tabpanel"
+          aria-labelledby="brief-tab-peta"
+        >
+          <p className="text-[13px] text-[var(--fk-text-secondary)]">
+            Status setiap kartu dihitung dari aset dan tugas sebenarnya. Jika satu kartu memiliki beberapa aset, status yang paling perlu ditindak ditampilkan lebih dulu (Ditahan, Menunggu persetujuan, Disetujui, lalu Tayang atau terkirim).
+          </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {campaignMapStages.map((stage) => (
+              <Card key={stage.tahap} className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-2 border-b border-[var(--fk-border-default)] pb-2.5">
+                  <div>
+                    <p className="font-numeric text-[11px] font-semibold text-[var(--fk-blue-700)]">
+                      {stage.tahap}
+                    </p>
+                    <h2 className="text-[15px] font-semibold text-[var(--fk-text-primary)]">
+                      {stage.judul}
+                    </h2>
+                  </div>
+                  <span className="font-numeric shrink-0 text-right text-[11px] text-[var(--fk-text-secondary)]">
+                    {stage.ukuranTarget}:{" "}
+                    {stage.hasil !== null ? formatNumberId(stage.hasil) : "Belum ada"}/
+                    {stage.target !== null ? formatNumberId(stage.target) : "-"}
+                  </span>
+                </div>
+
+                <ul className="space-y-2.5">
+                  {stage.kartu.map((card) => (
+                    <li
+                      key={card.id}
+                      className="rounded-[8px] border border-[var(--fk-border-default)] bg-[var(--fk-bg-secondary)] p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <Badge tone={card.statusTone}>
+                          <span className="whitespace-nowrap">{card.statusLabel}</span>
+                        </Badge>
+                        <span className="text-[11px] font-medium text-[var(--fk-text-secondary)]">
+                          {card.pemilikLabel}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-[13px] font-semibold text-[var(--fk-text-primary)]">
+                        {card.judul}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--fk-text-secondary)]">
+                        {card.ringkasan}
+                      </p>
+                      {card.alasanDitahan ? (
+                        <p className="mt-1.5 rounded-[6px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-2.5 py-1.5 text-xs font-medium text-[var(--fk-red-700)]">
+                          Alasan ditahan: {card.alasanDitahan}
+                        </p>
+                      ) : null}
+                      {card.hasilTeks ? (
+                        <p className="font-numeric mt-1.5 text-[11px] text-[var(--fk-text-secondary)]">
+                          {card.hasilTeks}
+                        </p>
+                      ) : null}
+                      <div className="mt-2.5">
+                        <TransitionLink
+                          href={card.href}
+                          className="fk-interactive inline-flex min-h-[34px] items-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-default)] bg-[var(--fk-bg-card)] px-3 text-xs font-semibold text-[var(--fk-text-primary)] hover:border-[var(--fk-border-strong)] hover:bg-[var(--fk-bg-subtle)] sm:min-h-[30px]"
+                        >
+                          {card.ctaLabel}
+                        </TransitionLink>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </div>
+        </div>
+      ) : activeTab === "landing" ? (
         <div key="landing" className="fk-tab-panel" role="tabpanel" aria-labelledby="brief-tab-landing">
           <LandingPageBuilderPanel />
         </div>
@@ -346,6 +440,7 @@ export function BriefView() {
 
       {errorText ? (
         <div
+          id="brief-error-alert"
           role="alert"
           className="mb-5 rounded-[8px] border border-[var(--fk-red-200)] bg-[var(--fk-red-50)] px-4 py-2.5 text-[13px] text-[var(--fk-red-700)]"
         >
@@ -544,7 +639,7 @@ export function BriefView() {
                     <option value="">Pilih produk...</option>
                     {products.map((prod) => (
                       <option key={prod.id} value={prod.nama}>
-                        {prod.nama} ({formatRupiah(prod.hargaNormal)}, maks diskon {prod.batasDiskonPersen}%)
+                        {prod.nama} ({formatRupiah(prod.hargaNormal)})
                       </option>
                     ))}
                   </select>
@@ -740,7 +835,7 @@ export function BriefView() {
                 <strong className="font-numeric text-[var(--fk-text-primary)]">
                   {previewPromoPrice > 0 ? formatRupiah(previewPromoPrice) : "Belum dapat dihitung"}
                 </strong>{" "}
-                · Baseline batas diskon produk:{" "}
+                · Batas diskon perusahaan:{" "}
                 <strong className="font-numeric text-[var(--fk-text-primary)]">
                   {effectiveFormCap}%
                 </strong>
@@ -797,6 +892,8 @@ export function BriefView() {
                     step={1}
                     inputMode="numeric"
                     value={budgetInput}
+                    aria-invalid={errorText ? "true" : "false"}
+                    aria-describedby={errorText ? "brief-error-alert" : undefined}
                     onChange={(event) => setBudgetInput(event.target.value)}
                     disabled={!isKreatif || isBriefLocked}
                     placeholder="Contoh: 2500000"
@@ -878,9 +975,31 @@ export function BriefView() {
               </div>
             ))}
           </div>
+          {choicePrompt && isKreatif && !isBriefLocked ? (
+            <div className="mt-4 rounded-[8px] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-highlight)] p-3">
+              <p className="text-xs font-semibold text-[var(--fk-text-primary)]">
+                {choicePrompt.pertanyaan}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {choicePrompt.pilihan.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => sendBriefChat(opt.pesan)}
+                    className="fk-interactive inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[var(--fk-radius-control)] border border-[var(--fk-border-strong)] bg-[var(--fk-bg-card)] px-3 text-xs font-medium text-[var(--fk-text-primary)] hover:bg-[var(--fk-bg-subtle)] sm:min-h-[32px]"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-[var(--fk-text-secondary)]">
+                Pilih satu opsi di atas atau ketik jawaban sendiri di bawah.
+              </p>
+            </div>
+          ) : null}
           <form
             onSubmit={handleChatSubmit}
-            className="mt-4 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-3 sm:flex-row"
+            className="mt-3 flex flex-col gap-2 border-t border-[var(--fk-border-default)] pt-3 sm:flex-row"
           >
             <label htmlFor="brief-chat-input" className="sr-only">
               Tambah catatan penyusunan brief
