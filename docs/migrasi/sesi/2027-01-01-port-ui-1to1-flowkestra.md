@@ -71,3 +71,14 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
   - Regression lokal (`flowkestra-v2` -> FastAPI `8010`): `qa_backend_wiring.js` 17/17 PASS, `qa_interactive.js` 13/13 PASS.
   - Build `flowkestra-ai/frontend` (`NEXT_PUBLIC_API_URL=https://flowkestra-api.vercel.app`): EXIT 0.
   - Live QA Chrome (`https://flowkestra-web.vercel.app/`): 15/15 PASS (`failed=0`, `ZERO_PAGEERRORS`).
+
+
+## Aktifkan Panel Platform Super Admin (`/admin`)
+
+- **Tanggal:** 2027-01-01
+- **Commit `flowkestra-v2`:** `8a8ea4e` (`migrasi/ui-port-1to1-nextjs-fastapi`) - tambah `src/compat/saas-admin-compat.ts` dan hubungkan di `src/compat/rpc-dispatcher.ts` (akses Super Admin, Claim Initial Admin, AI & Routing, API Keys vault, Plans & Credits, Businesses, Orders, Builder Gaps, Activity Log).
+- **Commit `flowkestra-ai`:** `aeac9d2` (`tugas/3.4-sambung-api-backend`) - sinkronkan `frontend/src/compat/saas-admin-compat.ts` dan `frontend/src/compat/rpc-dispatcher.ts`.
+- **Deployment Vercel:** `dpl_9Linkp14p6yggLCQjAEuT75bHzGN` (`production`, `READY`, ~48 detik) -> `https://flowkestra-web.vercel.app/admin`
+- **Verifikasi:**
+  - `qa_interactive.js` lokal: 13/13 PASS (`failed=0`).
+  - `qa_admin_live.js` live Chrome (`https://flowkestra-web.vercel.app/admin`): 20/20 PASS (`failed=0`, `ZERO_PAGEERRORS`, termasuk claim Super Admin, 14 section/sub-tab, simpan AI & Routing, dan simpan + reload persistensi API Keys `OPENAI_API_KEY` & `GEMINI_API_KEY`).
