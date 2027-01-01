@@ -114,3 +114,26 @@ Memindahkan seluruh antarmuka `joshhh22/flowkestra` ke `frontend/` (Next.js 16) 
 - **Verifikasi Live:**
   - Direct API smoke test: `REGISTER: 201`, `ROUND 0-2: me=200 ws=200`, `CHAT: 201`, `MODEL_USED: gemini-3.5-flash-lite`.
   - `qa_neon_gemini_live.js` di Chrome (`1440x900`): **`8/8 PASS (failed=0)`**, `STALE_LOCAL_TOKEN_AUTO_EVICTED`, `NEON_REAL_FASTAPI_AUTH`, `NEON_SESSION_PERSISTS_RELOAD`, `LIVE_MODEL_PICKER_RENDERED (options=30)`, `LIVE_GIA_GEMINI_REPLY_OK`, `LIVE_ADMIN_ACCESS_200`, `ZERO_401_ERRORS`, `ZERO_PAGEERRORS`.
+
+
+## Perbaikan Modal "Create New Workspace with GIA" & Filter Model Gemini Lambat
+
+- **Tanggal:** 2027-01-01
+- **Akar masalah dari screenshot:**
+  1. Kotak `GIA could not process that reply right now` di kanan bawah adalah toast error dari modal *Create New Workspace with GIA* yang menumpuk di atas balasan GIA (kata `ini?` terlihat di belakangnya), karena RPC `guided_popup:interviewStep`, `guided_popup:draftSetupBlueprint`, `cartridges:cloneWorkspaceSnapshot`, dan apply payload `business_scan:applyWorkspaceBlueprint` belum tersedia di FastAPI dan compat layer frontend.
+  2. Model eksperimental `gemini-helium` timeout 25 detik di API Google sebelum fallback ke `gemini-3.5-flash-lite` (~28 detik total), dan `ai:listModels` dipanggil ulang tiap `notify()`.
+- **Perbaikan:**
+  - `backend/app/domain/ai_runtime.py`: default ke `gemini-3.1-flash-lite` / `gemini-3.5-flash-lite`, sanitasi default DB lama via `_is_excluded_model()`, saring model bermasalah (`helium`, `gemini-2.5-*`, `gemini-4-argon`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-3.1-pro`, `gemini-pro-latest`, `gemma-4-31b`, `gemini-flash-latest`), fallback `_call_gemini` pada semua error HTTP >= 400 (termasuk 429), timeout, dan bagian `thought`-only, serta helper `call_ai_json()`.
+  - `backend/app/api/routers/blueprints_discovery.py`: tambah crawler aman anti-SSRF `_crawl_website_url()`, `POST /api/v1/guided-popup/interview-step`, `POST /api/v1/guided-popup/draft-blueprint`, `POST /api/v1/workspaces/{workspace_id}/blueprints/apply-payload`, dan `POST /api/v1/workspaces/clone`.
+  - `backend/pyproject.toml` & `backend/.vercelignore`: deklarasikan `[tool.vercel] entrypoint = "app.main:app"`.
+  - `frontend/src/compat/` (`mutations-fase4.ts`, `mutations-fase2.ts`, `saas-admin-compat.ts`, `local-fallback.ts`): sambungkan RPC modal setup & clone workspace, serta cache TTL 60 detik untuk `ai:listModels` dengan invalidasi saat settings/secrets berubah.
+- **Commit:**
+  - `flowkestra-v2` (`lomba/migrasi/ui-port-1to1-nextjs-fastapi`): `80ee4e5`, `c7f26e4`
+  - `flowkestra-ai` (`tugas/3.4-sambung-api-backend`): `d30870d`
+- **Deployments:**
+  - `flowkestra-v2-api`: `dpl_BXvhh9sE2WHDNjpwgAxou5yD3d19` (`READY`, `sin1`) -> `https://flowkestra-v2-api.vercel.app`
+  - `flowkestra-web`: `dpl_Bp9ViHavYKKModMxCbr2pCteTJwf` (`READY`) -> `https://flowkestra-web.vercel.app`
+- **Verifikasi:**
+  - `uv run pytest -q`: `26 passed, 1 warning`.
+  - `npm.cmd run build` di `flowkestra-v2/frontend` dan `flowkestra-ai/frontend`: EXIT 0.
+  - `qa_guided_setup_live.js` di Chrome live (`1440x900`): **`10/10 PASS (failed=0)`**, `API_MODELS_FILTERED (count=16, default=gemini-3.1-flash-lite)`, `GUIDED_INTERVIEW_URL_OK`, `GUIDED_DRAFT_BLUEPRINT_OK (Kenangan extracted)`, `GUIDED_LAUNCH_WORKSPACE_OK`, `UI_MODEL_PICKER_CLEAN (options=17)`, `LIVE_GIA_FAST_REPLY_OK (1004ms)`, `ZERO_401_5XX_ERRORS`, `ZERO_PAGEERRORS`.
