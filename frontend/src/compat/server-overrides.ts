@@ -498,6 +498,7 @@ export const OVERRIDES: Record<string, Handler> = {
       pageContext: stringifyCut(a.pageContext, 6000),
       uiSnapshot: stringifyCut(a.uiSnapshot, 30000),
       canAct: Boolean(a.canAct),
+      ...(a.presetPrompt ? { presetPrompt: true } : {}),
       screenId: stringifyCut(a.screenId, 80),
       chainId: stringifyCut(a.chainId, 80),
       attachmentName: a.attachedAssetName ?? (a.imageDataUrl ? "gambar layar" : null),

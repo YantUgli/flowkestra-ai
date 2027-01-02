@@ -403,6 +403,8 @@ export default function ProjectChatPanel({
   const [clearingChat, setClearingChat] = useState(false);
   const [savingMeetingDecisions, setSavingMeetingDecisions] = useState(false);
   const [parkedPrompt, setParkedPrompt] = useState<{ id: string; text: string } | null>(null);
+  /** How a ready-made prompt in the composer starts. Its language says nothing about the user's language. */
+  const parkedStartRef = useRef("");
   const [localGreeting, setLocalGreeting] = useState<string | null>(null);
   const [fallbackAct, setFallbackAct] = useState(true);
   const rawCanAct = rightPane?.actEnabled ?? fallbackAct;
@@ -719,9 +721,18 @@ export default function ProjectChatPanel({
   const handleSend = async (
     payload: RoomComposerPayload,
     overrideThreadId?: Id<"projectThreads">,
-    extraOpts?: { hiddenFromFeed?: boolean; skipAutoHighlight?: boolean; forceAct?: boolean },
+    extraOpts?: {
+      hiddenFromFeed?: boolean;
+      skipAutoHighlight?: boolean;
+      forceAct?: boolean;
+      presetPrompt?: boolean;
+    },
   ): Promise<boolean> => {
     setLocalGreeting(null);
+    const parkedStart = parkedStartRef.current;
+    parkedStartRef.current = "";
+    const isPresetPrompt =
+      extraOpts?.presetPrompt === true || (parkedStart !== "" && payload.text.trim().startsWith(parkedStart));
     try {
       let messageContent = payload.text;
       if (payload.referenceFile) {
@@ -848,6 +859,7 @@ export default function ProjectChatPanel({
           ...(originatingLandingDraft ? { originatingLandingDraft } : {}),
           hasPresentationBoard: hasBoardStage,
           canAct: effectiveCanAct,
+          presetPrompt: isPresetPrompt,
           screenId: SCREEN_ID,
           chainId,
           reasoningMode: payload.reasoningMode,
@@ -940,7 +952,7 @@ export default function ProjectChatPanel({
       if (isPassive) return;
       window.dispatchEvent(new CustomEvent("omni:ensure-meeting-canvas"));
       setCanAct(true);
-      void handleSendRef.current({ text: prompt }, undefined, { forceAct: true });
+      void handleSendRef.current({ text: prompt }, undefined, { forceAct: true, presetPrompt: true });
     };
     window.addEventListener("omni:onboarding-try-prompt", onTryPrompt);
     return () => window.removeEventListener("omni:onboarding-try-prompt", onTryPrompt);
@@ -976,6 +988,7 @@ export default function ProjectChatPanel({
         } else {
           await Promise.resolve();
         }
+        parkedStartRef.current = queuedPrompt.text.trim().slice(0, 40);
         setParkedPrompt({ id: queuedPrompt.id, text: queuedPrompt.text });
       };
       void parkOnly();
@@ -1007,6 +1020,7 @@ export default function ProjectChatPanel({
         {
           ...(queuedPrompt.hiddenFromFeed ? { hiddenFromFeed: true } : {}),
           skipAutoHighlight: true,
+          presetPrompt: true,
         },
       );
     };

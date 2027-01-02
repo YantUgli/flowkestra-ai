@@ -588,11 +588,11 @@ export default function GrowthCrmPage({
       } else {
         rightPane?.setOpen(true);
       }
-      const cleanLabel = focusedLabel.trim() || "this screen";
+      const cleanLabel = focusedLabel.trim() || "halaman ini";
       setQueuedChatPrompt({
         id: `studio-greet-${Date.now()}`,
         text: "",
-        localGreeting: `What would you like to do with ${cleanLabel}?`,
+        localGreeting: `Apa yang mau dikerjakan di ${cleanLabel}?`,
         autoSend: false,
       });
       setFocusComposerSignal((n) => n + 1);
@@ -740,7 +740,7 @@ export default function GrowthCrmPage({
       <GiaAreaWelcomeCard
         key={`${wsId}:${activeCustomizableArea}:${giaFirstVisitMode}`}
         workspaceId={wsId}
-        companyName={workspace?.name ?? "your company"}
+        companyName={workspace?.name ?? "usahamu"}
         area={activeCustomizableArea}
         areaLabel={activeAreaLabel}
         mode={giaFirstVisitMode}

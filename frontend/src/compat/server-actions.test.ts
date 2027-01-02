@@ -395,6 +395,7 @@ test("rooms:send sends snapshot separately, cuts long fields, and handles absent
     pageContext: longContext,
     uiSnapshot: longSnapshot,
     canAct: true,
+    presetPrompt: true,
     screenId: longId,
     chainId: longId,
   });
@@ -415,6 +416,7 @@ test("rooms:send sends snapshot separately, cuts long fields, and handles absent
       pageContext: longContext.slice(0, 6000),
       uiSnapshot: longSnapshot.slice(0, 30000),
       canAct: true,
+      presetPrompt: true,
       screenId: longId.slice(0, 80),
       chainId: longId.slice(0, 80),
       attachmentName: null,
