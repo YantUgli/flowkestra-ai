@@ -52,6 +52,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible.tsx";
+import {
+  getErrorMessage,
+  getQueueItemPath,
+  getQueueKindLabel,
+} from "@/live/forms.ts";
+import { liveClient } from "@/live/session.ts";
+import type { QueueItem } from "@/live/types.ts";
+import { useLiveResource, useLiveSession } from "@/live/use-live.ts";
+import { LiveErrorState } from "@/views/live/components/live-page-shell.tsx";
 import TopBar from "../_components/top-bar.tsx";
 
 type BusinessOverview = FunctionReturnType<typeof api.overview.getBusinessOverview>;
@@ -118,7 +127,12 @@ const DOC_STATUS_LABELS: Record<string, string> = {
 const CALM_ACTION_BUTTON_CLASS =
   "h-7 cursor-pointer gap-1.5 px-2.5 text-xs font-medium hover:bg-foreground/5";
 
-function buildRailCards(wsId: Id<"workspaces">, overview: BusinessOverview): CalmStatCardItem[] {
+function buildRailCards(
+  wsId: Id<"workspaces">,
+  overview: BusinessOverview,
+  queueCount: number,
+  queueFailed: boolean,
+): CalmStatCardItem[] {
   const { agents, team, credits, salesOps, marketing, backOffice } = overview;
   const items: CalmStatCardItem[] = [];
 
@@ -170,23 +184,33 @@ function buildRailCards(wsId: Id<"workspaces">, overview: BusinessOverview): Cal
     );
   }
 
-  if (salesOps !== null || backOffice !== null) {
+  if (salesOps !== null || backOffice !== null || queueCount > 0) {
     const waitingCount =
-      (salesOps?.pendingApprovalsCount ?? 0) + (backOffice?.waitingApprovalDocsCount ?? 0);
-    const pill =
-      waitingCount === 0
-        ? "All clear"
-        : salesOps && backOffice && backOffice.waitingApprovalDocsCount > 0
-          ? `${formatCount(backOffice.waitingApprovalDocsCount)} ${backOffice.waitingApprovalDocsCount === 1 ? "doc" : "docs"}`
-          : `${formatCount(waitingCount)} pending`;
+      (salesOps?.pendingApprovalsCount ?? 0) +
+      (backOffice?.waitingApprovalDocsCount ?? 0) +
+      queueCount;
+    const pill = queueFailed
+      ? "Not loaded"
+      : queueCount > 0
+        ? `${formatCount(waitingCount)} pending`
+        : waitingCount === 0
+          ? "All clear"
+          : salesOps && backOffice && backOffice.waitingApprovalDocsCount > 0
+            ? `${formatCount(backOffice.waitingApprovalDocsCount)} ${backOffice.waitingApprovalDocsCount === 1 ? "doc" : "docs"}`
+            : `${formatCount(waitingCount)} pending`;
 
     items.push({
       key: "waiting-approvals",
-      to: salesOps ? `/w/${wsId}/sales-ops?tab=approvals` : `/w/${wsId}/back-office`,
-      value: formatCount(waitingCount),
+      to:
+        queueCount > 0 || queueFailed
+          ? `/w/${wsId}/live/persetujuan`
+          : salesOps
+            ? `/w/${wsId}/sales-ops?tab=approvals`
+            : `/w/${wsId}/back-office`,
+      value: queueFailed ? "—" : formatCount(waitingCount),
       label: "Waiting approval",
       pill,
-      pillTone: waitingCount > 0 ? "warning" : "positive",
+      pillTone: waitingCount > 0 || queueFailed ? "warning" : "positive",
     });
   }
 
@@ -252,6 +276,7 @@ function buildActionCards(
   wsId: Id<"workspaces">,
   overview: BusinessOverview,
   briefing: BriefingData | undefined,
+  queue: QueueItem[],
 ): Array<{
   key: string;
   icon: LucideIcon;
@@ -273,6 +298,26 @@ function buildActionCards(
     items: CalmOverviewRowItem[];
     note?: ReactNode;
   }> = [];
+
+  if (queue.length > 0) {
+    const approvalsPath = `/w/${wsId}/live/persetujuan`;
+    cards.push({
+      key: "campaign-queue",
+      icon: FileCheck2,
+      title: `${formatCount(queue.length)} pekerjaan menunggu tindakan Anda`,
+      tone: "amber",
+      headerLinkTo: approvalsPath,
+      headerLinkLabel: "Persetujuan",
+      items: queue.map((item) => ({
+        id: `${item.jenis}-${item.id}`,
+        to: getQueueItemPath(wsId, item) ?? approvalsPath,
+        initials: getOverviewInitials(item.judul),
+        title: item.judul,
+        summary: item.alasan,
+        badge: getQueueKindLabel(item.jenis),
+      })),
+    });
+  }
 
   // 1. AI Briefing first
   const openBriefingItems = briefing?.openItems ?? [];
@@ -403,6 +448,8 @@ export default function BusinessOverviewPage() {
   const { workspaceId } = useParams();
   const wsId = workspaceId as Id<"workspaces"> | undefined;
   const { user } = useAuth();
+  const session = useLiveSession();
+  const room = session?.perusahaan.id === wsId ? session : null;
   const overview = useQuery(
     api.overview.getBusinessOverview,
     wsId ? { workspaceId: wsId } : "skip",
@@ -411,24 +458,39 @@ export default function BusinessOverviewPage() {
     api.workforce_advisor.listBriefing,
     wsId ? { workspaceId: wsId } : "skip",
   );
+  const queueResource = useLiveResource<QueueItem[]>(
+    () => (room ? liveClient().getQueue() : Promise.resolve([])),
+    [room?.perusahaan.id, room?.peran],
+  );
 
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const displayName = user?.profile.name?.trim() || "";
   const firstName = displayName.split(/\s+/)[0] || "";
+  const queueError = room ? queueResource.error : null;
+  const queueItems = room && !queueError ? (queueResource.data ?? []) : [];
+  const queueLoading = room !== null && queueResource.data === null && !queueError;
   const actionCards =
-    wsId && overview !== undefined ? buildActionCards(wsId, overview, briefing) : [];
+    wsId && overview !== undefined
+      ? buildActionCards(wsId, overview, briefing, queueItems)
+      : [];
   const bellLinks =
     wsId && overview !== undefined ? buildBellSummaryLinks(wsId, overview) : [];
-  const railCards = wsId && overview !== undefined ? buildRailCards(wsId, overview) : [];
+  const railCards =
+    wsId && overview !== undefined
+      ? buildRailCards(wsId, overview, queueItems.length, queueError !== null)
+      : [];
   const allCaughtUp =
-    overview !== undefined && actionCards.length === 0 && bellLinks.length === 0;
+    overview !== undefined &&
+    queueError === null &&
+    actionCards.length === 0 &&
+    bellLinks.length === 0;
 
   return (
     <div className="flex h-full flex-col">
       <TopBar title="Business Overview" />
       <div className="flex-1 overflow-auto">
-        {!wsId || overview === undefined ? (
+        {!wsId || overview === undefined || queueLoading ? (
           <CalmOverviewSkeleton railCount={6} />
         ) : (
           <CalmOverviewShell
@@ -442,6 +504,12 @@ export default function BusinessOverviewPage() {
               <CalmStatCard key={item.key} item={item} />
             ))}
           >
+            {queueError && (
+              <LiveErrorState
+                message={getErrorMessage(queueError)}
+                onRetry={queueResource.reload}
+              />
+            )}
             {allCaughtUp ? (
               <section className="space-y-4 rounded-xl border bg-card p-6">
                 <div className="flex items-start gap-3">

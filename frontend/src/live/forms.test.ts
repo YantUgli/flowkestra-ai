@@ -13,6 +13,7 @@ import {
   formatDateId,
   formatRupiah,
   getBriefStatusLabel,
+  getQueueItemPath,
   getSafeHttpUrl,
   hasChanges,
   parseCommaList,
@@ -259,6 +260,46 @@ describe("diffBriefForm", () => {
     assert.ok(result.errors.diskon_persen);
     assert.ok(result.errors.anggaran_rupiah);
     assert.ok(result.errors.tanggal_mulai);
+  });
+});
+
+describe("getQueueItemPath", () => {
+  it("builds the target path for each queue item kind", () => {
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "profil", campaign_id: null }),
+      "/w/ws_1/live/profil",
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "brief", campaign_id: "cmp_1" }),
+      "/w/ws_1/live/campaign/cmp_1",
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "caption", campaign_id: "cmp_1" }),
+      "/w/ws_1/live/campaign/cmp_1?tab=konten",
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "pesan", campaign_id: "cmp_1" }),
+      "/w/ws_1/live/campaign/cmp_1?tab=pelanggan",
+    );
+  });
+
+  it("returns null when a non-profile item has no campaign_id", () => {
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "brief", campaign_id: null }),
+      null,
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "caption", campaign_id: null }),
+      null,
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "pesan", campaign_id: null }),
+      null,
+    );
+    assert.equal(
+      getQueueItemPath("ws_1", { jenis: "brief", campaign_id: "" }),
+      null,
+    );
   });
 });
 

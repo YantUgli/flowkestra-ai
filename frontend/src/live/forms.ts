@@ -246,6 +246,22 @@ export function getQueueKindLabel(kind: QueueItem["jenis"]): string {
   return QUEUE_KIND_LABELS[kind];
 }
 
+export function getQueueItemPath(
+  workspaceId: string,
+  item: Pick<QueueItem, "jenis" | "campaign_id">,
+): string | null {
+  if (item.jenis === "profil") {
+    return `/w/${workspaceId}/live/profil`;
+  }
+  if (!item.campaign_id) {
+    return null;
+  }
+  const base = `/w/${workspaceId}/live/campaign/${item.campaign_id}`;
+  if (item.jenis === "caption") return `${base}?tab=konten`;
+  if (item.jenis === "pesan") return `${base}?tab=pelanggan`;
+  return base;
+}
+
 export function getFieldLabel(
   field: string,
   scope: "profile" | "brief",

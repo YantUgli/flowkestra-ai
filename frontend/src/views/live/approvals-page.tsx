@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import {
   Card,
   CardContent,
@@ -15,7 +16,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { getErrorMessage, getQueueKindLabel } from "@/live/forms.ts";
+import {
+  getErrorMessage,
+  getQueueItemPath,
+  getQueueKindLabel,
+} from "@/live/forms.ts";
 import { liveClient } from "@/live/session.ts";
 import type { LiveRole, QueueItem } from "@/live/types.ts";
 import { useLiveResource, useLiveSession } from "@/live/use-live.ts";
@@ -39,13 +44,8 @@ function QueueItemCard({
   item: QueueItem;
   onReload: () => void;
 }) {
-  const isUnconnected = item.jenis === "caption" || item.jenis === "pesan";
-  const targetUrl =
-    item.jenis === "profil"
-      ? `/w/${workspaceId}/live/profil`
-      : item.jenis === "brief" && item.campaign_id
-        ? `/w/${workspaceId}/live/campaign/${item.campaign_id}`
-        : null;
+  const targetUrl = getQueueItemPath(workspaceId, item);
+  const showBriefDecision = role === "owner" && item.jenis === "brief";
 
   return (
     <Card className="min-w-0 gap-4 py-4">
@@ -76,14 +76,9 @@ function QueueItemCard({
         </div>
       </CardHeader>
 
-      {(isUnconnected || (role === "owner" && item.jenis === "brief")) && (
+      {(showBriefDecision || targetUrl !== null) && (
         <CardContent className="px-4 sm:px-6">
-          {isUnconnected && (
-            <p className="rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              Layar ini belum tersambung.
-            </p>
-          )}
-          {role === "owner" && item.jenis === "brief" && (
+          {showBriefDecision ? (
             <BriefDecisionPanel
               briefId={item.id}
               label={item.judul}
@@ -91,7 +86,13 @@ function QueueItemCard({
               onDecided={() => onReload()}
               onConflict={onReload}
             />
-          )}
+          ) : targetUrl ? (
+            <Button asChild variant="outline" size="sm">
+              <Link to={targetUrl}>
+                {`Buka ${getQueueKindLabel(item.jenis).toLowerCase()}`}
+              </Link>
+            </Button>
+          ) : null}
         </CardContent>
       )}
     </Card>
