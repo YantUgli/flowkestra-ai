@@ -37,6 +37,9 @@ SAMPLE_PROFILE = ProfileContent(
     url_halaman="https://contoh.invalid/rahasia",
 )
 
+# Hari pertama campaign
+RUNNING = date(2027, 1, 18)
+
 
 def _all_keys(value):
     if isinstance(value, dict):
@@ -49,12 +52,12 @@ def _all_keys(value):
 
 
 def test_schema_name():
-    schema = build_answer_schema(SAMPLE_BRIEF)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, RUNNING)
     assert schema.__name__ == "CaptionAnswer"
 
 
 def test_build_messages_exact_values_and_no_underscore_keys():
-    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE)
+    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, RUNNING)
     assert [m["role"] for m in messages] == ["system", "user"]
 
     system_text = messages[0]["content"]
@@ -92,6 +95,7 @@ def test_build_messages_exact_values_and_no_underscore_keys():
         "kode promo": "GLOW10",
         "tanggal mulai": "18 Januari 2027",
         "tanggal selesai": "25 Januari 2027",
+        "status promo": "sedang berjalan",
         "gaya bahasa": "Hangat dan bersahabat",
         "manfaat yang boleh diklaim": ["Membantu melembapkan kulit", "Tekstur ringan"],
         "kata terlarang": ["memutihkan", "obat jerawat"],
@@ -102,14 +106,14 @@ def test_build_messages_exact_values_and_no_underscore_keys():
 
 def test_zero_discount_sets_discount_and_discounted_price_to_null():
     brief = SAMPLE_BRIEF.model_copy(update={"diskon_persen": 0})
-    payload = json.loads(build_messages(brief, SAMPLE_PROFILE)[1]["content"])
+    payload = json.loads(build_messages(brief, SAMPLE_PROFILE, RUNNING)[1]["content"])
     assert payload["harga normal"] == "Rp129.000"
     assert payload["diskon"] is None
     assert payload["harga setelah diskon"] is None
 
 
 def test_no_internal_data_in_messages():
-    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE)
+    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, RUNNING)
     combined = "\n".join(m["content"] for m in messages)
     for forbidden in (
         "73",
@@ -141,7 +145,7 @@ def test_no_internal_data_in_messages():
     "Serum Januari diskon 10% hanya Rp116.100! Pakai kode GLOW10.",
 ])
 def test_schema_accepts_valid_lengths_and_trims(text):
-    schema = build_answer_schema(SAMPLE_BRIEF)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, RUNNING)
     assert schema(isi=text).isi == text.strip()
 
 
@@ -156,7 +160,7 @@ def test_schema_accepts_valid_lengths_and_trims(text):
     "Pakai kode GLOW_10.",
 ])
 def test_schema_rejects_invalid_content_without_repeating_answer(text):
-    schema = build_answer_schema(SAMPLE_BRIEF)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, RUNNING)
     with pytest.raises(ValidationError) as exc_info:
         schema(isi=text)
     if text.strip():
@@ -165,7 +169,7 @@ def test_schema_rejects_invalid_content_without_repeating_answer(text):
 
 def test_schema_allows_underscore_only_in_promo_code_ignoring_case():
     brief = SAMPLE_BRIEF.model_copy(update={"kode_promo": "GLOW_10"})
-    schema = build_answer_schema(brief)
+    schema = build_answer_schema(brief, SAMPLE_PROFILE, RUNNING)
 
     for allowed in (
         "Pakai kode GLOW_10 sekarang!",
@@ -189,7 +193,7 @@ def test_schema_allows_underscore_only_in_promo_code_ignoring_case():
 
 def test_schema_allows_exact_hyphenated_promo_code_with_underscore():
     brief = SAMPLE_BRIEF.model_copy(update={"kode_promo": "PROMO-GLOW_10"})
-    schema = build_answer_schema(brief)
+    schema = build_answer_schema(brief, SAMPLE_PROFILE, RUNNING)
     assert schema(isi="Pakai PROMO-GLOW_10 hari ini!").isi == "Pakai PROMO-GLOW_10 hari ini!"
     with pytest.raises(ValidationError):
         schema(isi="Pakai GLOW_10 hari ini!")

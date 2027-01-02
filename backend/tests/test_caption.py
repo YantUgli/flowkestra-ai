@@ -1,6 +1,7 @@
 """Tes integrasi POST /campaign/{campaign_id}/aset/caption."""
 import json
 import uuid
+from datetime import date
 
 import pytest
 from conftest import sql
@@ -24,8 +25,9 @@ def models(monkeypatch, model_server):
 
 
 @pytest.fixture
-def active(room):
-    """Ruang demo dengan brief yang sudah disetujui."""
+def active(room, monkeypatch):
+    """Ruang demo dengan brief yang sudah disetujui, dilihat pada hari pertama campaign."""
+    monkeypatch.setattr("app.api.aset.today_wib", lambda: date(2027, 1, 18))
     activate(room)
     return room
 
@@ -205,7 +207,7 @@ def test_out_of_time_while_model_answers_stores_nothing(active, models, monkeypa
 def test_second_request_creates_second_caption(active, models):
     models.replies = [
         models.answer(_caption_reply(GOOD)),
-        models.answer(_caption_reply("Stok terbatas! " + GOOD)),
+        models.answer(_caption_reply("Halo Kak! " + GOOD)),
     ]
     first = _read_sse(_post_caption(active))[-1][1]["hasil"]
     second = _read_sse(_post_caption(active))[-1][1]["hasil"]
@@ -248,3 +250,25 @@ def test_refused_while_another_process_runs_creates_no_process(active):
     response = _post_caption(active)
     assert (response.status_code, response.json()["error"]["kode"]) == (409, "PROSES_MASIH_BERJALAN")
     assert _count_processes(active.company) == 1
+
+
+def test_caption_before_start_must_name_the_start_date(active, models, monkeypatch):
+    monkeypatch.setattr("app.api.aset.today_wib", lambda: date(2027, 1, 17))
+    too_early = "Diskon 10% sekarang juga! Pakai kode GLOW10 sampai 25 Januari 2027"
+    good = "Mulai 18 Januari 2027 ada diskon 10%! Pakai kode GLOW10"
+    models.replies = [models.answer(_caption_reply(too_early)), models.answer(_caption_reply(good))]
+
+    events = _read_sse(_post_caption(active))
+
+    assert json.loads(models.requests[0][1]["messages"][1]["content"])["status promo"] == "belum mulai"
+    assert [data["status"] for event, data in events if event == "langkah"] == ["diulang", "selesai", "selesai"]
+    assert events[-1][1]["hasil"]["isi"] == good
+    assert sql("select count(*) as total from aset where brief_id = :b", b=active.brief)[0].total == 1
+
+
+def test_person_may_still_write_what_ai_may_not(active, models):
+    """Hanya orang yang tahu apakah stoknya memang terbatas."""
+    models.replies = [models.answer(_caption_reply(GOOD))]
+    asset_id = _read_sse(_post_caption(active))[-1][1]["hasil"]["id"]
+    edited = CLIENT.patch(f"/api/v1/aset/{asset_id}", json={"isi": GOOD + ". Stok terbatas!"}, headers=active.headers["marketing"])
+    assert (edited.status_code, edited.json()["status"]) == (200, "lolos")

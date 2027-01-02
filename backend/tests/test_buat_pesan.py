@@ -49,6 +49,9 @@ TWO_TARGETS = [
     MessageTarget(number=2, segment="lama_hilang", discount_percent=0, last_product=None),
 ]
 
+# Hari pertama campaign
+RUNNING = date(2027, 1, 18)
+
 
 def _all_keys(value):
     if isinstance(value, dict):
@@ -72,12 +75,12 @@ def test_choose_discount_for_all_segments(segment, expected):
 
 
 def test_schema_name():
-    schema = build_answer_schema(SAMPLE_BRIEF, TWO_TARGETS)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS, RUNNING)
     assert schema.__name__ == "SalesMessageAnswer"
 
 
 def test_build_messages_exact_values_and_no_underscore_keys():
-    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS)
+    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS, RUNNING)
     assert [m["role"] for m in messages] == ["system", "user"]
 
     system_text = messages[0]["content"]
@@ -112,6 +115,7 @@ def test_build_messages_exact_values_and_no_underscore_keys():
         "kode promo": "GLOW10",
         "tanggal mulai": "18 Januari 2027",
         "tanggal selesai": "25 Januari 2027",
+        "status promo": "sedang berjalan",
         "gaya bahasa": "Hangat dan bersahabat",
         "manfaat yang boleh diklaim": ["Membantu melembapkan kulit", "Tekstur ringan"],
         "kata terlarang": ["memutihkan", "obat jerawat"],
@@ -140,7 +144,7 @@ def test_build_messages_uses_target_discount_even_when_matching_max():
     targets = [
         MessageTarget(number=1, segment="lama_hilang", discount_percent=73, last_product="Krim Malam"),
     ]
-    payload = json.loads(build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, targets)[1]["content"])
+    payload = json.loads(build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, targets, RUNNING)[1]["content"])
     assert payload["penerima"] == [
         {
             "nomor": 1,
@@ -153,7 +157,7 @@ def test_build_messages_uses_target_discount_even_when_matching_max():
 
 
 def test_no_internal_data_in_messages():
-    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS)
+    messages = build_messages(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS, RUNNING)
     combined = "\n".join(m["content"] for m in messages)
     for forbidden in (
         "73",
@@ -185,13 +189,13 @@ def test_no_internal_data_in_messages():
 ])
 def test_schema_accepts_valid_message_and_trims(text):
     target = [MessageTarget(number=1, segment="waktunya_beli", discount_percent=10, last_product="Serum")]
-    schema = build_answer_schema(SAMPLE_BRIEF, target)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, target, RUNNING)
     parsed = schema(pesan=[{"nomor": 1, "isi": text}])
     assert parsed.pesan[0].isi == text.strip()
 
 
 def test_schema_accepts_targets_in_any_order():
-    schema = build_answer_schema(SAMPLE_BRIEF, TWO_TARGETS)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS, RUNNING)
     parsed = schema(pesan=[
         {"nomor": 2, "isi": "Halo [nama], sudah siap coba Serum lagi?"},
         {"nomor": 1, "isi": "Halo [nama], ada diskon 10% dengan kode GLOW10!"},
@@ -216,7 +220,7 @@ def test_schema_accepts_targets_in_any_order():
 ])
 def test_schema_rejects_invalid_content_without_repeating_answer(text):
     target = [MessageTarget(number=1, segment="waktunya_beli", discount_percent=10, last_product="Serum")]
-    schema = build_answer_schema(SAMPLE_BRIEF, target)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, target, RUNNING)
     with pytest.raises(ValidationError) as exc_info:
         schema(pesan=[{"nomor": 1, "isi": text}])
     if text.strip():
@@ -226,7 +230,7 @@ def test_schema_rejects_invalid_content_without_repeating_answer(text):
 def test_schema_allows_underscore_only_in_promo_code_ignoring_case():
     brief = SAMPLE_BRIEF.model_copy(update={"kode_promo": "GLOW_10"})
     target = [MessageTarget(number=1, segment="waktunya_beli", discount_percent=10, last_product="Serum")]
-    schema = build_answer_schema(brief, target)
+    schema = build_answer_schema(brief, SAMPLE_PROFILE, target, RUNNING)
 
     for allowed in (
         "Halo [nama], pakai GLOW_10 sekarang!",
@@ -253,7 +257,7 @@ def test_schema_allows_underscore_only_in_promo_code_ignoring_case():
     [1, 2, 3],
 ])
 def test_schema_rejects_mismatched_numbers(numbers):
-    schema = build_answer_schema(SAMPLE_BRIEF, TWO_TARGETS)
+    schema = build_answer_schema(SAMPLE_BRIEF, SAMPLE_PROFILE, TWO_TARGETS, RUNNING)
     items = [{"nomor": n, "isi": "Halo [nama], mau coba Serum?"} for n in numbers]
     with pytest.raises(ValidationError) as exc_info:
         schema(pesan=items)

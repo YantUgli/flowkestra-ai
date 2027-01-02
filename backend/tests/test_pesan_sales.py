@@ -1,7 +1,7 @@
 """Tes integrasi POST /campaign/{campaign_id}/aset/pesan dan POST /aset/{asset_id}/tautan-wa."""
 import json
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import parse_qs, unquote, urlparse
 
 import pytest
@@ -27,8 +27,9 @@ def models(monkeypatch, model_server):
 
 
 @pytest.fixture
-def active(room):
-    """Ruang demo dengan brief yang sudah disetujui."""
+def active(room, monkeypatch):
+    """Ruang demo dengan brief yang sudah disetujui, dilihat pada hari pertama campaign."""
+    monkeypatch.setattr("app.api.aset.today_wib", lambda: date(2027, 1, 18))
     activate(room)
     return room
 
@@ -427,3 +428,16 @@ def test_link_auth_role_and_ownership_checks(active, make_room):
     assert (foreign_resp.status_code, foreign_resp.json()["error"]["kode"]) == (404, "ASET_TIDAK_DITEMUKAN")
     caption_resp = _post_link(active, caption_id)
     assert (caption_resp.status_code, caption_resp.json()["error"]["kode"]) == (403, "PERAN_TIDAK_BERHAK")
+
+
+def test_messages_before_start_must_name_the_start_date(active, models, monkeypatch):
+    monkeypatch.setattr("app.api.aset.today_wib", lambda: date(2027, 1, 2))
+    customer = _add_customer(active, "Dewi", "6281200001003", [35, 67, 99])
+    without_start = "Halo [nama], ada diskon 10% sampai 25 Januari 2027. Mau saya bantu pesankan?"
+    good = "Halo [nama], mulai 18 Januari 2027 ada diskon 10%. Mau saya ingatkan?"
+    models.replies = [models.answer(_messages_reply([(1, text)])) for text in (without_start, good)]
+
+    events = _read_sse(_post_messages(active, [customer]))
+
+    assert [data["status"] for event, data in events if event == "langkah"] == ["diulang", "selesai", "selesai"]
+    assert [asset["isi"] for asset in events[-1][1]["hasil"]] == [good.replace("[nama]", "Dewi")]

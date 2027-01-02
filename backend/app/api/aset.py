@@ -24,6 +24,7 @@ from app.api.session import CurrentUser, require_role
 from app.aturan.aset import Violation, check_asset
 from app.aturan.brief import BriefContent
 from app.aturan.profil import ProfileContent
+from app.aturan.waktu import today_wib
 from app.db.koneksi import mesin
 from app.db.log import record_action
 
@@ -320,8 +321,9 @@ def create_caption(
     brief = BriefContent.model_validate(brief_row.isi)
     assert brief.diskon_persen is not None
     profile = ProfileContent.model_validate(brief_row.profil_isi)
-    messages = build_messages(brief, profile)
-    schema = build_answer_schema(brief)
+    today = today_wib()
+    messages = build_messages(brief, profile, today)
+    schema = build_answer_schema(brief, profile, today)
 
     def work(current_run: ProcessRun):
         answer = yield from current_run.ask(
@@ -433,8 +435,9 @@ def create_sales_messages(
                 last_product=last_products.get(customer.id),
             )
         )
-    messages = build_message_prompts(brief, profile, targets)
-    schema = build_message_answer_schema(brief, targets)
+    today = today_wib()
+    messages = build_message_prompts(brief, profile, targets, today)
+    schema = build_message_answer_schema(brief, profile, targets, today)
 
     def work(current_run: ProcessRun):
         answer = yield from current_run.ask(
