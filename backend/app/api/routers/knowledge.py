@@ -24,7 +24,7 @@ from app.db.models import (
     utc_now_iso,
 )
 from app.db.models_catatan import WorkspaceFile
-from app.db.session import get_db
+from app.db.session import get_db, get_or_create
 from app.domain.knowledge import (
     DEFAULT_KNOWLEDGE_SETTINGS,
     KNOWLEDGE_LIMITS,
@@ -131,12 +131,7 @@ class AgentMemoryReviewRequest(BaseModel):
 
 
 def _get_or_create_settings(db: Session, workspace_id: str) -> KnowledgeSetting:
-    row = db.scalar(select(KnowledgeSetting).where(KnowledgeSetting.workspace_id == workspace_id))
-    if not row:
-        row = KnowledgeSetting(workspace_id=workspace_id, **DEFAULT_KNOWLEDGE_SETTINGS)
-        db.add(row)
-        db.flush()
-    return row
+    return get_or_create(db, KnowledgeSetting, "workspace_id", workspace_id, **DEFAULT_KNOWLEDGE_SETTINGS)
 
 
 def _own_file(db: Session, workspace_id: str, file_id: str | None) -> str | None:

@@ -1,4 +1,4 @@
-"""Tes balapan deterministik untuk ensure_gia_agent dan _ensure_room saat workspace dibuka bersamaan."""
+"""Tes balapan deterministik saat workspace atau halaman dibuka bersamaan untuk pertama kali."""
 import threading
 import time
 
@@ -6,7 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.api.routers import knowledge, workspaces
 from app.api.routers.agents_rooms import _ensure_room, ensure_gia_agent
+from app.api.routers.auth import _get_or_create_user_settings
+from app.api.routers.crm_core import ensure_crm_settings
+from app.api.routers.crm_tickets_support import _get_or_create_support_doc
 from app.db.koneksi import mesin
 from app.db.models_fase4_5 import Agent, Room
 from app.db.session import SessionLocal
@@ -200,3 +204,60 @@ def test_panggilan_kedua_mengembalikan_baris_yang_sama(ws_id: str) -> None:
         ).scalar_one()
     assert gia_count == 1
     assert room_count == 1
+
+
+@pytest.mark.parametrize(
+    ("ambil", "table", "key"),
+    [
+        (_get_or_create_support_doc, "support_feedback_docs", "user_id"),
+        (_get_or_create_user_settings, "user_settings", "user_id"),
+        (workspaces._get_or_create_settings, "workspace_settings", "workspace_id"),
+        (knowledge._get_or_create_settings, "knowledge_settings", "workspace_id"),
+        (ensure_crm_settings, "crm_settings", "workspace_id"),
+    ],
+    ids=["support", "user", "workspace", "knowledge", "crm"],
+)
+def test_baris_tunggal_kalah_balapan(make_room, ambil, table: str, key: str) -> None:
+    """Dua permintaan pertama yang bersamaan memakai satu baris, dan kerja tertunda yang kalah tetap tersimpan."""
+    room = make_room()
+    response = TestClient(app).get("/api/v1/workspaces", headers=room.headers["owner"])
+    assert response.status_code == 200, response.text
+    ws_id = room.company
+    owner = str(room.users["owner"]) if key == "user_id" else ws_id
+    pending_room_id = f"pending_{table}_{ws_id}"
+    started = threading.Event()
+    pid_holder: dict[str, int] = {}
+    result: dict[str, object] = {}
+
+    def worker() -> None:
+        with SessionLocal() as session2:
+            pid_holder["pid"] = session2.execute(text("select pg_backend_pid()")).scalar_one()
+            session2.add(Room(id=pending_room_id, workspace_id=ws_id, name="Tertunda", room_kind="project"))
+            started.set()
+            try:
+                result["id"] = ambil(session2, owner).id
+                session2.commit()
+            except BaseException as exc:  # noqa: BLE001
+                result["error"] = exc
+
+    thread = threading.Thread(target=worker, daemon=True)
+    with SessionLocal() as session1:
+        # Sebagian baris sudah dibuat bersama workspace, jadi dihapus dulu supaya keduanya menjadi yang pertama.
+        session1.execute(text(f"delete from {table} where {key} = :owner"), {"owner": owner})
+        session1.commit()
+        winner_id = ambil(session1, owner).id
+
+        thread.start()
+        assert started.wait(timeout=5.0), "Thread pekerja tidak mulai dalam 5 detik"
+        assert _wait_until_blocked(pid_holder["pid"], thread), "Thread pekerja tidak tertahan pada kunci insert"
+        session1.commit()
+    thread.join(timeout=10.0)
+    assert not thread.is_alive(), "Thread pekerja belum selesai dalam 10 detik"
+
+    assert "error" not in result, f"{table} gagal: {result.get('error')!r}"
+    assert result["id"] == winner_id
+    with SessionLocal() as check:
+        rows = check.execute(text(f"select count(*) from {table} where {key} = :owner"), {"owner": owner}).scalar_one()
+        pending = check.execute(text("select count(*) from rooms where id = :id"), {"id": pending_room_id}).scalar_one()
+    assert rows == 1
+    assert pending == 1

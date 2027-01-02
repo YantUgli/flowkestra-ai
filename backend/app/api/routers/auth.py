@@ -20,7 +20,7 @@ from app.db.models import (
     utc_now_iso,
     utc_now_ms,
 )
-from app.db.session import get_db
+from app.db.session import get_db, get_or_create
 from app.domain.knowledge import DEFAULT_KNOWLEDGE_SETTINGS
 from app.domain.public_limit import (
     LOGIN_FAILURES,
@@ -90,12 +90,9 @@ def _serialize_user(user: User, settings_row: UserSetting | None = None) -> dict
 
 
 def _get_or_create_user_settings(db: Session, user_id: str) -> UserSetting:
-    row = db.scalar(select(UserSetting).where(UserSetting.user_id == user_id))
-    if not row:
-        row = UserSetting(user_id=user_id, language="id", density="comfortable", avatar_color="indigo")
-        db.add(row)
-        db.flush()
-    return row
+    return get_or_create(
+        db, UserSetting, "user_id", user_id, language="id", density="comfortable", avatar_color="indigo"
+    )
 
 
 def _create_session(db: Session, user_id: str) -> str:

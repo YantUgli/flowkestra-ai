@@ -41,7 +41,7 @@ from app.db.models_fase3 import (
     CrmRotatorLink,
     CrmTicket,
 )
-from app.db.session import get_db
+from app.db.session import get_db, get_or_create
 from app.domain.knowledge import DEFAULT_KNOWLEDGE_SETTINGS
 from app.domain.validation import clean_text
 from app.domain.workspace_settings import (
@@ -108,20 +108,18 @@ class DismissGuideRequest(BaseModel):
 
 
 def _get_or_create_settings(db: Session, workspace_id: str) -> WorkspaceSetting:
-    row = db.scalar(select(WorkspaceSetting).where(WorkspaceSetting.workspace_id == workspace_id))
-    if not row:
-        row = WorkspaceSetting(
-            workspace_id=workspace_id,
-            default_model="lite",
-            default_max_runs_per_day=100,
-            default_max_steps_per_run=8,
-            enabled_modules=deepcopy(DEFAULT_ENABLED_MODULES),
-            enabled_tabs=deepcopy(DEFAULT_ENABLED_TABS),
-            dismissed_area_guides=[],
-        )
-        db.add(row)
-        db.flush()
-    return row
+    return get_or_create(
+        db,
+        WorkspaceSetting,
+        "workspace_id",
+        workspace_id,
+        default_model="lite",
+        default_max_runs_per_day=100,
+        default_max_steps_per_run=8,
+        enabled_modules=DEFAULT_ENABLED_MODULES,
+        enabled_tabs=DEFAULT_ENABLED_TABS,
+        dismissed_area_guides=[],
+    )
 
 
 def _serialize_workspace(ws: Workspace, role: str) -> dict:

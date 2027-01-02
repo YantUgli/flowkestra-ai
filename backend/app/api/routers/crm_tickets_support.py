@@ -19,7 +19,7 @@ from app.api.routers.crm_core import ensure_crm_settings
 from app.db.models import User, utc_now_iso
 from app.db.models_catatan import WorkspaceFile
 from app.db.models_fase3 import CrmContact, CrmTicket, SupportFeedbackArchive, SupportFeedbackDoc
-from app.db.session import get_db
+from app.db.session import get_db, get_or_create
 from app.domain.columns import columns, fill
 from app.domain.crm_tickets import (
     CRM_TICKET_STAGES,
@@ -268,20 +268,16 @@ def delete_ticket(
 # ---------------------------------------------------------------------------
 
 def _get_or_create_support_doc(db: Session, user_id: str) -> SupportFeedbackDoc:
-    doc = db.scalar(select(SupportFeedbackDoc).where(SupportFeedbackDoc.user_id == user_id))
-    if doc:
-        return doc
-    now_ms = time.time() * 1000.0
-    doc = SupportFeedbackDoc(
-        user_id=user_id,
+    return get_or_create(
+        db,
+        SupportFeedbackDoc,
+        "user_id",
+        user_id,
         content=DEFAULT_SUPPORT_DOC_HEADER,
         entry_count=0,
         attachments=[],
-        updated_at=now_ms,
+        updated_at=time.time() * 1000.0,
     )
-    db.add(doc)
-    db.flush()
-    return doc
 
 
 @router.get("/support/feedback")

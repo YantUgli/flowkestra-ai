@@ -33,7 +33,7 @@ from app.db.models_fase3 import (
     CrmTask,
     CrmTicket,
 )
-from app.db.session import get_db
+from app.db.session import get_db, get_or_create
 from app.domain.brief_guard import assert_customer_message
 from app.domain.columns import columns, fill, shown
 from app.domain.crm_shared import (
@@ -85,21 +85,18 @@ def ensure_default_pipeline(db: Session, workspace_id: str) -> CrmPipeline:
 
 
 def ensure_crm_settings(db: Session, workspace_id: str) -> CrmSetting:
-    row = db.scalar(select(CrmSetting).where(CrmSetting.workspace_id == workspace_id))
-    if row:
-        return row
-    row = CrmSetting(
-        workspace_id=workspace_id,
+    return get_or_create(
+        db,
+        CrmSetting,
+        "workspace_id",
+        workspace_id,
         escalation_keywords=list(DEFAULT_ESCALATION_KEYWORDS),
         auto_create_contacts=True,
         default_currency=DEFAULT_CURRENCY,
-        tag_definitions=deepcopy(DEFAULT_TAG_DEFINITIONS),
+        tag_definitions=DEFAULT_TAG_DEFINITIONS,
         contact_field_definitions=[],
         updated_at=utc_now_iso(),
     )
-    db.add(row)
-    db.flush()
-    return row
 
 
 def resolve_or_create_company_for_contact(
