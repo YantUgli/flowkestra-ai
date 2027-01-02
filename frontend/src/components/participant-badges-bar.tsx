@@ -50,7 +50,7 @@ function InvitePickerLists({
     <div className="space-y-2.5">
       <div>
         <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Team Online ({humans.filter((h) => h.isOnline).length})
+          Tim yang daring ({humans.filter((h) => h.isOnline).length})
         </p>
         <div className="max-h-36 space-y-0.5 overflow-y-auto">
           {humans.map((h) => {
@@ -73,7 +73,7 @@ function InvitePickerLists({
                   <span className="truncate font-medium">{h.name}</span>
                 </div>
                 <span className="text-[10px] text-muted-foreground">
-                  {alreadyIn ? "In room" : h.isOnline ? "Online" : "Offline"}
+                  {alreadyIn ? "Sudah ikut" : h.isOnline ? "Daring" : "Luring"}
                 </span>
               </button>
             );
@@ -83,7 +83,7 @@ function InvitePickerLists({
 
       <div className="border-t border-border pt-2">
         <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          AI Agents
+          Asisten AI
         </p>
         <div className="max-h-40 space-y-0.5 overflow-y-auto">
           {agents.map((a) => {
@@ -101,7 +101,7 @@ function InvitePickerLists({
                   <span className="truncate font-medium">{a.name}</span>
                 </div>
                 <span className="text-[10px] text-muted-foreground">
-                  {alreadyIn ? "In room" : "Invite"}
+                  {alreadyIn ? "Sudah ikut" : "Undang"}
                 </span>
               </button>
             );
@@ -193,19 +193,19 @@ export default function ParticipantBadgesBar({
               size="sm"
               variant="ghost"
               data-onboarding-invite=""
-              title="Invite teammates or AI agents"
+              title="Undang rekan atau asisten AI"
               className="h-7 gap-1 rounded-full px-2 text-[11px] text-muted-foreground hover:text-foreground"
             >
               <UserPlus className="size-3.5" />
-              <span>Invite</span>
+              <span>Undang</span>
             </Button>
           ) : (
             <button
               ref={inviteButtonRef}
               type="button"
               data-onboarding-invite=""
-              title={`${totalCount} participant${totalCount === 1 ? "" : "s"} · Click to view or invite`}
-              aria-label={`${totalCount} participants. Open participants menu`}
+              title={`${totalCount} peserta. Klik untuk melihat atau mengundang`}
+              aria-label={`${totalCount} peserta. Buka daftar peserta`}
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-1.5 transition hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="flex items-center -space-x-1.5">
@@ -256,7 +256,7 @@ export default function ParticipantBadgesBar({
             {invitedHumans.length > 0 && (
               <div>
                 <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  People
+                  Orang
                 </p>
                 <div className="max-h-36 space-y-0.5 overflow-y-auto">
                   {invitedHumans.map((h) => {
@@ -301,14 +301,14 @@ export default function ParticipantBadgesBar({
                                   : "bg-muted text-muted-foreground hover:text-foreground",
                               )}
                             >
-                              {isOnFloor ? "Release floor" : "Take floor"}
+                              {isOnFloor ? "Selesai bicara" : "Ambil giliran bicara"}
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => onDismissUser(h.userId)}
-                            title={`Remove ${h.name}`}
-                            aria-label={`Remove ${h.name}`}
+                            title={`Keluarkan ${h.name}`}
+                            aria-label={`Keluarkan ${h.name}`}
                             className="cursor-pointer rounded p-0.5 text-muted-foreground transition hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                           >
                             <X className="size-3" />
@@ -324,7 +324,7 @@ export default function ParticipantBadgesBar({
             {invitedAgents.length > 0 && (
               <div className={cn(invitedHumans.length > 0 && "border-t border-border pt-2")}>
                 <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  AI Teammates
+                  Asisten AI
                 </p>
                 <div className="max-h-36 space-y-0.5 overflow-y-auto">
                   {invitedAgents.map((a) => {
@@ -356,14 +356,14 @@ export default function ParticipantBadgesBar({
                           </span>
                           <span className="truncate font-medium">{a.name}</span>
                           <span className="ml-auto shrink-0 text-[10px] text-muted-foreground opacity-0 transition group-hover/row:opacity-100">
-                            @mention
+                            panggil
                           </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onDismissAgent(a._id)}
-                          title={`Remove ${a.name}`}
-                          aria-label={`Remove ${a.name}`}
+                          title={`Keluarkan ${a.name}`}
+                          aria-label={`Keluarkan ${a.name}`}
                           className="mr-1 shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                         >
                           <X className="size-3" />
@@ -384,7 +384,7 @@ export default function ParticipantBadgesBar({
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Plus className="size-3.5 text-primary" />
-                    Invite person or AI
+                    Undang orang atau AI
                   </span>
                   <ChevronDown
                     className={cn(
@@ -425,8 +425,8 @@ export default function ParticipantBadgesBar({
             key={h.userId}
             title={
               isSelf
-                ? `${h.name} · Click to ${isOnFloor ? "release" : "take"} the floor`
-                : `${h.name} · ${h.isOnline ? "Online" : "Offline"}`
+                ? `${h.name}. Klik untuk ${isOnFloor ? "melepas" : "mengambil"} giliran bicara`
+                : `${h.name} · ${h.isOnline ? "Daring" : "Luring"}`
             }
             className={cn(
               "inline-flex items-center gap-1 rounded-full border py-0.5 pl-2 pr-1 text-[11px] font-semibold backdrop-blur-sm transition",
@@ -459,7 +459,7 @@ export default function ParticipantBadgesBar({
             <button
               type="button"
               onClick={() => onDismissUser(h.userId)}
-              title={`Dismiss ${h.name}`}
+              title={`Keluarkan ${h.name}`}
               className="rounded-full p-0.5 opacity-75 transition hover:bg-black/15 hover:opacity-100 dark:hover:bg-white/15"
             >
               <X className="size-2.5" />
@@ -476,7 +476,7 @@ export default function ParticipantBadgesBar({
         return (
           <div
             key={a._id}
-            title={`${a.name} (AI Agent) — Click to @mention`}
+            title={`${a.name} (asisten AI). Klik untuk memanggil`}
             className={cn(
               "inline-flex items-center gap-1 rounded-full border py-0.5 pl-2 pr-1 text-[11px] font-semibold backdrop-blur-sm transition hover:brightness-110",
               getAgentBadgeClasses(a.color, isGia),
@@ -494,7 +494,7 @@ export default function ParticipantBadgesBar({
             <button
               type="button"
               onClick={() => onDismissAgent(a._id)}
-              title={`Dismiss ${a.name}`}
+              title={`Keluarkan ${a.name}`}
               className="rounded-full p-0.5 opacity-75 transition hover:bg-black/15 hover:opacity-100 dark:hover:bg-white/15"
             >
               <X className="size-2.5" />
@@ -511,11 +511,11 @@ export default function ParticipantBadgesBar({
             size="sm"
             variant="outline"
             data-onboarding-invite=""
-            title="Invite online teammates or AI agents"
+            title="Undang rekan atau asisten AI"
             className="h-6 gap-1 rounded-full px-2 text-[11px]"
           >
             <UserPlus className="size-3" />
-            Invite
+            Undang
           </Button>
         </PopoverTrigger>
         <PopoverContent

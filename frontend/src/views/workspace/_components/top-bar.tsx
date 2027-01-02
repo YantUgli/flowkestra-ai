@@ -154,8 +154,8 @@ export default function TopBar({
           variant="ghost"
           onClick={() => rightPane.setOpen(true)}
           aria-pressed={rightPane.open}
-          aria-label="Open right sidebar"
-          title="Open right sidebar (Ctrl+.)"
+          aria-label="Buka panel obrolan"
+          title="Buka panel obrolan (Ctrl+.)"
           className="size-7 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
         >
           <PanelRightOpen className="size-4" />

@@ -19,6 +19,7 @@ import {
   type PinnedFollowThread,
   type UnpinSwitchRequest,
 } from "./use-right-pane.ts";
+import { useHasOwnRightPane } from "./use-own-right-pane.ts";
 
 const WIDTH_STORAGE_KEY = "ga:right-pane-width";
 const OPEN_STORAGE_KEY = "ga:right-pane-open";
@@ -71,6 +72,15 @@ function readStoredBool(key: string, fallback: boolean): boolean {
   }
 }
 
+function readStoredOpen(): boolean | null {
+  try {
+    const raw = window.localStorage.getItem(OPEN_STORAGE_KEY);
+    return raw === null ? null : raw === "true";
+  } catch {
+    return null;
+  }
+}
+
 function readStoredBuilderMode(): AgentBuilderMode {
   try {
     return window.localStorage.getItem(AGENT_BUILDER_MODE_KEY) === "pro" ? "pro" : "simple";
@@ -80,12 +90,13 @@ function readStoredBuilderMode(): AgentBuilderMode {
 }
 
 export function RightPaneProvider({ children }: { children: React.ReactNode }) {
-  // Below 1024 px the pane covers the page instead of sitting beside it, so it starts closed there.
-  const [open, setOpenState] = useState<boolean>(
-    () =>
-      !window.matchMedia("(max-width: 1023px)").matches &&
-      readStoredBool(OPEN_STORAGE_KEY, true),
+  const hasOwnRightPane = useHasOwnRightPane();
+  // null until someone opens or closes the pane. Below 1024 px it covers the page, so it always starts closed.
+  const [openChoice, setOpenChoice] = useState<boolean | null>(() =>
+    window.matchMedia("(max-width: 1023px)").matches ? false : readStoredOpen(),
   );
+  // Without a choice, only pages built around their own chat show it.
+  const open = openChoice ?? hasOwnRightPane;
   const [chromeSidePanelActive, setChromeSidePanelActive] = useState(false);
   const [actEnabled, setActEnabledState] = useState<boolean>(() =>
     readStoredBool(ACT_STORAGE_KEY, true),
@@ -215,7 +226,7 @@ export function RightPaneProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setOpen = useCallback((next: boolean) => {
-    setOpenState(next);
+    setOpenChoice(next);
     try {
       window.localStorage.setItem(OPEN_STORAGE_KEY, String(next));
     } catch {
@@ -223,17 +234,7 @@ export function RightPaneProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggle = useCallback(() => {
-    setOpenState((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(OPEN_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors.
-      }
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(() => setOpen(!open), [open, setOpen]);
 
   const setActEnabled = useCallback((next: boolean) => {
     setActEnabledState(next);
@@ -362,13 +363,13 @@ export function RightPaneProvider({ children }: { children: React.ReactNode }) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <Pin className="size-4 text-amber-400" />
-              <span>{pendingUnpinSwitch?.title ?? "Unpin current thread and switch?"}</span>
+              <span>{pendingUnpinSwitch?.title ?? "Lepas obrolan yang disematkan?"}</span>
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed">
               {pendingUnpinSwitch?.description ??
                 (pinnedFollowThread
-                  ? `"${pinnedFollowThread.title}" is currently pinned so it follows you across pages. Would you like to unpin it and switch to the new chat?`
-                  : "Would you like to unpin the current thread and switch to the new chat?")}
+                  ? `"${pinnedFollowThread.title}" sedang disematkan supaya ikut ke setiap halaman. Lepas, lalu pindah ke obrolan yang baru?`
+                  : "Lepas obrolan yang disematkan, lalu pindah ke obrolan yang baru?")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:justify-end">

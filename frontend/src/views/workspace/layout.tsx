@@ -27,6 +27,7 @@ import ResizableRightPane from "./_components/resizable-right-pane.tsx";
 import WorkspaceOfficeChatPanel from "./_components/workspace-office-chat-panel.tsx";
 import AgentUiCursorOverlay from "./_components/agent-ui-cursor-overlay.tsx";
 import { RightPaneProvider } from "./_lib/right-pane-context.tsx";
+import { useHasOwnRightPane } from "./_lib/use-own-right-pane.ts";
 import { useRightPane } from "./_lib/use-right-pane.ts";
 import { WorkspaceEditorBridgeProvider } from "./_lib/workspace-editor-bridge.tsx";
 import { LoungeMusicProvider } from "./_lib/lounge-music-context.tsx";
@@ -79,7 +80,7 @@ function parsePlgCloneTarget(
 }
 
 function WorkspaceShell() {
-  const { workspaceId, agentId, roomId } = useParams();
+  const { workspaceId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const isMobileOrTablet = useMediaQuery("(max-width: 1023px)");
@@ -124,17 +125,8 @@ function WorkspaceShell() {
   );
   const startInMeetingRoom = useMutation(api.onboarding.startInMeetingRoom);
   const startCompanyInterview = useMutation(api.onboarding.startCompanyInterview);
-  const isMeetingRoom = location.pathname.endsWith("/meeting/live");
-  const isLoungeRoom = location.pathname.endsWith("/lounge");
-  const isGrowthApp =
-    location.pathname.endsWith("/omni-growth") ||
-    location.pathname.endsWith("/marketing") ||
-    location.pathname.includes("/marketing/projects/") ||
-    location.pathname.endsWith("/creative-social") ||
-    location.pathname.endsWith("/sales-ops");
   useCampaignRoom(workspaceId);
-  const isLiveRoute = location.pathname.includes("/live/") || location.pathname.endsWith("/live");
-  const hasOwnRightPane = Boolean(agentId || roomId || isMeetingRoom || isLoungeRoom || isGrowthApp || isLiveRoute);
+  const hasOwnRightPane = useHasOwnRightPane();
   const showGlobalAssistant = !hasOwnRightPane && Boolean(rightPane?.open);
 
   useEffect(() => {
@@ -716,7 +708,7 @@ function WorkspaceShell() {
             <Outlet />
           </div>
           {!hasOwnRightPane && !isMobileOrTablet && showGlobalAssistant && (
-            <ResizableRightPane ariaLabel="Workspace Co-Pilot">
+            <ResizableRightPane ariaLabel="Obrolan dengan GIA">
               <WorkspaceOfficeChatPanel />
             </ResizableRightPane>
           )}
@@ -724,9 +716,9 @@ function WorkspaceShell() {
         {!hasOwnRightPane && isMobileOrTablet && rightPane && (
           <Sheet open={rightPane.open} onOpenChange={rightPane.setOpen}>
             <SheetContent data-right-pane side="right" className="w-full gap-0 p-0 sm:max-w-md">
-              <SheetTitle className="sr-only">Workspace Co-Pilot</SheetTitle>
+              <SheetTitle className="sr-only">Obrolan dengan GIA</SheetTitle>
               <SheetDescription className="sr-only">
-                Collaborate with GIA and your invited agents across the workspace.
+                Tanya GIA atau asisten AI lain dari halaman mana pun.
               </SheetDescription>
               <WorkspaceOfficeChatPanel />
             </SheetContent>

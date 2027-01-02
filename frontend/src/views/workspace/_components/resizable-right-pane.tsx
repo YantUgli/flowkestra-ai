@@ -73,9 +73,9 @@ export default function ResizableRightPane({
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
-        aria-label="Resize right pane"
+        aria-label="Ubah lebar panel"
         aria-valuenow={width}
-        title="Drag to resize · Double-click to reset"
+        title="Geser untuk mengubah lebar, klik dua kali untuk mengembalikan"
         onPointerDown={(e) => {
           e.preventDefault();
           startXRef.current = e.clientX;

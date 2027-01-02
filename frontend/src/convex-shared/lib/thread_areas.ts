@@ -6,23 +6,23 @@
 export const AUTO_COMPACT_THRESHOLD = 20;
 
 export const AREA_LABELS: Record<string, string> = {
-  agents: "Agents & Hiring",
-  "sales-ops": "Sales & Operations",
+  agents: "Asisten AI",
+  "sales-ops": "Penjualan",
   marketing: "Marketing",
-  "creative-social": "Creative & Social Media",
-  foundations: "Foundations",
-  "back-office": "Back Office",
-  knowledge: "Knowledge Base",
-  sops: "Playbooks & Rules",
-  governance: "Activity & Audits",
-  settings: "Settings",
-  overview: "Business Overview",
-  support: "Support & Feedback",
-  account: "Personal Settings",
+  "creative-social": "Studio konten",
+  foundations: "Pondasi usaha",
+  "back-office": "Penawaran & invoice",
+  knowledge: "Dokumen & aturan",
+  sops: "Panduan & aturan",
+  governance: "Riwayat aktivitas",
+  settings: "Pengaturan",
+  overview: "Beranda",
+  support: "Bantuan & masukan",
+  account: "Pengaturan pribadi",
 };
 
 export function getAreaLabel(areaKey: string): string {
-  return AREA_LABELS[areaKey] ?? "Workspace Office";
+  return AREA_LABELS[areaKey] ?? "Ruang kerja";
 }
 
 export function resolveWorkspaceAreaFromPath(pathname: string): {

@@ -44,37 +44,37 @@ const VAULT_SHELF_META: Record<
   { title: string; details: string }
 > = {
   docs: {
-    title: "Company Vault · Documents",
+    title: "Dokumen & aturan · Dokumen",
     details:
       "Viewing manual Company Vault reference documents (PDFs, policies, price lists). Use manage_company_vault (add_doc / update_doc — Admin/Owner only) to add or edit text documents; permanent deletes stay human-only.",
   },
   guides: {
-    title: "Company Vault · Guides & Playbooks",
+    title: "Dokumen & aturan · Panduan kerja",
     details:
       "Viewing Guides & Playbooks (SOPs). Use manage_company_vault (add_sop / update_sop) to create or edit draft/active procedures and internal/client-safe visibility; permanent deletes stay human-only.",
   },
   templates: {
-    title: "Company Vault · Document Templates",
+    title: "Dokumen & aturan · Templat dokumen",
     details:
       "Viewing Quotation, Invoice, Proposal, and Letter templates. Use manage_company_vault (add_template / update_template / seed_starter_templates) to create, edit, or mark default templates; permanent deletes stay human-only.",
   },
   rules: {
-    title: "Company Vault · Brand Voice & Rules",
+    title: "Dokumen & aturan · Gaya bahasa dan aturan",
     details:
       "Viewing Company Brand Voice (tone & writing guidelines) and Company Rules. Use manage_company_vault (save_brand_voice / add_rule / update_rule / toggle_rule) to update them directly; permanent deletes stay human-only.",
   },
   memory: {
-    title: "Company Vault · Memory",
+    title: "Dokumen & aturan · Ingatan usaha",
     details:
       "Viewing shared Company Memory (Active, Waiting for Review, Needs Recheck, History). Use manage_company_vault (add_memory — Admin/Owner only, secrets auto-blocked) to save new facts or decisions; permanent deletes stay human-only.",
   },
   active: {
-    title: "Company Vault · Synced Knowledge",
+    title: "Dokumen & aturan · Pengetahuan tersinkron",
     details:
       "Viewing read-only synced plans and Foundations mirrors from Marketing (Strategy Room & Foundations Playbook). These cannot be edited directly via manage_company_vault — guide the user to Marketing to update their source.",
   },
   graph: {
-    title: "Company Vault · Connection Map",
+    title: "Dokumen & aturan · Peta hubungan",
     details:
       "Viewing the visual Connection Map linking the company, projects, agents, and saved memories.",
   },
@@ -109,13 +109,13 @@ function describeWorkspacePage(pathname: string, agentName?: string, tab?: strin
   }
   if (pathname.endsWith("/sops")) {
     return {
-      title: "Playbooks & Rules",
+      title: "Panduan & aturan",
       details: "Viewing Company Brand Voice, Company Rules, and Guides & Playbooks.",
     };
   }
   if (pathname.endsWith("/meeting")) {
     return {
-      title: "Meeting Room",
+      title: "Ruang rapat",
       details: "Viewing the Meeting Room overview card. Click the card to open the live interactive screen, docs, and meeting chat.",
     };
   }
@@ -124,20 +124,20 @@ function describeWorkspacePage(pathname: string, agentName?: string, tab?: strin
   }
   if (pathname.endsWith("/governance")) {
     return {
-      title: "Activity & Audits",
+      title: "Riwayat aktivitas",
       details: "Viewing Action History and rule checks.",
     };
   }
   if (pathname.endsWith("/support")) {
     return {
-      title: "Support & Feedback",
+      title: "Bantuan & masukan",
       details:
         "Viewing and editing the personal account-wide Support & Feedback living bug and feature request report.",
     };
   }
   if (pathname.endsWith("/account")) {
     return {
-      title: "Personal Settings",
+      title: "Pengaturan pribadi",
       details: "Viewing My Personal Memory, Style preferences, and WhatsApp clearance.",
     };
   }
@@ -145,35 +145,35 @@ function describeWorkspacePage(pathname: string, agentName?: string, tab?: strin
     switch (tab) {
       case "modules":
         return {
-          title: "Settings · Workspace Modules",
+          title: "Pengaturan · Modul",
           details: "Viewing and toggling which workspace modules appear in the left sidebar.",
         };
       case "integrations":
         return {
-          title: "Settings · Integrations",
+          title: "Pengaturan · Integrasi",
           details: "Viewing workspace Google and third-party API integrations.",
         };
       case "whatsapp":
       case "channels":
         return {
-          title: "Settings · Channels",
+          title: "Pengaturan · Kanal",
           details:
             "Viewing WhatsApp numbers (up to 4), Customer CRM / Backup / Internal Team roles, Department labels, Internal Group @mention allowlists, silent chat history import, and Date-Range Chat Insights.",
         };
       case "team":
         return {
-          title: "Settings · Team & Permissions",
+          title: "Pengaturan · Tim dan izin",
           details: "Viewing company team members, invitations, and permissions.",
         };
       case "billing":
         return {
-          title: "Settings · Billing Plan",
+          title: "Pengaturan · Paket langganan",
           details: "Viewing company subscription plan, billing profile, usage meters, and billing.",
         };
       case "defaults":
       default:
         return {
-          title: "Settings · Company Defaults",
+          title: "Pengaturan · Perusahaan",
           details: "Viewing unified company profile, logos, agent defaults, sample data status, and danger zone.",
         };
     }
@@ -187,18 +187,18 @@ function describeWorkspacePage(pathname: string, agentName?: string, tab?: strin
   }
   if (pathname.endsWith("/agents")) {
     return {
-      title: "Agents Roster",
+      title: "Asisten AI",
       details: "Viewing the company's AI Agents Roster.",
     };
   }
   if (pathname.endsWith("/rooms")) {
     return {
-      title: "Projects",
+      title: "Proyek",
       details: "Viewing all Project Suites in this workspace.",
     };
   }
   return {
-    title: "Business Overview",
+    title: "Beranda",
     details:
       "Viewing the executive dashboard across AI workforce, human staff, approvals, revenue, and workspace health.",
   };

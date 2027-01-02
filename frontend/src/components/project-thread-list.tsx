@@ -78,7 +78,7 @@ export default function ProjectThreadList({
       setTab("active");
       if (nextId) onSelectThread(nextId);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not create chat"));
+      toast.error(getErrorMessage(err, "Obrolan gagal dibuat"));
     } finally {
       setCreating(false);
     }
@@ -98,7 +98,7 @@ export default function ProjectThreadList({
     try {
       await renameThread({ threadId: id, title: trimmed });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not rename chat"));
+      toast.error(getErrorMessage(err, "Nama obrolan gagal diubah"));
     }
   };
 
@@ -106,7 +106,7 @@ export default function ProjectThreadList({
     try {
       await setThreadPinned({ threadId, pinned: nextPinned });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not update pin"));
+      toast.error(getErrorMessage(err, "Sematan gagal diubah"));
     }
   };
 
@@ -116,9 +116,9 @@ export default function ProjectThreadList({
       if (nextArchived && activeThreadId === threadId) {
         onSelectThread(undefined);
       }
-      toast.success(nextArchived ? "Chat archived" : "Chat restored");
+      toast.success(nextArchived ? "Obrolan diarsipkan" : "Obrolan dipulihkan");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not update chat"));
+      toast.error(getErrorMessage(err, "Obrolan gagal diubah"));
     }
   };
 
@@ -128,9 +128,9 @@ export default function ProjectThreadList({
       if (activeThreadId === threadId) {
         onSelectThread(undefined);
       }
-      toast.success("Chat deleted");
+      toast.success("Obrolan dihapus");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not delete chat"));
+      toast.error(getErrorMessage(err, "Obrolan gagal dihapus"));
     }
   };
 
@@ -169,9 +169,9 @@ export default function ProjectThreadList({
         onSelectThread(undefined);
       }
       multi.clearSelection();
-      toast.success(`Deleted ${res.deleted} chat${res.deleted === 1 ? "" : "s"}`);
+      toast.success(`${res.deleted} obrolan dihapus`);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not delete selected chats"));
+      toast.error(getErrorMessage(err, "Obrolan yang dipilih gagal dihapus"));
     }
   };
 
@@ -219,7 +219,7 @@ export default function ProjectThreadList({
       >
         <Checkbox
           checked={isMultiSelected}
-          aria-label={`Select ${t.title}`}
+          aria-label={`Pilih ${t.title}`}
           onClick={(e) => {
             e.stopPropagation();
             if (e.shiftKey) {
@@ -257,8 +257,8 @@ export default function ProjectThreadList({
         <div className="flex shrink-0 items-center gap-0.5 opacity-80 transition group-hover:opacity-100">
           <button
             type="button"
-            title={isPinned ? "Unpin chat" : "Pin chat"}
-            aria-label={isPinned ? `Unpin ${t.title}` : `Pin ${t.title}`}
+            title={isPinned ? "Lepas sematan" : "Sematkan obrolan"}
+            aria-label={isPinned ? `Lepas sematan ${t.title}` : `Sematkan ${t.title}`}
             onClick={() => void handleTogglePin(t._id, !isPinned)}
             className={cn(
               "hidden rounded p-1 transition group-hover:inline-flex hover:bg-background/80",
@@ -269,8 +269,8 @@ export default function ProjectThreadList({
           </button>
           <button
             type="button"
-            title={isArchived ? "Restore chat" : "Archive chat"}
-            aria-label={isArchived ? `Restore ${t.title}` : `Archive ${t.title}`}
+            title={isArchived ? "Pulihkan obrolan" : "Arsipkan obrolan"}
+            aria-label={isArchived ? `Pulihkan ${t.title}` : `Arsipkan ${t.title}`}
             onClick={() => void handleToggleArchive(t._id, !isArchived)}
             className="hidden rounded p-1 transition group-hover:inline-flex hover:bg-background/80"
           >
@@ -281,8 +281,8 @@ export default function ProjectThreadList({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                title="Chat options"
-                aria-label={`Options for ${t.title}`}
+                title="Pilihan obrolan"
+                aria-label={`Pilihan untuk ${t.title}`}
                 className="inline-flex rounded p-1 transition hover:bg-background/80"
               >
                 <MoreVertical className="size-3.5" />
@@ -290,11 +290,11 @@ export default function ProjectThreadList({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40 text-xs">
               <DropdownMenuItem onClick={() => startRename(t._id, t.title)}>
-                <Pencil className="size-3.5" /> Rename
+                <Pencil className="size-3.5" /> Ubah nama
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void handleTogglePin(t._id, !isPinned)}>
                 {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                {isPinned ? "Unpin" : "Pin"}
+                {isPinned ? "Lepas sematan" : "Sematkan"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => void handleToggleArchive(t._id, !isArchived)}>
@@ -303,13 +303,13 @@ export default function ProjectThreadList({
                 ) : (
                   <Archive className="size-3.5" />
                 )}
-                {isArchived ? "Restore" : "Archive"}
+                {isArchived ? "Pulihkan" : "Arsipkan"}
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => setDeletingThread({ id: t._id, title: t.title })}
               >
-                <Trash2 className="size-3.5" /> Delete
+                <Trash2 className="size-3.5" /> Hapus
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -331,10 +331,10 @@ export default function ProjectThreadList({
         >
           <TabsList variant="segmented">
             <TabsTrigger value="active" className="px-2 py-0.5 text-[11px]">
-              Active ({activeThreads.length})
+              Aktif ({activeThreads.length})
             </TabsTrigger>
             <TabsTrigger value="archived" className="px-2 py-0.5 text-[11px]">
-              Archived ({archivedThreads.length})
+              Arsip ({archivedThreads.length})
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -347,7 +347,7 @@ export default function ProjectThreadList({
             className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[11px] font-medium text-white transition hover:bg-blue-500 disabled:opacity-50"
           >
             <Plus className="size-3" />
-            New chat
+            Obrolan baru
           </button>
         )}
       </div>
@@ -355,11 +355,11 @@ export default function ProjectThreadList({
       {multi.hasSelection && (
         <div
           role="region"
-          aria-label="Multi-select actions"
+          aria-label="Tindakan untuk obrolan terpilih"
           className="flex flex-wrap items-center justify-between gap-1.5 border-b bg-primary/8 px-2.5 py-1.5 text-[11px]"
         >
           <span className="font-medium text-foreground">
-            {multi.selectedCount} selected
+            {multi.selectedCount} dipilih
           </span>
           <div className="flex items-center gap-1">
             <Button
@@ -374,8 +374,8 @@ export default function ProjectThreadList({
               className="h-6 cursor-pointer px-2 text-[11px]"
             >
               {multi.selectedCount === displayOrderedIds.length
-                ? "Clear"
-                : "Select all"}
+                ? "Batal pilih"
+                : "Pilih semua"}
             </Button>
             <Button
               type="button"
@@ -385,17 +385,17 @@ export default function ProjectThreadList({
               className="h-6 cursor-pointer gap-1 px-2 text-[11px]"
             >
               <Trash2 className="size-3" />
-              Delete ({multi.selectedCount})
+              Hapus ({multi.selectedCount})
             </Button>
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              aria-label="Cancel selection"
+              aria-label="Batalkan pilihan"
               onClick={() => multi.clearSelection()}
               className="h-6 cursor-pointer px-2 text-[11px] text-muted-foreground hover:text-foreground"
             >
-              Cancel
+              Batal
             </Button>
           </div>
         </div>
@@ -409,19 +409,19 @@ export default function ProjectThreadList({
 
         {visibleCount >= 2 && !multi.hasSelection && (
           <p className="px-2 pt-1.5 text-[10px] text-muted-foreground/75">
-            Tip: Click checkboxes, Ctrl/Cmd+Click, or Shift+Click to multi-select (Esc to cancel).
+            Centang beberapa obrolan untuk mengurusnya sekaligus. Tekan Esc untuk batal.
           </p>
         )}
 
         {tab === "active" && activeThreads.length === 0 && (
           <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
-            No active chats yet.
+            Belum ada obrolan.
           </p>
         )}
 
         {tab === "archived" && archivedThreads.length === 0 && (
           <p className="px-2 py-4 text-center text-[11px] text-muted-foreground">
-            No archived chats yet.
+            Belum ada arsip.
           </p>
         )}
       </div>
@@ -429,10 +429,10 @@ export default function ProjectThreadList({
       <ConfirmDeleteDialog
         open={deletingThread !== null}
         onOpenChange={(open) => !open && setDeletingThread(null)}
-        title="Delete chat thread?"
+        title="Hapus obrolan ini?"
         description={
           deletingThread
-            ? `Are you sure you want to delete "${deletingThread.title}" and its messages? This cannot be undone.`
+            ? `"${deletingThread.title}" dan semua pesannya dihapus dan tidak bisa dikembalikan.`
             : undefined
         }
         onConfirm={() =>
@@ -442,8 +442,8 @@ export default function ProjectThreadList({
       <ConfirmDeleteDialog
         open={confirmBulkDelete}
         onOpenChange={(open) => !open && setConfirmBulkDelete(false)}
-        title={`Delete ${multi.selectedCount} selected chat${multi.selectedCount === 1 ? "" : "s"}?`}
-        description={`Are you sure you want to permanently delete ${multi.selectedCount} selected chat thread${multi.selectedCount === 1 ? "" : "s"} and their messages? This cannot be undone.`}
+        title={`Hapus ${multi.selectedCount} obrolan?`}
+        description={`${multi.selectedCount} obrolan dan semua pesannya dihapus dan tidak bisa dikembalikan.`}
         onConfirm={handleBulkDelete}
       />
     </div>

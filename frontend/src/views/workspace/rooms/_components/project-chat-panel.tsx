@@ -161,9 +161,9 @@ type ProjectChatPanelProps = {
 };
 
 const MAJOR_AREA_LABELS: Record<string, string> = {
-  "creative-social": "Creative & Social Media",
+  "creative-social": "Studio konten",
   marketing: "Marketing",
-  "sales-ops": "Sales & Operations",
+  "sales-ops": "Penjualan",
 };
 
 function normalizePathWithSearch(pathWithSearch: string): string {
@@ -502,7 +502,7 @@ export default function ProjectChatPanel({
             navigate(targetPath);
           }
         } else {
-          toast.info(`Act paused — click "Open ${nav.label}" in chat to jump.`);
+          toast.info(`Mode bertindak dijeda. Klik "Open ${nav.label}" di obrolan untuk membuka halamannya.`);
         }
       }
     }
@@ -707,12 +707,12 @@ export default function ProjectChatPanel({
           title: payload.referenceFile.name,
           body: payload.referenceFile.content,
         });
-        toast.success(`Saved "${payload.referenceFile.name}" to Source Docs`);
+        toast.success(`"${payload.referenceFile.name}" disimpan ke dokumen sumber`);
         const refTag = `[Attached reference saved to Source Docs: ${payload.referenceFile.name}]`;
         messageContent = messageContent ? `${messageContent}\n\n${refTag}` : refTag;
       }
       if (!messageContent && payload.imageDataUrl) {
-        messageContent = "Please review the attached screenshot.";
+        messageContent = "Tolong periksa gambar terlampir.";
       }
       const userEditedCanvas = onBeforeSend ? await onBeforeSend() : undefined;
       const boardStageId = detectActiveBoardStageId();
@@ -826,7 +826,7 @@ export default function ProjectChatPanel({
       });
       return true;
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not send your message"));
+      toast.error(getErrorMessage(error, "Pesan gagal dikirim"));
       return false;
     }
   };
@@ -840,7 +840,7 @@ export default function ProjectChatPanel({
       setShowThreads(false);
       return nextId;
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not create chat"));
+      toast.error(getErrorMessage(error, "Obrolan gagal dibuat"));
       return undefined;
     } finally {
       setCreatingThread(false);
@@ -870,14 +870,14 @@ export default function ProjectChatPanel({
       if (saveDecisions && isMeeting) {
         toast.success(
           savedCount > 0
-            ? `Saved ${savedCount} decision${savedCount > 1 ? "s" : ""} to Meeting Room MEMORY.md and cleared chat.`
-            : "Chat cleared — no new decisions needed saving.",
+            ? `${savedCount} keputusan disimpan ke ingatan ruang rapat, lalu obrolan dikosongkan.`
+            : "Obrolan dikosongkan. Tidak ada keputusan baru yang perlu disimpan.",
         );
       } else {
-        toast.success("Chat cleared");
+        toast.success("Obrolan dikosongkan");
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not clear chat"));
+      toast.error(getErrorMessage(error, "Obrolan gagal dikosongkan"));
     } finally {
       setClearingChat(false);
     }
@@ -994,20 +994,20 @@ export default function ProjectChatPanel({
         text: summarizeForMemory(text),
         kind: "decision",
       });
-      toast.success(`Saved to ${roomName} MEMORY.md`);
+      toast.success(`Disimpan ke ingatan ${roomName}`);
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not save project memory"));
+      toast.error(getErrorMessage(error, "Ingatan proyek gagal disimpan"));
     }
   };
 
-  const chatTitle = activeThread?.title ?? "New chat";
+  const chatTitle = activeThread?.title ?? "Obrolan baru";
   const isBusy = live.length > 0 || Boolean(agentCursor?.isRunning);
   const isGroupRoom = isMeeting || participantUserIds.length > 1 || feedParticipants.length > 1;
   const primaryAgent = giaAgent ?? feedParticipants[0];
   const primaryAgentFirstName = primaryAgent?.name.trim().split(/\s+/)[0] || "AI";
   const composerPlaceholder = isGroupRoom
-    ? "Message the room, or type @ to ask an AI..."
-    : `Ask ${primaryAgentFirstName} anything...`;
+    ? "Tulis pesan, atau ketik @ untuk bertanya ke AI..."
+    : `Tanya ${primaryAgentFirstName}...`;
 
   const handleToggleFacilitation = () => {
     const next = !facilitatorMode;
@@ -1015,12 +1015,12 @@ export default function ProjectChatPanel({
       .then(() => {
         toast.success(
           next
-            ? "Facilitation Mode ON — send a message when you're ready to start."
-            : "Facilitation Mode OFF",
+            ? "Mode pemandu menyala. Kirim pesan kalau sudah siap mulai."
+            : "Mode pemandu mati",
         );
       })
       .catch((err) =>
-        toast.error(getErrorMessage(err, "Could not toggle facilitation")),
+        toast.error(getErrorMessage(err, "Mode pemandu gagal diubah")),
       );
   };
 
@@ -1183,7 +1183,7 @@ export default function ProjectChatPanel({
       try {
         await setThreadFollowAcrossPages({ threadId: prevId, follow: false });
       } catch (err) {
-        toast.error(getErrorMessage(err, "Could not unpin thread"));
+        toast.error(getErrorMessage(err, "Sematan obrolan gagal dilepas"));
       }
       if (wasInDifferentRoom) {
         const currentAreaThread = majorAreaKey
@@ -1191,7 +1191,7 @@ export default function ProjectChatPanel({
           : undefined;
         onSelectThread(currentAreaThread);
       }
-      toast.success("Follow-Me OFF — Chat stays on this page.");
+      toast.success("Obrolan ini tetap di halaman ini.");
       return;
     }
 
@@ -1200,7 +1200,7 @@ export default function ProjectChatPanel({
       const targetThreadId =
         effectiveThreadId ?? ((await ensureFreshThread({ roomId: feedRoomId })) ?? undefined);
       if (!targetThreadId) {
-        toast.info("Send a message first to pin this chat.");
+        toast.info("Kirim pesan dulu sebelum menyematkan obrolan ini.");
         return;
       }
       const route =
@@ -1217,9 +1217,9 @@ export default function ProjectChatPanel({
       });
       setCanAct(true);
       await setThreadFollowAcrossPages({ threadId: targetThreadId, follow: true });
-      toast.success("Follow-Me ON — Chat will travel across pages with you.");
+      toast.success("Obrolan ini akan ikut ke setiap halaman.");
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not turn on Follow-Me"));
+      toast.error(getErrorMessage(err, "Obrolan gagal disematkan"));
     }
   };
 
@@ -1231,13 +1231,13 @@ export default function ProjectChatPanel({
         label: pageContext?.title?.trim() || activeThread?.title || roomName,
       });
       if (res.compacted) {
-        toast.success("Screen refreshed — earlier messages scrolled up out of view.");
+        toast.success("Layar dibersihkan. Pesan sebelumnya ada di atas.");
         setShowThreads(false);
       } else {
-        toast.info("Nothing to refresh yet — send a message first.");
+        toast.info("Belum ada yang perlu dibersihkan. Kirim pesan dulu.");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not refresh chat screen"));
+      toast.error(getErrorMessage(err, "Layar obrolan gagal dibersihkan"));
     }
   };
   let latestStepCardMessageId: Id<"roomMessages"> | undefined;
@@ -1369,7 +1369,7 @@ export default function ProjectChatPanel({
             <button
               type="button"
               aria-expanded={showThreads}
-              aria-label="Toggle chat threads"
+              aria-label="Buka daftar obrolan"
               title={chatTitle}
               onClick={() => setShowThreads((v) => !v)}
               className="flex min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-accent/60"
@@ -1393,12 +1393,12 @@ export default function ProjectChatPanel({
               const followTooltip = allowContinuation
                 ? isCurrentThreadPinned
                   ? activePinned?.source === "auto"
-                    ? `Follow-Me ON (${activePinned.label || activePinned.title}) — Chat travels across pages with you. Click to release.`
-                    : "Follow-Me ON — Chat pinned across pages. Click to turn off."
-                  : "Follow-Me OFF — Chat stays on this page. Click to pin across pages."
+                    ? `Obrolan "${activePinned.label || activePinned.title}" ikut ke setiap halaman. Klik untuk melepas.`
+                    : "Obrolan ini ikut ke setiap halaman. Klik untuk melepas."
+                  : "Obrolan ini hanya di halaman ini. Klik supaya ikut ke setiap halaman."
                 : canAct
-                  ? "Act ON — Follow-Me & live Center-Pane Actions active. Click to pause."
-                  : "Act OFF — Advisory chat only. Click to enable Follow-Me & Actions.";
+                  ? "AI boleh bertindak di layar. Klik untuk menjeda."
+                  : "AI hanya memberi saran. Klik untuk mengizinkannya bertindak di layar.";
               return (
                 <Button
                   type="button"
@@ -1436,8 +1436,8 @@ export default function ProjectChatPanel({
               <button
                 type="button"
                 onClick={resetZoom}
-                title="Click to reset chat zoom to 100%"
-                aria-label={`Chat zoom ${zoom}%`}
+                title="Klik untuk mengembalikan ukuran teks ke 100%"
+                aria-label={`Ukuran teks obrolan ${zoom}%`}
                 className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-full border border-primary/40 bg-primary/10 px-1.5 font-mono text-[10px] font-medium text-primary transition hover:bg-primary/15"
               >
                 {zoom}%
@@ -1450,12 +1450,12 @@ export default function ProjectChatPanel({
                 size="sm"
                 variant="destructive"
                 onClick={handleStopAll}
-                aria-label="Stop running agents"
-                title="Stop running agents and UI cursor"
+                aria-label="Hentikan AI"
+                title="Hentikan AI yang sedang bekerja"
                 className="h-6 shrink-0 cursor-pointer gap-1 rounded-full px-2 text-[11px]"
               >
                 <Square className="size-3 fill-current" />
-                <span>Stop</span>
+                <span>Hentikan</span>
               </Button>
             )}
 
@@ -1465,19 +1465,19 @@ export default function ProjectChatPanel({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  aria-label="More chat options"
-                  title="More chat options"
+                  aria-label="Pilihan lain"
+                  title="Pilihan lain"
                   className="relative size-7 shrink-0 cursor-pointer rounded-full text-muted-foreground hover:text-foreground"
                 >
                   <MoreHorizontal className="size-4" />
                   {pendingRuleCount > 0 ? (
                     <span
-                      aria-label={`${pendingRuleCount} pending rule${pendingRuleCount > 1 ? "s" : ""}`}
+                      aria-label={`${pendingRuleCount} aturan menunggu`}
                       className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500"
                     />
                   ) : !isArchived && facilitatorMode ? (
                     <span
-                      aria-label="Facilitation Mode ON"
+                      aria-label="Mode pemandu menyala"
                       className="absolute top-1 right-1 size-1.5 rounded-full bg-primary"
                     />
                   ) : null}
@@ -1490,9 +1490,9 @@ export default function ProjectChatPanel({
                     onSelect={handleToggleFacilitation}
                   >
                     <Sparkles className={cn("size-3.5", facilitatorMode && "text-primary")} />
-                    <span className="flex-1">Facilitation Mode</span>
+                    <span className="flex-1">Mode pemandu</span>
                     <span className="text-[10px] font-medium text-muted-foreground">
-                      {facilitatorMode ? "ON" : "OFF"}
+                      {facilitatorMode ? "Menyala" : "Mati"}
                     </span>
                   </DropdownMenuItem>
                 )}
@@ -1502,7 +1502,7 @@ export default function ProjectChatPanel({
                     onSelect={() => setFacilitatorQrOpen(true)}
                   >
                     <QrCode className="size-3.5 text-primary" />
-                    <span>Facilitator Phone QR</span>
+                    <span>QR untuk ponsel pemandu</span>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -1514,7 +1514,7 @@ export default function ProjectChatPanel({
                   }}
                 >
                   <Brain className="size-3.5 text-primary" />
-                  <span className="flex-1">Room Brain & Notes</span>
+                  <span className="flex-1">Ingatan dan catatan</span>
                   {pendingRuleCount > 0 && (
                     <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500/20 px-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                       {pendingRuleCount}
@@ -1527,7 +1527,7 @@ export default function ProjectChatPanel({
                     onSelect={() => void handleManualCompact()}
                   >
                     <RefreshCw className="size-3.5" />
-                    <span>Fresh screen</span>
+                    <span>Bersihkan layar</span>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -1538,7 +1538,7 @@ export default function ProjectChatPanel({
                   onSelect={() => setConfirmClearChat(true)}
                 >
                   <Eraser className="size-3.5" />
-                  <span>Clear chat</span>
+                  <span>Kosongkan obrolan</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1548,9 +1548,10 @@ export default function ProjectChatPanel({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-7 shrink-0 cursor-pointer rounded-full text-muted-foreground hover:text-foreground"
-                aria-label={`Collapse ${cosName} chat`}
-                title={`Collapse ${cosName} chat`}
+                // Below 1024 px the sheet already puts its own close button in this spot.
+                className="size-7 shrink-0 cursor-pointer rounded-full text-muted-foreground hover:text-foreground max-lg:invisible"
+                aria-label={`Tutup obrolan ${cosName}`}
+                title={`Tutup obrolan ${cosName}`}
                 onClick={() => rightPane.setOpen(false)}
               >
                 <PanelRightClose className="size-3.5" />
@@ -1572,7 +1573,7 @@ export default function ProjectChatPanel({
             ) : (
               <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
             )}
-            <span className="truncate">Viewing {pageContext?.title?.trim() || roomName}</span>
+            <span className="truncate">Halaman: {pageContext?.title?.trim() || roomName}</span>
           </div>
 
           <div className="flex shrink-0 items-center">
@@ -1653,7 +1654,7 @@ export default function ProjectChatPanel({
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  All
+                  Semua
                 </button>
                 <button
                   type="button"
@@ -1665,7 +1666,7 @@ export default function ProjectChatPanel({
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  This Room
+                  Ruang ini
                 </button>
               </div>
               <div className="flex items-center gap-2">
@@ -1675,7 +1676,7 @@ export default function ProjectChatPanel({
                     onClick={() => void handleManualCompact()}
                     className="cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
                   >
-                    Fresh screen
+                    Bersihkan layar
                   </button>
                 )}
                 {threadsScope === "room" && (
@@ -1688,7 +1689,7 @@ export default function ProjectChatPanel({
                     }}
                     className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
                   >
-                    Full History
+                    Riwayat lengkap
                   </button>
                 )}
               </div>
@@ -1763,7 +1764,7 @@ export default function ProjectChatPanel({
         ) : visibleMessages.length === 0 && liveActStatus ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-8 text-center">
             <p className="text-xs text-muted-foreground">
-              {liveActStatus.agentName ?? "Agent"} is working on your request...
+              {liveActStatus.agentName ?? "AI"} sedang mengerjakan permintaan Anda...
             </p>
           </div>
         ) : visibleMessages.length === 0 && firstVisitGreeting ? (
@@ -1781,14 +1782,16 @@ export default function ProjectChatPanel({
             </div>
             <div className="space-y-1">
               <p className="font-serif text-lg font-semibold">
-                Chat in {(majorAreaKey && MAJOR_AREA_LABELS[majorAreaKey]) || roomName}
+                {isApp && giaAgent
+                  ? `Tanya ${primaryAgentFirstName}`
+                  : `Obrolan ${(majorAreaKey && MAJOR_AREA_LABELS[majorAreaKey]) || roomName}`}
               </p>
               <p className="text-xs text-muted-foreground">
                 {isMeeting
-                  ? "Share this temporary meeting chat, source docs, and memory. @mention an agent below or reset when done."
+                  ? "Obrolan, dokumen, dan ingatan rapat ini dipakai bersama. Ketik @ untuk memanggil AI."
                   : isApp
-                    ? "Your team and AI agents share this chat alongside the live app. Upload a screenshot or @mention an agent below."
-                    : "Your project team shares this chat, its source docs, and memory. @mention an agent below to direct it."}
+                    ? "Tulis pertanyaan tentang halaman yang sedang Anda buka. Obrolan ini juga terlihat oleh tim Anda."
+                    : "Obrolan, dokumen, dan ingatan proyek ini dipakai bersama tim. Ketik @ untuk memanggil AI."}
               </p>
             </div>
           </div>
@@ -1833,7 +1836,7 @@ export default function ProjectChatPanel({
                           <div className="my-2 flex items-center gap-2 text-[10px] text-muted-foreground/80">
                             <div className="h-px flex-1 bg-border/60" />
                             <span className="shrink-0 rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-medium">
-                              Switched to {currScopeName}
+                              Pindah ke {currScopeName}
                             </span>
                             <div className="h-px flex-1 bg-border/60" />
                           </div>
@@ -1885,7 +1888,7 @@ export default function ProjectChatPanel({
                       <div className="my-2 flex items-center gap-2 text-[10px] text-muted-foreground/80">
                         <div className="h-px flex-1 bg-border/60" />
                         <span className="shrink-0 rounded-full border border-border/60 bg-background/70 px-2 py-0.5 font-medium">
-                          Switched to {currScopeName}
+                          Pindah ke {currScopeName}
                         </span>
                         <div className="h-px flex-1 bg-border/60" />
                       </div>
@@ -1962,7 +1965,7 @@ export default function ProjectChatPanel({
             <button
               type="button"
               onClick={() => setLocalGreeting(null)}
-              aria-label="Dismiss greeting"
+              aria-label="Tutup sapaan"
               className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             >
               <X className="size-3" />
@@ -1979,7 +1982,7 @@ export default function ProjectChatPanel({
         {isArchived ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2.5 text-xs">
             <span className="text-muted-foreground">
-              Archived project. Chat, docs, and memory are read-only.
+              Proyek ini diarsipkan. Obrolan, dokumen, dan ingatannya hanya bisa dibaca.
             </span>
             <Button
               size="sm"
@@ -1988,13 +1991,13 @@ export default function ProjectChatPanel({
               onClick={onToggleArchive}
               className="h-7 cursor-pointer text-xs"
             >
-              <ArchiveRestore className="size-3.5" /> Restore
+              <ArchiveRestore className="size-3.5" /> Pulihkan
             </Button>
           </div>
         ) : isThreadArchived && activeThread ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2.5 text-xs">
             <span className="text-muted-foreground">
-              This chat is archived. Restore it to continue messaging.
+              Obrolan ini diarsipkan. Pulihkan untuk melanjutkan.
             </span>
             <Button
               size="sm"
@@ -2002,7 +2005,7 @@ export default function ProjectChatPanel({
               onClick={() => void setThreadArchived({ threadId: activeThread._id, archived: false })}
               className="h-7 cursor-pointer text-xs"
             >
-              <ArchiveRestore className="size-3.5" /> Restore chat
+              <ArchiveRestore className="size-3.5" /> Pulihkan obrolan
             </Button>
           </div>
         ) : (
@@ -2026,7 +2029,7 @@ export default function ProjectChatPanel({
                     size="sm"
                     variant="ghost"
                     onClick={() => insertMentionRef.current?.(feedParticipants[0]!.name)}
-                    title={`Mention @${feedParticipants[0]!.name}`}
+                    title={`Panggil @${feedParticipants[0]!.name}`}
                     className="h-7 cursor-pointer gap-1 rounded-full px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                   >
                     <AtSign className="size-3" />
@@ -2039,7 +2042,7 @@ export default function ProjectChatPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        title="Mention an AI agent"
+                        title="Panggil asisten AI"
                         className="h-7 cursor-pointer gap-1 rounded-full px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                       >
                         <AtSign className="size-3" />
@@ -2107,12 +2110,11 @@ export default function ProjectChatPanel({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base">
                 <Brain className="size-4 text-primary" />
-                <span>Save decisions to Memory before clearing?</span>
+                <span>Simpan keputusan sebelum dikosongkan?</span>
               </DialogTitle>
               <DialogDescription className="text-xs leading-relaxed">
-                This clears all messages in the active Meeting Room chat. Save key decisions,
-                facts, and preferences to the Meeting Room&apos;s <strong>MEMORY.md</strong> first?
-                You can promote any saved fact to Company Vault anytime.
+                Semua pesan di obrolan rapat ini akan dihapus. Simpan dulu keputusan dan fakta
+                pentingnya ke ingatan ruang rapat?
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
@@ -2124,7 +2126,7 @@ export default function ProjectChatPanel({
                 disabled={clearingChat || savingMeetingDecisions}
                 onClick={() => setConfirmClearChat(false)}
               >
-                Cancel
+                Batal
               </Button>
               <Button
                 type="button"
@@ -2134,7 +2136,7 @@ export default function ProjectChatPanel({
                 disabled={clearingChat || savingMeetingDecisions}
                 onClick={() => void handleClearChat(false)}
               >
-                Clear Without Saving
+                Kosongkan tanpa menyimpan
               </Button>
               <Button
                 type="button"
@@ -2144,10 +2146,10 @@ export default function ProjectChatPanel({
                 onClick={() => void handleClearChat(true)}
               >
                 {savingMeetingDecisions
-                  ? "Saving decisions..."
+                  ? "Menyimpan keputusan..."
                   : clearingChat
-                    ? "Clearing..."
-                    : "Save Decisions & Clear"}
+                    ? "Mengosongkan..."
+                    : "Simpan, lalu kosongkan"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -2156,9 +2158,9 @@ export default function ProjectChatPanel({
         <ConfirmDeleteDialog
           open={confirmClearChat}
           onOpenChange={setConfirmClearChat}
-          title="Clear current chat?"
-          description="This permanently removes all messages in the active chat thread. Other saved chats and Company Vault memories stay untouched."
-          confirmLabel="Clear Chat"
+          title="Kosongkan obrolan ini?"
+          description="Semua pesan di obrolan ini dihapus dan tidak bisa dikembalikan. Obrolan lain tidak berubah."
+          confirmLabel="Kosongkan"
           onConfirm={() => void handleClearChat(false)}
         />
       )}

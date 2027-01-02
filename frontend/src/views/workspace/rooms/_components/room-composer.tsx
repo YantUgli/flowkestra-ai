@@ -78,7 +78,7 @@ export default function RoomComposer({
   onCaptureScreen,
   onSelectRegion,
   enableRegionSelect = true,
-  placeholder = "Message, paste a screenshot, or dictate...",
+  placeholder = "Tulis pesan, tempel gambar, atau dikte...",
   renderParticipantBar,
   hideDefaultMentionBar = false,
   insertMentionRef,
@@ -173,11 +173,11 @@ export default function RoomComposer({
       const dataUrl = await compressImageFileToDataUrl(file);
       setImageDataUrl(dataUrl);
       setImageFile(file);
-      setImageLabel(file.name?.trim() || "Uploaded image");
+      setImageLabel(file.name?.trim() || "Gambar");
       setRegionContext(null);
-      toast.success(`Attached "${file.name?.trim() || "image"}" — ready for visual editing`);
+      toast.success(`"${file.name?.trim() || "gambar"}" dilampirkan`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not attach image");
+      toast.error(error instanceof Error ? error.message : "Gambar gagal dilampirkan");
     }
   };
 
@@ -186,9 +186,9 @@ export default function RoomComposer({
     try {
       const ref = await readTextReferenceFile(file);
       setReferenceFile(ref);
-      toast.success(`Attached ${ref.name}`);
+      toast.success(`${ref.name} dilampirkan`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not read file");
+      toast.error(error instanceof Error ? error.message : "File gagal dibaca");
     } finally {
       setReadingFileName(null);
     }
@@ -234,7 +234,7 @@ export default function RoomComposer({
         bridge?.clearQuotes();
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not send message");
+      toast.error(err instanceof Error ? err.message : "Pesan gagal dikirim");
     } finally {
       setSending(false);
     }
@@ -259,7 +259,7 @@ export default function RoomComposer({
       {renderParticipantBar ? (
         renderParticipantBar(mention)
       ) : !hideDefaultMentionBar ? (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Mention an agent">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Panggil asisten AI">
           {participants.map((p) => (
             <button
               key={p._id}
@@ -295,7 +295,7 @@ export default function RoomComposer({
               </span>
               <button
                 type="button"
-                aria-label={`Remove quote from ${q.sourceLabel}`}
+                aria-label={`Hapus kutipan dari ${q.sourceLabel}`}
                 onClick={() => bridge?.removeQuote(q.id)}
                 className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
@@ -309,7 +309,7 @@ export default function RoomComposer({
                 type="button"
                 onClick={() => setPreviewCropOpen(true)}
                 className="flex cursor-pointer items-center gap-1.5 rounded text-left hover:opacity-90"
-                title="Click to preview captured screenshot"
+                title="Klik untuk melihat gambar"
               >
                 <img
                   src={imageDataUrl}
@@ -322,7 +322,7 @@ export default function RoomComposer({
               </button>
               <button
                 type="button"
-                aria-label="Remove screenshot"
+                aria-label="Hapus gambar"
                 onClick={() => {
                   setImageDataUrl(null);
                   setImageFile(null);
@@ -338,7 +338,7 @@ export default function RoomComposer({
           {readingFileName && (
             <span className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-[11px] text-muted-foreground">
               <Spinner className="size-3" />
-              <span className="max-w-[160px] truncate">Reading {readingFileName}…</span>
+              <span className="max-w-[160px] truncate">Membaca {readingFileName}…</span>
             </span>
           )}
           {referenceFile && (
@@ -347,7 +347,7 @@ export default function RoomComposer({
               <span className="max-w-[160px] truncate text-[11px]">{referenceFile.name}</span>
               <button
                 type="button"
-                aria-label="Remove reference file"
+                aria-label="Hapus file"
                 onClick={() => setReferenceFile(null)}
                 className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
@@ -390,11 +390,11 @@ export default function RoomComposer({
       {parkedHintVisible && text.trim().length > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
           <span>
-            Draft prompt ready — edit if needed, then press <strong>Enter</strong> to send.
+            Pesannya sudah disiapkan. Ubah kalau perlu, lalu tekan <strong>Enter</strong>.
           </span>
           <button
             type="button"
-            aria-label="Dismiss draft prompt notice"
+            aria-label="Tutup pemberitahuan"
             onClick={() => setParkedHintVisible(false)}
             className="cursor-pointer rounded p-0.5 text-amber-700/80 hover:text-amber-900 dark:text-amber-300"
           >
@@ -426,7 +426,7 @@ export default function RoomComposer({
         }}
       >
         <label htmlFor={`room-input-${composerId}`} className="sr-only">
-          Message the room
+          Tulis pesan
         </label>
         <Textarea
           ref={textareaRef}
@@ -457,8 +457,8 @@ export default function RoomComposer({
                   size="icon"
                   variant="ghost"
                   className="size-7 cursor-pointer rounded-full text-muted-foreground hover:text-foreground"
-                  aria-label="Add reference or screenshot"
-                  title="Upload reference or screenshot"
+                  aria-label="Lampirkan file atau gambar"
+                  title="Lampirkan file atau gambar"
                 >
                   <Plus className="size-4" />
                 </Button>
@@ -471,35 +471,35 @@ export default function RoomComposer({
                       void onCaptureScreen()
                         .then((dataUrl) => {
                           if (!dataUrl) {
-                            toast.error("Nothing visible on screen to capture");
+                            toast.error("Tidak ada yang bisa diambil dari layar");
                             return;
                           }
                           setImageDataUrl(dataUrl);
                           setImageFile(null);
-                          setImageLabel("Full View");
+                          setImageLabel("Seluruh layar");
                           setRegionContext(null);
-                          toast.success("Screen capture attached");
+                          toast.success("Gambar layar dilampirkan");
                         })
                         .catch((error: unknown) => {
                           if (error instanceof DOMException && error.name === "AbortError") return;
-                          toast.error(error instanceof Error ? error.message : "Could not capture screen");
+                          toast.error(error instanceof Error ? error.message : "Gambar layar gagal diambil");
                         });
                     }}
                   >
-                    <Camera className="size-4" /> Capture screen view
+                    <Camera className="size-4" /> Ambil gambar layar
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onSelect={() => docInputRef.current?.click()}
                 >
-                  <FileText className="size-4" /> Upload file (Word, PDF, Excel, TXT)
+                  <FileText className="size-4" /> Unggah file (Word, PDF, Excel, TXT)
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onSelect={() => imgInputRef.current?.click()}
                 >
-                  <ImageIcon className="size-4" /> Upload image / screenshot
+                  <ImageIcon className="size-4" /> Unggah gambar
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -519,25 +519,25 @@ export default function RoomComposer({
                         setImageFile(null);
                         setImageLabel(
                           result.label === "Selected area"
-                            ? `Crop (${result.width}×${result.height})`
-                            : `Selected: ${result.label}`,
+                            ? `Potongan (${result.width}×${result.height})`
+                            : `Dipilih: ${result.label}`,
                         );
                         setRegionContext(result.regionContext);
-                        toast.success("Selected area attached — describe what to change!");
+                        toast.success("Bagian layar dilampirkan. Tulis apa yang perlu diubah.");
                         requestAnimationFrame(() => textareaRef.current?.focus());
                       })
                       .catch((err: unknown) => {
                         if (err instanceof DOMException && err.name === "AbortError") return;
                         toast.error(
-                          err instanceof Error ? err.message : "Could not select screen area",
+                          err instanceof Error ? err.message : "Bagian layar gagal dipilih",
                         );
                       });
                   } else {
                     setRegionSelectOpen(true);
                   }
                 }}
-                aria-label="Select part of screen"
-                title="Select part of screen for the AI to edit"
+                aria-label="Pilih bagian layar"
+                title="Pilih bagian layar untuk ditunjukkan ke AI"
               >
                 <Crop className="size-3.5" />
               </Button>
@@ -550,8 +550,8 @@ export default function RoomComposer({
               className="size-7 cursor-pointer rounded-full text-muted-foreground hover:text-foreground data-[listening=true]:text-destructive-foreground"
               data-listening={listening}
               onClick={toggleDictation}
-              aria-label={listening ? "Stop voice dictation" : "Start voice dictation"}
-              title={listening ? "Stop dictation" : "Voice dictation"}
+              aria-label={listening ? "Hentikan dikte" : "Mulai dikte"}
+              title={listening ? "Hentikan dikte" : "Dikte suara"}
             >
               {listening ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
             </Button>
@@ -561,15 +561,15 @@ export default function RoomComposer({
 
           <div className="flex items-center gap-1.5">
             <select
-              aria-label="Choose AI model"
-              title="Choose AI model for GIA replies"
+              aria-label="Pilih model AI"
+              title="Pilih model AI untuk jawaban GIA"
               value={selectedModel}
               onChange={(e) => handleModelChange(e.target.value)}
               className="h-7 max-w-[148px] cursor-pointer rounded-md border border-border/70 bg-background/80 px-1.5 text-[11px] text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
             >
               <option value="">
                 {aiModelsData?.appConfigured || aiModelChoices.length
-                  ? `Default (${aiModelsData?.defaultFastModel})`
+                  ? `Bawaan (${aiModelsData?.defaultFastModel})`
                   : "AI belum tersambung"}
               </option>
               {aiModelChoices.map((m) => (
@@ -585,7 +585,7 @@ export default function RoomComposer({
                 variant="secondary"
                 className="size-7 cursor-pointer rounded-full"
                 onClick={onStop}
-                aria-label="Stop agents"
+                aria-label="Hentikan AI"
               >
                 <Square className="size-3.5 fill-current" />
               </Button>
@@ -595,7 +595,7 @@ export default function RoomComposer({
               size="icon"
               className="size-7 cursor-pointer rounded-full"
               disabled={!canSend}
-              aria-label="Send message"
+              aria-label="Kirim pesan"
             >
               <ArrowUp className="size-4" />
             </Button>
@@ -613,11 +613,11 @@ export default function RoomComposer({
             setImageFile(null);
             setImageLabel(
               result.label === "Selected area"
-                ? `Crop (${result.width}×${result.height})`
-                : `Selected: ${result.label}`,
+                ? `Potongan (${result.width}×${result.height})`
+                : `Dipilih: ${result.label}`,
             );
             setRegionContext(result.regionContext);
-            toast.success("Selected area attached — describe what to change!");
+            toast.success("Bagian layar dilampirkan. Tulis apa yang perlu diubah.");
             requestAnimationFrame(() => textareaRef.current?.focus());
           }}
         />
