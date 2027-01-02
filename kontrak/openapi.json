@@ -30,6 +30,97 @@
         "title": "AccountInfo",
         "type": "object"
       },
+      "ActBody": {
+        "properties": {
+          "action": {
+            "enum": [
+              "click",
+              "type",
+              "scroll",
+              "back",
+              "forward",
+              "reload"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "delta_y": {
+            "anyOf": [
+              {
+                "maximum": 4000.0,
+                "minimum": -4000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Y"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "submit": {
+            "default": false,
+            "title": "Submit",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1280.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 4000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ActBody",
+        "type": "object"
+      },
       "Actor": {
         "properties": {
           "id": {
@@ -2495,6 +2586,69 @@
           "title"
         ],
         "title": "BriefTemplateCreateRequest",
+        "type": "object"
+      },
+      "BrowserPdf": {
+        "properties": {
+          "pdf_base64": {
+            "title": "Pdf Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pdf_base64"
+        ],
+        "title": "BrowserPdf",
+        "type": "object"
+      },
+      "BrowserSnapshot": {
+        "properties": {
+          "screenshot_data_url": {
+            "title": "Screenshot Data Url",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "viewport": {
+            "$ref": "#/components/schemas/BrowserViewport"
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "text",
+          "screenshot_data_url",
+          "viewport"
+        ],
+        "title": "BrowserSnapshot",
+        "type": "object"
+      },
+      "BrowserViewport": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "BrowserViewport",
         "type": "object"
       },
       "BulkDeleteSessionsBody": {
@@ -7932,6 +8086,34 @@
         "title": "ModulesPutRequest",
         "type": "object"
       },
+      "NavigateBody": {
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "NavigateBody",
+        "type": "object"
+      },
       "NoteReview": {
         "properties": {
           "decision": {
@@ -7971,6 +8153,21 @@
           "present"
         ],
         "title": "ParticipantChange",
+        "type": "object"
+      },
+      "PdfBody": {
+        "properties": {
+          "html": {
+            "maxLength": 480000,
+            "minLength": 1,
+            "title": "Html",
+            "type": "string"
+          }
+        },
+        "required": [
+          "html"
+        ],
+        "title": "PdfBody",
         "type": "object"
       },
       "PhoneUpdateRequest": {
@@ -24234,6 +24431,142 @@
         ]
       }
     },
+    "/api/v1/rooms/{room_id}/browser/act": {
+      "post": {
+        "operationId": "act_room_api_v1_rooms__room_id__browser_act_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act Room",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/v1/rooms/{room_id}/browser/navigate": {
+      "post": {
+        "operationId": "navigate_room_api_v1_rooms__room_id__browser_navigate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room_id",
+            "required": true,
+            "schema": {
+              "title": "Room Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NavigateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Navigate Room",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
     "/api/v1/rooms/{room_id}/convert-to-project": {
       "post": {
         "operationId": "convert_to_project_api_v1_rooms__room_id__convert_to_project_post",
@@ -31102,6 +31435,210 @@
         "summary": "Create Brief",
         "tags": [
           "marketing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/browser/act": {
+      "post": {
+        "operationId": "act_workspace_api_v1_workspaces__workspace_id__browser_act_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act Workspace",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/browser/navigate": {
+      "post": {
+        "operationId": "navigate_workspace_api_v1_workspaces__workspace_id__browser_navigate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NavigateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Navigate Workspace",
+        "tags": [
+          "browser"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/browser/pdf": {
+      "post": {
+        "operationId": "export_pdf_api_v1_workspaces__workspace_id__browser_pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PdfBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserPdf"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Pdf",
+        "tags": [
+          "browser"
         ]
       }
     },

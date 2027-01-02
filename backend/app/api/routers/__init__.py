@@ -5,6 +5,7 @@ from app.api.routers import (
     assist,
     auth,
     blueprints_discovery,
+    browser,
     creative,
     crm_actions,
     crm_bookings_chatbots,
@@ -53,4 +54,5 @@ MODULE_ROUTERS = [
     social_actions.router,
     room_actions.router,
     assist.router,
+    browser.router,
 ]

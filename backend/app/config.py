@@ -34,6 +34,10 @@ class Pengaturan(BaseSettings):
     admin_email: str = ""
     workspace_ai_daily_limit: int = 100
     workspace_files_limit_mb: int = 25
+    browser_service_url: str = ""
+    browser_service_secret: SecretStr = SecretStr("")
+    workspace_browser_hourly_limit: int = 120
+    browser_hourly_limit: int = 600
 
     @property
     def frontend_origins(self) -> list[str]:

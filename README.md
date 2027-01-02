@@ -49,6 +49,7 @@ backend/
   migrasi/       migrasi database
   tests/
 frontend/        aplikasi Next.js
+browser-service/ layanan Chromium terpisah untuk live browser dan ekspor PDF
 kontrak/         openapi.json, dihasilkan dari backend
 ```
 
@@ -98,6 +99,12 @@ Salah satu kunci model sudah cukup untuk menjalankan fitur AI. Kalau keduanya di
 | `WORKSPACE_FILES_LIMIT_MB` | `25` | Jumlah ukuran berkas yang boleh disimpan satu workspace. |
 | `ADMIN_EMAIL` | kosong | Alamat email yang boleh menjadi super admin. Kosong berarti tidak ada. |
 | `OPENAI_API_KEY` | kosong | Hanya dipakai kalau model OpenAI dipilih khusus untuk sebuah agen. |
+| `BROWSER_SERVICE_URL` | kosong | Alamat layanan `browser-service/` tanpa garis miring di akhir. |
+| `BROWSER_SERVICE_SECRET` | kosong | Rahasia bersama (`Bearer`) untuk memanggil `browser-service/`. |
+| `WORKSPACE_BROWSER_HOURLY_LIMIT` | `120` | Batas pemakaian live browser dan ekspor PDF per workspace per jam. |
+| `BROWSER_HOURLY_LIMIT` | `600` | Batas pemakaian live browser dan ekspor PDF seluruh aplikasi per jam. |
+
+Fitur live browser dan unduhan PDF memerlukan `browser-service/` beserta `BROWSER_SERVICE_URL` dan `BROWSER_SERVICE_SECRET`. Tanpa layanan ini, seluruh fitur lainnya tetap berjalan normal.
 
 **Frontend**
 
