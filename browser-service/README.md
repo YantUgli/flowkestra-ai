@@ -24,6 +24,19 @@ Nilai `BROWSER_SERVICE_SECRET` harus sama dengan `BROWSER_SERVICE_SECRET` di bac
 | `CHROME_SANDBOX` | aktif | Isi `off` untuk mematikan sandbox Chrome di host yang tidak mendukungnya. |
 | `CHROME_PATH` | kosong | Jalur berkas eksekusi Chrome/Chromium khusus jika tidak memakai bawaan Playwright. |
 
+## Deploy ke Vercel
+
+Layanan ini berjalan sebagai container dari `Dockerfile`, di project Vercel tersendiri dengan Root Directory `browser-service`.
+
+| Variabel di project ini | Nilai |
+|---|---|
+| `BROWSER_SERVICE_SECRET` | Kunci yang sama dengan backend |
+| `PORT` | `8080`, sama dengan `Dockerfile` |
+| `MAX_SESSIONS` | `2` untuk memori 2 GB |
+| `CHROME_SANDBOX` | `off` kalau Chrome tidak bisa berjalan dengan sandbox di container |
+
+Jangan mengisi kunci database atau kunci lain di project ini, karena layanan ini membuka situs yang tidak dipercaya. Sesi browser disimpan di memori, jadi hilang kalau container dimatikan atau diganti.
+
 ## Menjalankan tes
 
 ```bash
