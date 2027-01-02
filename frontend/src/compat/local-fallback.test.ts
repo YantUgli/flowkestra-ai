@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isFallbackEligibleError, isLocalToken, LOCAL_TOKEN_PREFIX } from "./store.ts";
-import { isBackgroundCall, toDoc } from "./rpc-helpers.ts";
+import { isBackgroundCall, pickAgentConfigFields, toDoc } from "./rpc-helpers.ts";
 
 test("isLocalToken identifies local fallback tokens only", () => {
   assert.equal(isLocalToken(`${LOCAL_TOKEN_PREFIX}usr_123`), true);
@@ -36,4 +36,91 @@ test("only automatic calls may be skipped quietly", () => {
   assert.equal(isBackgroundCall("crm:markConversationUnread"), false);
   assert.equal(isBackgroundCall("channels:recordTestSend"), false);
   assert.equal(isBackgroundCall("marketing:focusCampaignInChat"), false);
+});
+
+test("pickAgentConfigFields reads fallback values from config", () => {
+  assert.deepEqual(
+    pickAgentConfigFields({
+      config: {
+        outcome: "Increase qualified leads",
+        handoffOwner: "Sales Lead",
+        managerUserId: "usr_mgr",
+        useWorkspaceDefaults: true,
+      },
+    }),
+    {
+      outcome: "Increase qualified leads",
+      handoffOwner: "Sales Lead",
+      managerUserId: "usr_mgr",
+      useWorkspaceDefaults: true,
+    },
+  );
+});
+
+test("pickAgentConfigFields prefers top-level values over config", () => {
+  assert.deepEqual(
+    pickAgentConfigFields({
+      outcome: "Top outcome",
+      handoffOwner: "Top owner",
+      managerUserId: "usr_top",
+      useWorkspaceDefaults: false,
+      config: {
+        outcome: "Config outcome",
+        handoffOwner: "Config owner",
+        managerUserId: "usr_cfg",
+        useWorkspaceDefaults: true,
+      },
+    }),
+    {
+      outcome: "Top outcome",
+      handoffOwner: "Top owner",
+      managerUserId: "usr_top",
+      useWorkspaceDefaults: false,
+    },
+  );
+});
+
+test("pickAgentConfigFields falls back to defaults for wrong types", () => {
+  assert.deepEqual(
+    pickAgentConfigFields({
+      config: {
+        outcome: 42,
+        handoffOwner: ["owner"],
+        managerUserId: { id: "usr_1" },
+        useWorkspaceDefaults: "true",
+      },
+    }),
+    {
+      outcome: "",
+      handoffOwner: "",
+      managerUserId: undefined,
+      useWorkspaceDefaults: false,
+    },
+  );
+});
+
+test("pickAgentConfigFields turns empty managerUserId into undefined", () => {
+  assert.deepEqual(
+    pickAgentConfigFields({
+      config: { managerUserId: "" },
+    }),
+    {
+      outcome: "",
+      handoffOwner: "",
+      managerUserId: undefined,
+      useWorkspaceDefaults: false,
+    },
+  );
+  assert.deepEqual(
+    pickAgentConfigFields({
+      managerUserId: "",
+      config: { managerUserId: "usr_cfg" },
+    }),
+    {
+      outcome: "",
+      handoffOwner: "",
+      managerUserId: undefined,
+      useWorkspaceDefaults: false,
+    },
+  );
 });

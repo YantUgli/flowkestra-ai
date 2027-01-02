@@ -33,7 +33,11 @@ export type LiveStreamEvent =
       event: "langkah";
       data: { urutan: number; nama: string; ringkasan: string; status: string };
     }
-  | { event: "selesai"; data: { proses_id: string; hasil: Record<string, unknown> } }
+  | {
+      event: "selesai";
+      // Task/message streams return a list and use null proses_id when reusing saved rows.
+      data: { proses_id: string | null; hasil: Record<string, unknown> | unknown[] };
+    }
   | { event: "gagal"; data: { kode: string; pesan: string } };
 
 export class LiveApiError extends Error {
@@ -207,8 +211,8 @@ function toTypedStreamEvent(
   }
   if (
     eventName === "selesai" &&
-    typeof parsed.proses_id === "string" &&
-    isRecord(parsed.hasil)
+    (typeof parsed.proses_id === "string" || parsed.proses_id === null) &&
+    (isRecord(parsed.hasil) || Array.isArray(parsed.hasil))
   ) {
     return {
       event: "selesai",

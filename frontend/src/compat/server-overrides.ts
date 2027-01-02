@@ -154,9 +154,13 @@ async function saveIdentity(a: Args, ws: string): Promise<boolean> {
   return true;
 }
 
+/** Ensures the workspace marketing room exists; safe to call repeatedly. */
+const ensureMarketingRoom = (ws: string) =>
+  post(`/workspaces/${id(ws)}/rooms/ensure-app`, { areaKey: "marketing", name: "Marketing" });
+
 /** "Ask GIA" on the marketing screens opens one chat per topic in the marketing room. */
 async function marketingChat(ws: string, area: string, title: string): Promise<Args> {
-  const room = await post(`/workspaces/${id(ws)}/rooms/ensure-app`, { areaKey: "marketing", name: "Marketing" });
+  const room = await ensureMarketingRoom(ws);
   const thread = await post(`/rooms/${id(room.id)}/threads/ensure-area`, { areaKey: area.slice(0, 64), title: title.slice(0, 120) });
   return { roomId: room.id, threadId: extractId(thread), canvasItemId: null };
 }
@@ -479,6 +483,7 @@ export const OVERRIDES: Record<string, Handler> = {
     }
     return toDoc(await post(path, a.addDeliverable));
   },
+  "marketing:ensureMarketingProjects": async (_a, ws) => toDoc(await ensureMarketingRoom(ws)),
   "foundations:ensureFoundationDoc": async () => ({ canvasItemId: undefined }),
   "foundations:focusFoundationInChat": (a, ws) =>
     marketingChat(ws, `foundation-${a.stageId ?? "home"}`, a.stageId ? `Fondasi: ${a.stageId}` : "Fondasi"),

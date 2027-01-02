@@ -8,6 +8,7 @@ import { fastapiFetch, setToken } from "./store.ts";
 
 let calls: { method?: string; path: string; body: unknown }[];
 let replies: Record<string, unknown>;
+let notFound: Set<string>;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
@@ -20,9 +21,13 @@ beforeEach(() => {
   Object.defineProperty(globalThis, "window", { value: { localStorage }, configurable: true });
   calls = [];
   replies = {};
+  notFound = new Set();
   globalThis.fetch = async (input, init) => {
     const path = new URL(String(input)).pathname.replace("/api/v1", "");
     calls.push({ method: init?.method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (notFound.has(path)) {
+      return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+    }
     return new Response(JSON.stringify(replies[path] ?? {}), { status: 200 });
   };
   setToken("server-token");
@@ -149,4 +154,42 @@ test("a visitor only sees times that are still open", async () => {
   ] };
   const { slots } = await dispatchOverride("crm_bookings:getPublicAvailableSlots", { slug: "konsul", date: "2030-01-07" });
   assert.deepEqual(slots.map((slot: Record<string, unknown>) => [slot.time, slot.startAt, slot.spotsLeft]), [["09:30", "c", 1]]);
+});
+
+test("ensuring marketing projects creates or reuses the marketing app room", async () => {
+  replies["/workspaces/w1/rooms/ensure-app"] = { id: "app_w1_marketing", name: "Marketing" };
+  await dispatchOverride("marketing:ensureMarketingProjects", { workspaceId: "w1" });
+  assert.deepEqual(calls[0], {
+    method: "POST",
+    path: "/workspaces/w1/rooms/ensure-app",
+    body: { areaKey: "marketing", name: "Marketing" },
+  });
+});
+
+test("listMarketingProjects reads the marketing room without creating it", async () => {
+  replies["/rooms/app_w1_marketing"] = { id: "app_w1_marketing", name: "Marketing" };
+  replies["/workspaces/w1/campaigns"] = [{ id: "c1", name: "Promo" }];
+  const existing = await dispatchView("marketing:listMarketingProjects", { workspaceId: "w1" });
+  assert.equal(existing.evergreen._id, "app_w1_marketing");
+  assert.equal(existing.campaigns[0]._id, "c1");
+  assert.ok(calls.every((call) => (call.method ?? "GET") === "GET"));
+
+  calls = [];
+  notFound.add("/rooms/app_w2_marketing");
+  replies["/workspaces/w2/campaigns"] = [];
+  const missing = await dispatchView("marketing:listMarketingProjects", { workspaceId: "w2" });
+  assert.equal(missing.evergreen, null);
+  assert.deepEqual(missing.campaigns, []);
+  assert.ok(calls.every((call) => (call.method ?? "GET") === "GET"));
+});
+
+test("revenue summary uses workspace default currency and falls back to IDR", async () => {
+  replies["/workspaces/w1/crm/settings"] = { default_currency: "USD" };
+  replies["/workspaces/w1/crm/contacts"] = [];
+  const usd = await dispatchView("crm:getRevenueAttributionSummary", { workspaceId: "w1" });
+  assert.equal(usd.currency, "USD");
+
+  replies["/workspaces/w2/crm/contacts"] = [];
+  const fallback = await dispatchView("crm:getRevenueAttributionSummary", { workspaceId: "w2" });
+  assert.equal(fallback.currency, "IDR");
 });

@@ -43,7 +43,15 @@ export async function dispatchFase4Mutation(
     return extractId(res);
   }
   if (rpcKey === "agents:saveDraft" && args.agentId) {
-    const patch = args.config && typeof args.config === "object" ? { config: args.config, ...args.config } : args;
+    let patch: Record<string, any> = args;
+    if (args.config && typeof args.config === "object") {
+      // The server merges config key by key, so an omitted managerUserId would keep the old value.
+      const config =
+        args.config.managerUserId == null
+          ? { ...args.config, managerUserId: "" }
+          : args.config;
+      patch = { config, ...args.config };
+    }
     await fastapiFetch(`/agents/${encodeURIComponent(String(args.agentId))}`, {
       method: "PATCH",
       body: patch,

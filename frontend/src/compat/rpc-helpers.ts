@@ -58,6 +58,31 @@ export function extractId(res: any): any {
   return res;
 }
 
+/** Reads agent fields that the server stores inside `config`, with top-level values taking precedence. */
+export function pickAgentConfigFields(raw: Record<string, any>): {
+  outcome: string;
+  handoffOwner: string;
+  managerUserId: string | undefined;
+  useWorkspaceDefaults: boolean;
+} {
+  const cfg =
+    raw.config && typeof raw.config === "object" && !Array.isArray(raw.config)
+      ? raw.config
+      : {};
+  const outcome = raw.outcome !== undefined ? raw.outcome : cfg.outcome;
+  const handoffOwner = raw.handoffOwner !== undefined ? raw.handoffOwner : cfg.handoffOwner;
+  const managerUserId = raw.managerUserId !== undefined ? raw.managerUserId : cfg.managerUserId;
+  const useWorkspaceDefaults =
+    raw.useWorkspaceDefaults !== undefined ? raw.useWorkspaceDefaults : cfg.useWorkspaceDefaults;
+  return {
+    outcome: typeof outcome === "string" ? outcome : "",
+    handoffOwner: typeof handoffOwner === "string" ? handoffOwner : "",
+    managerUserId:
+      typeof managerUserId === "string" && managerUserId.trim() ? managerUserId : undefined,
+    useWorkspaceDefaults: typeof useWorkspaceDefaults === "boolean" ? useWorkspaceDefaults : false,
+  };
+}
+
 const BACKGROUND_CALLS = new Set([
   "crm:ensureDefaults",
   "crm:markConversationRead",

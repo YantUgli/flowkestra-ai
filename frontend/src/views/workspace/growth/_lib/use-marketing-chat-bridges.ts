@@ -116,6 +116,14 @@ export function useFoundationsChatBridge({
     hiddenFromFeed?: boolean;
   } | null>(null);
   const lastFocusedFoundationKeyRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const effectiveFoundationsRoomId = foundationsChatState?.roomId ?? foundationsRoomId;
   const foundationsRoom = useQuery(
@@ -140,7 +148,6 @@ export function useFoundationsChatBridge({
     if (!wsId || !foundationsRoomId) return;
     if (lastFocusedFoundationKeyRef.current === foundationsFocusKey) return;
     lastFocusedFoundationKeyRef.current = foundationsFocusKey;
-    let cancelled = false;
     const focusPromise = isPlaybookView
       ? focusFoundationInChat({
           workspaceId: wsId,
@@ -153,7 +160,11 @@ export function useFoundationsChatBridge({
         }));
     void focusPromise
       .then((res) => {
-        if (cancelled) return;
+        // Check mount + active key instead of a per-run cancelled flag so Strict Mode
+        // double-invocation and unrelated dep changes do not drop the response.
+        if (!mountedRef.current || lastFocusedFoundationKeyRef.current !== foundationsFocusKey) {
+          return;
+        }
         setFoundationsChatState({
           key: foundationsFocusKey,
           roomId: res.roomId,
@@ -170,9 +181,6 @@ export function useFoundationsChatBridge({
           lastFocusedFoundationKeyRef.current = null;
         }
       });
-    return () => {
-      cancelled = true;
-    };
   }, [
     foundationsFocusKey,
     wsId,
@@ -465,6 +473,14 @@ export function useCampaignsChatBridge({
     waitForCanvasItemId?: Id<"projectCanvasItems">;
   } | null>(null);
   const lastFocusedCampaignKeyRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const selectedCampaignRoom = useQuery(
     api.rooms.get,
@@ -512,14 +528,17 @@ export function useCampaignsChatBridge({
     if (!wsId) return;
     if (lastFocusedCampaignKeyRef.current === campaignsFocusKey) return;
     lastFocusedCampaignKeyRef.current = campaignsFocusKey;
-    let cancelled = false;
     void focusCampaignInChat({
       workspaceId: wsId,
       roomId: selectedCampaignRoomId,
       ...(activeCampaignDocTitle ? { deliverableTitle: activeCampaignDocTitle } : {}),
     })
       .then((res) => {
-        if (cancelled) return;
+        // Check mount + active key instead of a per-run cancelled flag so Strict Mode
+        // double-invocation and dep changes like rightPane do not drop the response.
+        if (!mountedRef.current || lastFocusedCampaignKeyRef.current !== campaignsFocusKey) {
+          return;
+        }
         setCampaignsChatState({
           key: campaignsFocusKey,
           roomId: res.roomId,
@@ -556,9 +575,6 @@ export function useCampaignsChatBridge({
           lastFocusedCampaignKeyRef.current = null;
         }
       });
-    return () => {
-      cancelled = true;
-    };
   }, [
     campaignsFocusKey,
     wsId,

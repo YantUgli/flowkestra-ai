@@ -52,15 +52,16 @@ const BLANK_PREVIEW: {
   ],
 };
 
-function formatMoney(amount: number, currency = "USD"): string {
+function formatMoney(amount: number, currency = "IDR"): string {
+  const code = currency || "IDR";
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: currency || "USD",
+      currency: code,
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {
-    return `$${Math.round(amount).toLocaleString()}`;
+    return `${code} ${Math.round(amount).toLocaleString()}`;
   }
 }
 
@@ -118,6 +119,7 @@ export function CampaignsHome({
   onAskGiaHome?: (prompt: string) => Promise<void> | void;
 }) {
   const data = useQuery(api.campaign_funnels.listFunnelCampaigns, { workspaceId });
+  const crmSettings = useQuery(api.crm.getSettings, { workspaceId });
   const launchFunnel = useMutation(api.campaign_funnels.launchFunnelCampaign);
   const archiveRoom = useMutation(api.rooms.setArchived);
 
@@ -152,7 +154,10 @@ export function CampaignsHome({
     const activeCount = list.filter((c) => c.status === "active").length;
     const realChats = list.reduce((sum, c) => sum + (c.metrics.realInboxChats ?? 0), 0);
     const wonRevenue = list.reduce((sum, c) => sum + (c.metrics.wonRevenue ?? 0), 0);
-    const currency = list.find((c) => c.metrics.currency)?.metrics.currency ?? "USD";
+    const currency =
+      list.find((c) => c.metrics.currency)?.metrics.currency ||
+      crmSettings?.defaultCurrency ||
+      "IDR";
     return {
       totalCount: list.length,
       activeCount,
@@ -160,7 +165,7 @@ export function CampaignsHome({
       wonRevenue,
       currency,
     };
-  }, [data?.campaigns]);
+  }, [data?.campaigns, crmSettings?.defaultCurrency]);
 
   const blueprintEntries = useMemo(
     () => [

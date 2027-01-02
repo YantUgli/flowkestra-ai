@@ -22,6 +22,7 @@ const byId = (list: Row[], rowId: unknown) => list.find((row) => row._id === row
 export const fileUrl = (storageId?: string | null) => (storageId ? `${getApiBase()}/api/v1/files/${id(storageId)}` : undefined);
 
 const customerTypeOf = async (ws: string) => (await one(at(ws, ""))).customerType ?? "both";
+const currencyOf = async (ws: string): Promise<string> => (await one(at(ws, "/crm/settings"))).defaultCurrency || "IDR";
 const myRole = async (ws: string): Promise<Row> => {
   const raw = await safeGet<any>(at(ws, "/members"), {});
   const mine = asArray(raw, "members").find((member: Row) => member.user_id === raw.my_user_id);
@@ -109,8 +110,9 @@ export async function linkableAssets(ws: string, kind: string): Promise<Row[]> {
 
 async function funnelMetrics(ws: string, campaign: Row) {
   const linked = new Set(cardsOf(campaign).map((card) => card.linkedAssetId).filter(Boolean));
-  const [pages, forms, links, contacts] = await Promise.all([
-    rows(at(ws, "/landing-pages")), rows(at(ws, "/crm/forms")), rows(at(ws, "/crm/rotators")), rows(at(ws, "/crm/contacts"), "contacts"),
+  const [pages, forms, links, contacts, currency] = await Promise.all([
+    rows(at(ws, "/landing-pages")), rows(at(ws, "/crm/forms")), rows(at(ws, "/crm/rotators")),
+    rows(at(ws, "/crm/contacts"), "contacts"), currencyOf(ws),
   ]);
   const total = (list: Row[], key: string) =>
     list.filter((row) => linked.has(row._id)).reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
@@ -122,7 +124,7 @@ async function funnelMetrics(ws: string, campaign: Row) {
     formSubmissions: total(forms, "submissionsCount"), promoOnlyReplies: 0, realInboxChats: 0,
     broadcastSent: 0, broadcastReplies: 0, leadsCount: leads.length,
     dealsCount: leads.filter((contact) => contact.dealValue).length, wonCount: won.length,
-    wonRevenue: won.reduce((sum, contact) => sum + Number(contact.dealValue ?? 0), 0), currency: "IDR",
+    wonRevenue: won.reduce((sum, contact) => sum + Number(contact.dealValue ?? 0), 0), currency,
   };
 }
 
@@ -202,7 +204,7 @@ async function campaignSources(ws: string) {
 
 async function revenueSources(ws: string) {
   const sources = new Map<string, Row>();
-  const contacts = await rows(at(ws, "/crm/contacts"), "contacts");
+  const [contacts, currency] = await Promise.all([rows(at(ws, "/crm/contacts"), "contacts"), currencyOf(ws)]);
   for (const contact of contacts) {
     const sourceName = contact.sourceFormName || contact.sourceRotatorName || contact.source || "manual";
     const key = `${contact.source}:${sourceName}`;
@@ -216,7 +218,7 @@ async function revenueSources(ws: string) {
   }
   const bySource = [...sources.values()].sort((a, b) => b.wonValue - a.wonValue);
   const sum = (key: string) => bySource.reduce((total, row) => total + row[key], 0);
-  return { currency: "IDR", bySource, broadcastRoi: [], totalWonDeals: sum("wonDeals"), totalWonValue: sum("wonValue") };
+  return { currency, bySource, broadcastRoi: [], totalWonDeals: sum("wonDeals"), totalWonValue: sum("wonValue") };
 }
 
 async function channelsView(a: Args, ws: string) {
@@ -264,6 +266,14 @@ export const VIEWS: Record<string, Handler> = {
   "campaign_funnels:getAssetCampaignUsage": async (a, ws) => {
     const campaigns = (await rows(at(ws, "/campaigns"))).filter((campaign) => usesAsset(campaign, a.assetId));
     return { count: campaigns.length, campaigns: campaigns.map(({ _id, name }) => ({ roomId: _id, name })) };
+  },
+  "marketing:listMarketingProjects": async (_a, ws) => {
+    const [evergreen, campaigns] = await Promise.all([
+      // Read-only: room creation happens via ensureMarketingProjects.
+      safeGet<any>(`/rooms/app_${id(ws)}_marketing`, null),
+      rows(at(ws, "/campaigns")),
+    ]);
+    return { evergreen: evergreen ? toDoc(evergreen) : null, campaigns };
   },
   "marketing:getCampaignByRoom": async (a, ws) => byId(await rows(at(ws, "/campaigns")), a.roomId),
   "strategy_sessions:getSession": async (a, ws) => withProgress(byId(await rows(at(ws, "/strategy-sessions")), a.sessionId)),

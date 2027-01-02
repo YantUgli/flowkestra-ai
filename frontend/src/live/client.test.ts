@@ -346,4 +346,89 @@ describe("createLiveClient", () => {
     );
     assert.equal(calls[1].body, JSON.stringify({ isi: "Halo AI" }));
   });
+
+  it("resolves when selesai carries a list hasil", async () => {
+    const encoder = new TextEncoder();
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        encoder.encode(
+          'event: selesai\ndata: {"proses_id":"prc_5","hasil":[{"id":"t_1"}]}\n\n',
+        ),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+
+    const client = createLiveClient({
+      baseUrl: "https://api.flowkestra.test",
+      token: "tok_kreatif",
+      fetchImpl: mockFetch,
+    });
+
+    const events: LiveStreamEvent[] = [];
+    await client.createTasks("brf_1", (ev) => events.push(ev));
+
+    assert.deepEqual(events, [
+      {
+        event: "selesai",
+        data: { proses_id: "prc_5", hasil: [{ id: "t_1" }] },
+      },
+    ]);
+  });
+
+  it("resolves when selesai has proses_id null and a list hasil", async () => {
+    const encoder = new TextEncoder();
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        encoder.encode(
+          'event: selesai\ndata: {"proses_id":null,"hasil":[{"id":"t_existing"}]}\n\n',
+        ),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+
+    const client = createLiveClient({
+      baseUrl: "https://api.flowkestra.test",
+      token: "tok_kreatif",
+      fetchImpl: mockFetch,
+    });
+
+    const events: LiveStreamEvent[] = [];
+    await client.createTasks("brf_1", (ev) => events.push(ev));
+
+    assert.deepEqual(events, [
+      {
+        event: "selesai",
+        data: { proses_id: null, hasil: [{ id: "t_existing" }] },
+      },
+    ]);
+  });
+
+  it("rejects with ALIRAN_TERPUTUS when selesai is missing hasil", async () => {
+    const encoder = new TextEncoder();
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        encoder.encode(
+          'event: mulai\ndata: {"proses_id":"prc_6","jenis":"susun_tugas"}\n\n' +
+            'event: selesai\ndata: {"proses_id":"prc_6"}\n\n',
+        ),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+
+    const client = createLiveClient({
+      baseUrl: "https://api.flowkestra.test",
+      token: "tok_kreatif",
+      fetchImpl: mockFetch,
+    });
+
+    const events: LiveStreamEvent[] = [];
+    await assert.rejects(
+      () => client.createTasks("brf_1", (ev) => events.push(ev)),
+      (err: unknown) => {
+        assert.ok(err instanceof LiveApiError);
+        assert.equal(err.kode, "ALIRAN_TERPUTUS");
+        assert.equal(err.pesan, "Sambungan terputus sebelum proses selesai.");
+        return true;
+      },
+    );
+    assert.equal(events.length, 1);
+    assert.equal(events[0].event, "mulai");
+  });
 });

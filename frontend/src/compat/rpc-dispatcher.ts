@@ -16,7 +16,7 @@ import {
   setLocalKv,
   setLocalList,
 } from "./store.ts";
-import { UNHANDLED, asArray, safeGet, toDoc } from "./rpc-helpers.ts";
+import { UNHANDLED, asArray, pickAgentConfigFields, safeGet, toDoc } from "./rpc-helpers.ts";
 import { dispatchFase1Mutation } from "./mutations-fase1.ts";
 import { dispatchFase2Mutation } from "./mutations-fase2.ts";
 import { dispatchFase3Mutation } from "./mutations-fase3.ts";
@@ -37,6 +37,7 @@ function normalizeAgent(raw: any, workspaceId: string): any {
   return {
     ...base,
     ...raw,
+    ...pickAgentConfigFields(raw),
     _id: raw._id || base._id,
     workspaceId: raw.workspaceId || workspaceId,
     name: String(raw.name || (isGia ? "GIA" : "Assistant")),
