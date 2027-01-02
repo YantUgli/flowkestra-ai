@@ -105,7 +105,23 @@ def test_full_fase2_marketing_creative_documents_discovery_flow(client):
         json={"title": "Review Januari", "include_ideas": False, "expiry_days": 7},
     )
     assert rl_res.status_code == 201
-    raw_token = rl_res.json()["token"]
+    rl_data = rl_res.json()
+    raw_token = rl_data["token"]
+    link_id = rl_data["id"]
+    assert rl_data["link_id"] == link_id
+    assert rl_data["matched_post_count"] == 1
+
+    rl_list = client.get(f"/api/v1/workspaces/{ws_id}/social/review-links", headers=headers)
+    assert rl_list.status_code == 200
+    assert len(rl_list.json()) == 1
+    rl_row = rl_list.json()[0]
+    assert rl_row["id"] == link_id
+    assert rl_row["campaign_id"] is None
+    assert rl_row["campaign_name"] is None
+    assert rl_row["is_active"] is True
+    assert rl_row["is_expired"] is False
+    assert rl_row["is_revoked"] is False
+    assert rl_row["counts"]["waiting"] == 1
 
     pub_cal = client.get(f"/api/v1/public/calendar-review/{raw_token}")
     assert pub_cal.status_code == 200
@@ -117,6 +133,19 @@ def test_full_fase2_marketing_creative_documents_discovery_flow(client):
     )
     assert approve_res.status_code == 200
     assert approve_res.json()["status"] == "approved"
+
+    rl_list_approved = client.get(f"/api/v1/workspaces/{ws_id}/social/review-links", headers=headers)
+    assert rl_list_approved.status_code == 200
+    assert rl_list_approved.json()[0]["counts"]["approved"] == 1
+
+    revoke_res = client.post(f"/api/v1/social/review-links/{link_id}/revoke", headers=headers)
+    assert revoke_res.status_code == 200
+
+    rl_list_revoked = client.get(f"/api/v1/workspaces/{ws_id}/social/review-links", headers=headers)
+    assert rl_list_revoked.status_code == 200
+    revoked_row = rl_list_revoked.json()[0]
+    assert revoked_row["is_revoked"] is True
+    assert revoked_row["is_active"] is False
 
     # 7. Brand Kit + Document (exact math) + Approval Queue
     bk_res = client.put(

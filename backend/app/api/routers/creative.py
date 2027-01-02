@@ -12,6 +12,7 @@ from app.api.deps import require_editor_ctx, require_member_ctx, require_user
 from app.db.models import DecisionLineage, User, Workspace, utc_now_iso
 from app.db.models_fase2 import (
     LandingPage,
+    MarketingCampaign,
     SocialCustomTemplate,
     SocialPost,
     SocialPostingPlan,
@@ -437,6 +438,28 @@ def create_style_ref(
 
 # --- Social Review Links (Private Manage + Public Client Review) ---
 
+def _posts_in_review_scope(posts: list[SocialPost], link: SocialReviewLink) -> list[SocialPost]:
+    link_dict = {
+        "campaign_id": link.campaign_id,
+        "include_ideas": link.include_ideas,
+        "start_date": link.start_date,
+        "end_date": link.end_date,
+    }
+    return [
+        p
+        for p in posts
+        if is_post_in_review_link_scope(
+            {
+                "status": p.status,
+                "campaign_id": p.campaign_id,
+                "scheduled_at": p.scheduled_at,
+                "published_at": p.published_at,
+            },
+            link_dict,
+        )
+    ]
+
+
 @router.get("/workspaces/{workspace_id}/social/review-links")
 def list_review_links(
     workspace_id: str,
@@ -449,20 +472,47 @@ def list_review_links(
         .where(SocialReviewLink.workspace_id == workspace_id)
         .order_by(SocialReviewLink.created_at.desc())
     ).all()
-    return [
-        {
-            "id": r.id,
-            "title": r.title,
-            "token_prefix": r.token_prefix,
-            "include_ideas": r.include_ideas,
-            "start_date": r.start_date,
-            "end_date": r.end_date,
-            "expires_at": r.expires_at,
-            "revoked_at": r.revoked_at,
-            "created_at": r.created_at,
-        }
-        for r in rows
-    ]
+    if not rows:
+        return []
+    now = utc_now_iso()
+    posts = db.scalars(
+        select(SocialPost).where(SocialPost.workspace_id == workspace_id)
+    ).all()
+    serialized_by_id = {p.id: _ser_post(p) for p in posts}
+    campaign_names = {
+        cid: name
+        for cid, name in db.execute(
+            select(MarketingCampaign.id, MarketingCampaign.name).where(
+                MarketingCampaign.workspace_id == workspace_id
+            )
+        ).all()
+    }
+    result = []
+    for r in rows:
+        is_revoked = bool(r.revoked_at)
+        is_expired = (not is_revoked) and (r.expires_at < now)
+        is_active = (not is_revoked) and (not is_expired)
+        scoped = [serialized_by_id[p.id] for p in _posts_in_review_scope(posts, r)]
+        result.append(
+            {
+                "id": r.id,
+                "title": r.title,
+                "token_prefix": r.token_prefix,
+                "campaign_id": r.campaign_id,
+                "campaign_name": campaign_names.get(r.campaign_id) if r.campaign_id else None,
+                "include_ideas": r.include_ideas,
+                "start_date": r.start_date,
+                "end_date": r.end_date,
+                "expires_at": r.expires_at,
+                "revoked_at": r.revoked_at,
+                "is_revoked": is_revoked,
+                "is_expired": is_expired,
+                "is_active": is_active,
+                "created_at": r.created_at,
+                "counts": compute_review_counts(scoped),
+            }
+        )
+    return result
 
 
 @router.post("/workspaces/{workspace_id}/social/review-links", status_code=201)
@@ -502,15 +552,21 @@ def create_review_link(
         created_at=now,
         updated_at=now,
     )
+    posts = db.scalars(
+        select(SocialPost).where(SocialPost.workspace_id == workspace_id)
+    ).all()
+    matched_post_count = len(_posts_in_review_scope(posts, link))
     db.add(link)
     db.commit()
     return {
         "id": link.id,
+        "link_id": link.id,
         "title": link.title,
         "token": raw_token,
         "token_prefix": link.token_prefix,
         "expires_at": link.expires_at,
         "public_path": f"/review/{raw_token}",
+        "matched_post_count": matched_post_count,
     }
 
 
@@ -546,25 +602,7 @@ def get_public_calendar_review(token: str, db: Session = Depends(get_db)) -> dic
     posts = db.scalars(
         select(SocialPost).where(SocialPost.workspace_id == link.workspace_id)
     ).all()
-    link_dict = {
-        "campaign_id": link.campaign_id,
-        "include_ideas": link.include_ideas,
-        "start_date": link.start_date,
-        "end_date": link.end_date,
-    }
-    scoped = [
-        p
-        for p in posts
-        if is_post_in_review_link_scope(
-            {
-                "status": p.status,
-                "campaign_id": p.campaign_id,
-                "scheduled_at": p.scheduled_at,
-                "published_at": p.published_at,
-            },
-            link_dict,
-        )
-    ]
+    scoped = _posts_in_review_scope(posts, link)
     serialized = [_ser_post(p) for p in scoped]
     return {
         "title": link.title,

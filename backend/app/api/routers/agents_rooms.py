@@ -5,6 +5,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_editor_ctx, require_member_ctx, require_user
@@ -131,7 +132,19 @@ def ensure_gia_agent(db: Session, workspace_id: str) -> Agent:
         created_at=now,
         updated_at=now,
     )
-    db.add(gia)
+    db.flush()
+    try:
+        # Savepoint menjaga perubahan lain di sesi pemanggil bila insert kalah balapan.
+        with db.begin_nested():
+            db.add(gia)
+            db.flush()
+    except IntegrityError:
+        if gia in db:
+            db.expunge(gia)
+        existing = db.get(Agent, gia_id)
+        if existing:
+            return existing
+        raise
     db.commit()
     db.refresh(gia)
     return gia
@@ -496,7 +509,19 @@ def _ensure_room(db: Session, room_id: str, workspace_id: str, name: str, room_k
         created_at=now,
         updated_at=now,
     )
-    db.add(room)
+    db.flush()
+    try:
+        # Savepoint menjaga perubahan lain di sesi pemanggil bila insert kalah balapan.
+        with db.begin_nested():
+            db.add(room)
+            db.flush()
+    except IntegrityError:
+        if room in db:
+            db.expunge(room)
+        existing = db.get(Room, room_id)
+        if existing:
+            return existing
+        raise
     db.commit()
     db.refresh(room)
     return room
