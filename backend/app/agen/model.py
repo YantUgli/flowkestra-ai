@@ -1,7 +1,7 @@
 """Satu panggilan ke satu penyedia model bahasa."""
 import json
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel, SecretStr, ValidationError
 
@@ -97,11 +97,12 @@ def call_model(
     schema: type[BaseModel] | None,
     timeout: float,
     tools: list[dict[str, Any]] | None = None,
+    free_form: Literal["text", "json"] | None = None,
 ) -> ModelReply:
     """Memanggil satu penyedia dan mengembalikan ModelReply, atau melempar ModelError."""
     if schema is not None and tools is not None:
         raise ValueError("schema dan tools tidak boleh dipakai bersamaan")
-    if schema is None and not tools:
+    if schema is None and not tools and free_form is None:
         raise ValueError("schema atau tools harus diisi")
 
     payload: dict[str, Any] = {
@@ -115,9 +116,11 @@ def call_model(
             "type": "json_schema",
             "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
         }
-    else:
+    elif tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
+    elif free_form == "json":
+        payload["response_format"] = {"type": "json_object"}
 
     try:
         data = post_json(provider.url, provider.api_key, payload, timeout)

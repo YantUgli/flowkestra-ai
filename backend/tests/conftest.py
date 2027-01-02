@@ -5,10 +5,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 
+from app.api.routers import MODULE_ROUTERS
+from app.api.workspace_room import router as workspace_room_router
 from app.db.koneksi import mesin
+from app.db.session import get_db
 from app.main import app
 
 
@@ -83,6 +88,14 @@ def model_server():
     server.close()
 
 
+def module_operations() -> set[tuple[str, str]]:
+    """Semua (method, path) milik modul bisnis."""
+    module = FastAPI()
+    for router in (*MODULE_ROUTERS, workspace_room_router):
+        module.include_router(router, prefix="/api/v1")
+    return {(m.upper(), p) for p, operations in module.openapi()["paths"].items() for m in operations}
+
+
 def sql(query: str, **params):
     with mesin().begin() as conn:
         result = conn.execute(text(query), params)
@@ -128,3 +141,23 @@ def add_profile(room, version: int, limit: int, confirmed: bool = True):
         c=room.company, v=version, s="dikonfirmasi" if confirmed else "draf", ok=confirmed,
         i=json.dumps({"batas_diskon_persen": limit}), u=room.users["owner"] if confirmed else None,
     )[0].id
+
+
+@pytest.fixture
+def client():
+    """Klien untuk modul bisnis. Semua perubahannya dibatalkan di akhir tes."""
+    with mesin().connect() as conn:
+        outer = conn.begin()
+        make_session = sessionmaker(bind=conn, autoflush=False, expire_on_commit=False,
+                                    join_transaction_mode="create_savepoint")
+
+        def _session():
+            with make_session() as db:
+                yield db
+
+        app.dependency_overrides[get_db] = _session
+        try:
+            yield TestClient(app)
+        finally:
+            app.dependency_overrides.pop(get_db)
+            outer.rollback()

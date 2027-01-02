@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from conftest import sql
+from conftest import module_operations, sql
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
@@ -251,7 +251,8 @@ FOREIGN_ID_CASES = [
 
 def test_rules_cover_all_openapi_operations():
     actual = {(m.upper(), p) for p, operations in app.openapi()["paths"].items() for m in operations}
-    expected = {(m, f"/api/v1{p}") for m, p in RULES} | PUBLIC
+    # Endpoint modul bisnis diuji di test_hak_akses_modul.py
+    expected = {(m, f"/api/v1{p}") for m, p in RULES} | PUBLIC | module_operations()
     missing, extra = sorted(actual - expected), sorted(expected - actual)
     assert not missing and not extra, f"Endpoint belum terdaftar: {missing}; kelebihan: {extra}"
 

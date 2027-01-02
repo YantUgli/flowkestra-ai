@@ -19,6 +19,7 @@ Flowkestra adalah ruang kerja campaign untuk satu perusahaan. Tim Kreatif menyus
 - **Caption dan pesan yang diperiksa.** Diskon, harga, kode promo, tanggal, dan kata terlarang dicocokkan dengan brief. Yang melanggar ditahan beserta alasannya.
 - **Pelanggan yang tepat waktu.** Riwayat order dari CSV dipakai untuk mengelompokkan pelanggan. Yang tidak mengizinkan dihubungi atau belum waktunya beli tidak dibuatkan pesan.
 - **Tautan dan evaluasi.** Kunjungan tautan, reach, dan order dibandingkan dengan target, lalu AI menjelaskan hasilnya.
+- **Modul bisnis.** CRM, studio konten, landing page, dokumen, ruang proyek, dan asisten AI memakai login dan database yang sama. Konten yang akan keluar tetap diperiksa terhadap brief yang disetujui.
 
 Harga, diskon, segmen pelanggan, dan status target dihitung kode, bukan AI. AI juga tidak punya akses untuk menyetujui atau mengirim apa pun.
 
@@ -43,7 +44,8 @@ backend/
   app/api/       endpoint dan hak akses
   app/agen/      proses AI dan pencarian web
   app/aturan/    harga, pemeriksaan aset, segmen, dan evaluasi
-  app/db/        koneksi database dan catatan aksi
+  app/db/        koneksi database, catatan aksi, dan model modul bisnis
+  app/domain/    aturan modul bisnis, termasuk penjaga brief
   migrasi/       migrasi database
   tests/
 frontend/        aplikasi Next.js
@@ -92,6 +94,10 @@ Salah satu kunci model sudah cukup untuk menjalankan fitur AI. Kalau keduanya di
 | `DAILY_PROCESS_LIMIT` | `500` | Batas proses AI seluruh aplikasi per 24 jam. |
 | `DEMO_LIMIT_PER_VISITOR` | `20` | Batas ruang demo baru per pengunjung per jam. |
 | `DEMO_LIMIT_DAILY` | `300` | Batas ruang demo baru seluruh aplikasi per 24 jam. |
+| `WORKSPACE_AI_DAILY_LIMIT` | `100` | Batas permintaan AI modul bisnis per workspace per 24 jam. |
+| `WORKSPACE_FILES_LIMIT_MB` | `25` | Jumlah ukuran berkas yang boleh disimpan satu workspace. |
+| `ADMIN_EMAIL` | kosong | Alamat email yang boleh menjadi super admin. Kosong berarti tidak ada. |
+| `OPENAI_API_KEY` | kosong | Hanya dipakai kalau model OpenAI dipilih khusus untuk sebuah agen. |
 
 **Frontend**
 

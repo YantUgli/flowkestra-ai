@@ -25,6 +25,8 @@ from app.api.proses import router as proses_router
 from app.api.tautan import public_router as tautan_public_router
 from app.api.tautan import router as tautan_router
 from app.api.tugas import router as tugas_router
+from app.api.routers import MODULE_ROUTERS
+from app.api.workspace_room import router as workspace_room_router
 from app.config import pengaturan
 from app.db.koneksi import mesin
 
@@ -33,9 +35,10 @@ log = logging.getLogger("flowkestra")
 app = FastAPI(title="Flowkestra API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[pengaturan().frontend_origin],
+    allow_origins=pengaturan().frontend_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    max_age=7200,
 )
 
 app.include_router(demo_router, prefix="/api/v1")
@@ -55,6 +58,9 @@ app.include_router(proses_router, prefix="/api/v1")
 app.include_router(tautan_router, prefix="/api/v1")
 app.include_router(tugas_router, prefix="/api/v1")
 app.include_router(tautan_public_router)
+app.include_router(workspace_room_router, prefix="/api/v1")
+for module_router in MODULE_ROUTERS:
+    app.include_router(module_router, prefix="/api/v1")
 app.add_exception_handler(ApiError, handle_api_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 
