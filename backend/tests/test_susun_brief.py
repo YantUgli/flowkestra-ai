@@ -1,5 +1,6 @@
 """Tes prompt dan pemeriksaan hasil AI untuk menyusun brief, tanpa database."""
 import json
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -88,6 +89,22 @@ def test_answer_rejected(changes):
 ])
 def test_options(options, expected):
     assert _answer(_context(), pilihan=options).pilihan == expected
+
+
+@pytest.mark.parametrize("options, expected", [
+    (["10%", "15%", "25%", "30%"], ["10%", "15%", "25%"]),  # batas usaha di PROFILE 25%
+    (["10 persen", "26 persen", "Belum ada diskon"], ["10 persen", "Belum ada diskon"]),
+    (["20-30%", "10%", "5%"], ["10%", "5%"]),
+    (["30%", "40%", "10%"], None),
+    (["Rp500.000", "Rp1.000.000"], ["Rp500.000", "Rp1.000.000"]),
+])
+def test_discount_options_stay_within_company_limit(options, expected):
+    assert _answer(_context(), pilihan=options).pilihan == expected
+
+
+def test_discount_options_without_company_limit():
+    context = replace(_context(), profile=PROFILE.model_copy(update={"batas_diskon_persen": None}))
+    assert _answer(context, pilihan=["30%", "40%"]).pilihan == ["30%", "40%"]
 
 
 # ─── kutipan ──────────────────────────────────────────────────────────────────

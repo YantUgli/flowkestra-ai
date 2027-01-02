@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.agen.cari_web import Source, source_payload
 from app.aturan.angka import mentioned_numbers
+from app.aturan.aset import find_percentages
 from app.aturan.brief import _LABEL, BriefContent, _join_labels, empty_fields
 from app.aturan.profil import ProfileContent
 
@@ -47,7 +48,8 @@ _BRIEF_PROMPT = (
     "- kutipan disalin persis dari isi sumbernya, minimal satu frasa lengkap. sumber diisi nomor sumbernya.\n"
     "Aturan pesan:\n"
     "- Tulis singkat apa yang baru diisi, lalu tanyakan tepat SATU bagian yang masih kosong.\n"
-    "- pilihan berisi 2 sampai 4 jawaban singkat untuk pertanyaan itu kalau masuk akal, selain itu null.\n"
+    "- pilihan berisi 2 sampai 4 jawaban singkat untuk pertanyaan itu kalau masuk akal, selain itu null. "
+    "Pilihan diskon tidak boleh melebihi batas diskon perusahaan di profil.\n"
     "- Kalau tidak ada lagi yang kosong, katakan bahwa brief bisa diajukan ke Owner. "
     "Jangan mengaku sudah mengajukan atau menyetujuinya.\n"
     "- Jangan memakai garis bawah. Sebut bagian brief dengan kata biasa, misalnya \"target order\".\n"
@@ -144,11 +146,15 @@ def _known_texts(context: BriefContext) -> str:
     return "\n".join(texts).casefold()
 
 
-def _clean_options(options: list[str] | None) -> list[str] | None:
+def _clean_options(options: list[str] | None, company_limit: int | None) -> list[str] | None:
+    """Merapikan pilihan, dan membuang diskon yang pasti ditolak saat brief diajukan."""
     kept: dict[str, str] = {}
     for option in options or []:
         option = option.strip()
-        if option and len(option) <= MAX_OPTION:
+        over_limit = company_limit is not None and any(
+            value is None or value > company_limit for _, value in find_percentages(option)
+        )
+        if option and len(option) <= MAX_OPTION and not over_limit:
             kept.setdefault(option.casefold(), option)
     return list(kept.values())[:4] if len(kept) >= 2 else None
 
@@ -176,7 +182,7 @@ def build_answer_schema(context: BriefContext) -> type[BaseModel]:
         @field_validator("pilihan")
         @classmethod
         def clean_options(cls, value: list[str] | None) -> list[str] | None:
-            return _clean_options(value)
+            return _clean_options(value, context.profile.batas_diskon_persen)
 
     return BriefAnswer
 

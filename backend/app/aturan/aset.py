@@ -105,11 +105,17 @@ def _check_discount(kind: str, discount: int, brief: BriefContent) -> Iterator[s
         yield f"Diskon {discount}% {problem} " + ("yang belum diisi" if limit is None else f"{limit}%")
 
 
-def _check_percentages(text: str, discount: int) -> Iterator[str]:
-    numbers = [n for match in _PERCENT.finditer(text) for n in match.groups() if n]
-    for number in numbers:
+def find_percentages(text: str) -> Iterator[tuple[str, Decimal | None]]:
+    """Menghasilkan (tulisan di teks, nilainya). Nilai None berarti angkanya tidak terbaca."""
+    for number in (n for match in _PERCENT.finditer(text) for n in match.groups() if n):
         readable = re.fullmatch(r"\d+(?:[.,]\d{1,2})?", number)
-        if not readable or Decimal(number.replace(",", ".")) != discount:
+        yield number, Decimal(number.replace(",", ".")) if readable else None
+
+
+def _check_percentages(text: str, discount: int) -> Iterator[str]:
+    numbers = list(find_percentages(text))
+    for number, value in numbers:
+        if value != discount:
             yield f"Angka {number}% di teks tidak sama dengan diskon aset {discount}%"
 
     without_number = any(not text[:m.start()].rstrip()[-1:].isdigit() for m in _PERCENT_WORD.finditer(text))
