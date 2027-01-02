@@ -26,6 +26,7 @@ from app.db.session import get_db
 from app.domain.agent_knowledge import VAULT_KEYS, vault_of
 from app.domain.ai_runtime import generate_ai_reply
 from app.domain.brief_guard import discount_warning
+from app.domain.reply_language import Language, is_english, keep_plan_language, language_rule, reply_language
 from app.domain.ui_actions import SCREEN_TOOL, build_plan, parse_snapshot, screen_prompt, skip_open_pages
 
 router = APIRouter(tags=["fase4-agents-rooms"])
@@ -496,6 +497,7 @@ class RoomMessageSendBody(BaseModel):
     model: str | None = None
     uiSnapshot: str | None = Field(default=None, max_length=30000)
     canAct: bool = False
+    presetPrompt: bool = False
     screenId: str | None = Field(default=None, max_length=80)
     chainId: str | None = Field(default=None, max_length=80)
 
@@ -915,9 +917,12 @@ def _run_and_save_agent_reply(
     screen_id: str | None,
     chain_id: str | None,
     original_request: str,
+    language: Language,
     depth: int,
     offer_tool: bool,
 ) -> dict[str, Any]:
+    extra_context = f"{extra_context}\n\n{language_rule(language)}"
+
     def ask(message: str) -> dict[str, Any]:
         return generate_ai_reply(
             db=db,
@@ -961,7 +966,8 @@ def _run_and_save_agent_reply(
             chain_id=eff_chain_id,
         )
         if plan is not None:
-            if not content:
+            keep_plan_language(plan, language)
+            if not content or (language == "Indonesian" and is_english(content)):
                 content = plan["summary"]
             typed = [s["value"] for s in plan["steps"] if s["action"] == "type" and s.get("value")]
             warning = discount_warning(db, room.workspace_id, typed)
@@ -1002,6 +1008,7 @@ def _run_and_save_agent_reply(
                     "messageId": agent_msg.id,
                     "threadId": thread_id,
                     "request": original_request[:2000],
+                    "language": language,
                     "depth": depth,
                     "model": model_override,
                 },
@@ -1141,6 +1148,7 @@ def send_room_message(
         screen_id=screen_id,
         chain_id=body.chainId,
         original_request=text,
+        language=reply_language(text, preset=body.presetPrompt),
         depth=0,
         offer_tool=offer_tool,
     )
@@ -1301,6 +1309,7 @@ def submit_ui_plan_inspection(
         screen_id=saved_screen_id,
         chain_id=saved_chain_id,
         original_request=saved_request,
+        language="English" if data.get("language") == "English" else "Indonesian",
         depth=next_depth,
         offer_tool=offer_tool,
     )
@@ -1429,7 +1438,8 @@ def send_test_chat(agent_id: str, body: TestChatSendBody, user: User = Depends(r
         user_message=text,
         # Draf yang belum disimpan ikut dicoba tanpa mengubah agennya
         extra_context="This is a sandbox test chat with the workspace owner."
-        + (f"\n\nUnsaved draft instructions to follow:\n{body.instructions}" if body.instructions else ""),
+        + (f"\n\nUnsaved draft instructions to follow:\n{body.instructions}" if body.instructions else "")
+        + f"\n\n{language_rule(reply_language(text))}",
         model_override=body.model,
     )
 
