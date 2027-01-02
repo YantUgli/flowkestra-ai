@@ -3,6 +3,7 @@
 import React, { useCallback, useContext } from "react";
 import { CompatAuthContext, ConvexProvider, type ConvexReactClient } from "./convex-react.tsx";
 import { clearLocalAuth, localSignIn, localSignUp } from "./local-fallback.ts";
+import { registerAccount } from "./sign-up.ts";
 import { fastapiFetch, getToken, isFallbackEligibleError, isLocalToken, notify, setToken } from "./store.ts";
 import { clearLiveSession } from "../live/session.ts";
 
@@ -46,24 +47,18 @@ export function useAuthActions() {
         throw new Error("Google sign-in belum dikonfigurasi di lokal. Gunakan email & password.");
       }
       const flow = data.flow || "signIn";
-      if (flow === "reset") {
-        return { signingIn: false };
-      }
-      if (flow === "reset-verification") {
-        throw new Error("Reset password email belum aktif di backend lokal.");
+      if (flow === "reset" || flow === "reset-verification") {
+        throw new Error("Atur ulang kata sandi lewat email belum tersedia.");
       }
       if (flow === "signUp") {
         let token: string;
         try {
-          const res = await fastapiFetch<any>("/auth/register", {
-            method: "POST",
-            auth: false,
-            body: {
-              name: data.name || data.email?.split("@")[0] || "Owner",
-              email: data.email,
-              password: data.password,
-              workspace_name: data.workspaceName || `${data.name || "My"} Workspace`,
-            },
+          const res = await registerAccount({
+            name: data.name ?? "",
+            email: data.email ?? "",
+            password: data.password ?? "",
+            workspaceName: data.workspaceName,
+            phone: data.phone,
           });
           token = res.token;
         } catch (err) {

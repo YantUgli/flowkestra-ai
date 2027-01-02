@@ -143,10 +143,10 @@ function CompanyEntry({ plgBannerText }: { plgBannerText: string | null }) {
     return (
       <div className="space-y-2 rounded-xl border bg-card p-5">
         <p className="font-serif text-lg font-semibold">
-          Opening {workspaces[0].name}...
+          Membuka {workspaces[0].name}...
         </p>
         <p className="text-sm text-muted-foreground">
-          Taking you to your dedicated company workspace.
+          Sebentar, kami siapkan halamannya.
         </p>
       </div>
     );

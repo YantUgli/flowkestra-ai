@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api.js";
 import { CompatAuthContext } from "@/compat/convex-react.tsx";
+import { signInErrorMessage } from "@/compat/sign-up.ts";
 import { LiveApiError } from "@/live/client.ts";
 import { startLiveSession } from "@/live/session.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -33,7 +34,14 @@ import {
 import { cn } from "@/lib/utils.ts";
 import { AuthSplitShell, type AuthShellMode } from "./auth-shell.tsx";
 
-type FieldKey = "name" | "phone" | "email" | "password" | "resetCode" | "terms";
+type FieldKey = "name" | "businessName" | "phone" | "email" | "password" | "terms";
+
+const STRENGTH_LABELS: Record<1 | 2 | 3 | 4, string> = {
+  1: "Terlalu pendek",
+  2: "Cukup",
+  3: "Baik",
+  4: "Kuat",
+};
 
 function readPlgContextBanner(searchParams: URLSearchParams): string | null {
   let rawDiagnostic = searchParams.get("diagnostic");
@@ -56,7 +64,7 @@ function readPlgContextBanner(searchParams: URLSearchParams): string | null {
     try {
       const host = new URL(candidate).hostname.replace(/^www\./i, "");
       if (host && host.includes(".")) {
-        return `Your website scan for ${host} will start automatically once you're in.`;
+        return `Halaman ${host} akan dibaca otomatis setelah Anda masuk.`;
       }
     } catch {
       // Ignore malformed URL.
@@ -65,7 +73,7 @@ function readPlgContextBanner(searchParams: URLSearchParams): string | null {
   if (rawClone?.trim()) {
     const trimmed = rawClone.trim().slice(0, 120);
     if (/^(form|booking):[a-z0-9][a-z0-9_-]{0,99}$/i.test(trimmed)) {
-      return "Ready to clone your template into your new workspace.";
+      return "Templat Anda siap disalin setelah Anda masuk.";
     }
   }
   return null;
@@ -120,7 +128,6 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
   const publicCfg = useQuery(api.saas.admin.getPublicAuthConfig, {});
 
   const brandName = publicCfg?.brandName || "Flowkestra";
-  const trialDays = publicCfg?.defaultTrialDays ?? 14;
   const googleAuthEnabled = Boolean(publicCfg?.googleAuthEnabled);
   const publicSignupsPaused = publicCfg?.publicSignupsEnabled === false;
 
@@ -136,14 +143,14 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
     redirectParam,
     routeMode === "admin" ? "/admin" : "/",
   );
+  const isInviteRedirect = safeRedirect.startsWith("/invite/");
 
-  const [resetStep, setResetStep] = useState<"request" | "verify">("request");
   const [name, setName] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [dialCode, setDialCode] = useState("+62");
   const [phoneInput, setPhoneInput] = useState("");
   const [email, setEmail] = useState(() => emailParam?.trim() ?? "");
   const [password, setPassword] = useState("");
-  const [resetCode, setResetCode] = useState("");
   const [referralCode, setReferralCode] = useState(() => {
     if (urlRefParam?.trim()) return urlRefParam.trim();
     if (typeof window !== "undefined") {
@@ -201,50 +208,55 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
 
   const validateSingleField = (key: FieldKey, currentValues?: {
     name?: string;
+    businessName?: string;
     phoneInput?: string;
     email?: string;
     password?: string;
-    resetCode?: string;
     agreedTerms?: boolean;
   }): string | undefined => {
     const vName = currentValues?.name ?? name;
+    const vBusinessName = currentValues?.businessName ?? businessName;
     const vPhone = currentValues?.phoneInput ?? phoneInput;
     const vEmail = (currentValues?.email ?? email).trim();
     const vPassword = currentValues?.password ?? password;
-    const vResetCode = (currentValues?.resetCode ?? resetCode).trim();
     const vTerms = currentValues?.agreedTerms ?? agreedTerms;
 
     if (key === "name" && routeMode === "signUp") {
-      if (!vName.trim()) return "Please enter your full name.";
+      if (!vName.trim()) return "Isi nama Anda.";
+    }
+    if (key === "businessName" && routeMode === "signUp" && !isInviteRedirect) {
+      if (!vBusinessName.trim()) return "Isi nama usaha Anda.";
     }
     if (key === "phone" && routeMode === "signUp") {
       if (vPhone.trim() && !normalizeWhatsappNumber(dialCode, vPhone)) {
-        return "Enter a valid WhatsApp number (at least 7 digits).";
+        return "Nomor WhatsApp belum benar.";
       }
     }
     if (key === "email") {
-      if (!vEmail) return "Please enter your email address.";
+      if (!vEmail) {
+        return routeMode === "admin"
+          ? "Please enter your email address."
+          : "Isi alamat email.";
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vEmail)) {
-        return "Enter an email address in the format you@company.com.";
+        return routeMode === "admin"
+          ? "Enter an email address in the format you@company.com."
+          : "Tulis email lengkap, contoh: nama@usaha.com.";
       }
     }
     if (key === "password") {
-      if (routeMode === "reset" && resetStep === "request") return undefined;
-      if (!vPassword) return "Please enter your password.";
-      if (
-        (routeMode === "signUp" ||
-          (routeMode === "reset" && resetStep === "verify")) &&
-        vPassword.length < 8
-      ) {
-        return "Use at least 8 characters for your password.";
+      if (!vPassword) {
+        return routeMode === "admin"
+          ? "Please enter your password."
+          : "Isi kata sandi.";
       }
-    }
-    if (key === "resetCode" && routeMode === "reset" && resetStep === "verify") {
-      if (!vResetCode) return "Enter the verification code sent to your email.";
+      if (routeMode === "signUp" && vPassword.length < 8) {
+        return "Kata sandi minimal 8 karakter.";
+      }
     }
     if (key === "terms" && routeMode === "signUp") {
       if (!vTerms) {
-        return "Please accept the Terms of Service and Privacy Policy to create your account.";
+        return "Centang persetujuan ini untuk membuat akun.";
       }
     }
     return undefined;
@@ -271,9 +283,9 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
   const focusFirstInvalidControl = (errors: Partial<Record<FieldKey, string>>) => {
     const order: Array<{ key: FieldKey; id: string }> = [
       { key: "name", id: "auth-full-name" },
+      { key: "businessName", id: "auth-business-name" },
       { key: "phone", id: "auth-whatsapp" },
       { key: "email", id: "auth-email" },
-      { key: "resetCode", id: "auth-reset-code" },
       { key: "password", id: "auth-password" },
       { key: "terms", id: "auth-terms" },
     ];
@@ -321,7 +333,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
       setFormError(
         err instanceof Error
           ? err.message
-          : "Could not start Google sign-in. Please use email and password.",
+          : "Belum bisa memulai masuk dengan Google. Silakan gunakan email dan kata sandi.",
       );
       setGoogleSubmitting(false);
     }
@@ -333,12 +345,10 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
 
     const activeKeys: FieldKey[] =
       routeMode === "signUp"
-        ? ["name", "phone", "email", "password", "terms"]
-        : routeMode === "reset"
-          ? resetStep === "request"
-            ? ["email"]
-            : ["email", "resetCode", "password"]
-          : ["email", "password"];
+        ? isInviteRedirect
+          ? ["name", "phone", "email", "password", "terms"]
+          : ["name", "businessName", "phone", "email", "password", "terms"]
+        : ["email", "password"];
 
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     const nextTouched: Partial<Record<FieldKey, boolean>> = {};
@@ -357,49 +367,6 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
 
     const trimmedEmail = email.trim().toLowerCase();
 
-    if (routeMode === "reset" && resetStep === "request") {
-      try {
-        setSubmitting(true);
-        const fd = new FormData();
-        fd.set("email", trimmedEmail);
-        fd.set("flow", "reset");
-        await signIn("password", fd);
-        setResetStep("verify");
-        setPassword("");
-        setResetCode("");
-        toast.success("Verification code sent! Check your inbox.");
-      } catch (err) {
-        setFormError(
-          err instanceof Error
-            ? err.message
-            : "Could not send password reset email.",
-        );
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (routeMode === "reset" && resetStep === "verify") {
-      try {
-        setSubmitting(true);
-        const fd = new FormData();
-        fd.set("email", trimmedEmail);
-        fd.set("code", resetCode.trim());
-        fd.set("newPassword", password);
-        fd.set("flow", "reset-verification");
-        await signIn("password", fd);
-        await saveBrowserCredential(trimmedEmail, password);
-        toast.success("Password updated! Taking you inside...");
-        navigate(safeRedirect, { replace: true });
-      } catch {
-        setFormError("Invalid or expired verification code. Please try again.");
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
     try {
       setSubmitting(true);
       if (referralCode.trim() && typeof window !== "undefined") {
@@ -413,6 +380,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
 
       if (routeMode === "signUp") {
         if (name.trim()) fd.set("name", name.trim());
+        fd.set("workspaceName", isInviteRedirect ? "" : businessName.trim());
         const normalizedPhone = normalizeWhatsappNumber(dialCode, phoneInput);
         if (normalizedPhone) fd.set("phone", normalizedPhone);
       }
@@ -425,34 +393,26 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
       );
 
       if (routeMode === "signUp") {
-        toast.success(`Welcome to ${brandName}! Let's set up your company.`);
+        toast.success(
+          isInviteRedirect
+            ? "Akun sudah dibuat."
+            : "Akun sudah dibuat. Mari lengkapi data usaha Anda.",
+        );
       }
       if (routeMode !== "admin") {
         navigate(safeRedirect, { replace: true });
       }
     } catch (err) {
-      const raw = err instanceof Error ? err.message : "";
-      if (
-        raw.includes("InvalidAccountId") ||
-        raw.includes("InvalidSecret") ||
-        raw.includes("Invalid credentials")
-      ) {
-        setFormError(
+      setFormError(
+        signInErrorMessage(
+          err,
           routeMode === "admin"
-            ? "Incorrect admin email or password."
-            : "Incorrect email or password. First time here? Start a free trial below.",
-        );
-      } else if (raw.includes("already exists")) {
-        setFormError(
-          "An account with this email already exists. Sign in instead or reset your password.",
-        );
-      } else {
-        setFormError(
-          routeMode === "signUp"
-            ? "Could not create your account. Please verify your details and try again."
-            : "Could not sign in. Please double-check your email and password.",
-        );
-      }
+            ? "admin"
+            : routeMode === "signUp"
+              ? "signUp"
+              : "signIn",
+        ),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -480,22 +440,22 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
       </span>
     ) : routeMode === "signUp" ? (
       <span className="text-muted-foreground">
-        Already have an account?{" "}
+        Sudah punya akun?{" "}
         <Link
           to={buildAuthUrl("/login", sharedUrlParams)}
           className="font-semibold text-primary underline-offset-4 hover:underline"
         >
-          Sign in →
+          Masuk
         </Link>
       </span>
     ) : publicSignupsPaused ? null : (
       <span className="text-muted-foreground">
-        Don&apos;t have an account?{" "}
+        Belum punya akun?{" "}
         <Link
           to={buildAuthUrl("/signup", sharedUrlParams)}
           className="font-semibold text-primary underline-offset-4 hover:underline"
         >
-          Start free trial →
+          Daftar
         </Link>
       </span>
     );
@@ -504,7 +464,6 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
     <AuthSplitShell
       mode={routeMode}
       brandName={brandName}
-      trialDays={trialDays}
       selectedPlan={planParam}
       selectedInterval={intervalParam}
       referralCode={referralCode.trim() || null}
@@ -521,14 +480,14 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                 id="auth-form-heading"
                 className="font-serif text-xl font-semibold tracking-tight sm:text-2xl"
               >
-                Signups are paused
+                Pendaftaran sedang ditutup
               </h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                New public signups are currently paused. Please contact support or use an invite link.
+                Untuk sementara akun baru belum bisa dibuat.
               </p>
               {publicCfg?.supportEmail && (
                 <p className="pt-1 text-xs text-muted-foreground">
-                  Support:{" "}
+                  Bantuan:{" "}
                   <a
                     href={`mailto:${publicCfg.supportEmail}`}
                     className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
@@ -540,9 +499,51 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
             </div>
             <Button asChild className="h-10 w-full cursor-pointer font-medium">
               <Link to={buildAuthUrl("/login", sharedUrlParams)}>
-                Back to Sign In
+                Kembali ke halaman masuk
               </Link>
             </Button>
+          </div>
+        ) : routeMode === "reset" ? (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <h1
+                id="auth-form-heading"
+                className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
+              >
+                Kata sandi belum bisa diatur ulang sendiri
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Flowkestra belum bisa mengirim email pengaturan ulang.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-border bg-card p-5">
+              <p className="text-xs font-semibold text-foreground">
+                Yang bisa Anda coba
+              </p>
+              <ul className="list-disc space-y-1.5 pl-4 text-sm text-muted-foreground">
+                <li>Cek kata sandi yang tersimpan di browser atau ponsel Anda.</li>
+                <li>Masuk dari perangkat yang masih terhubung ke akun Anda.</li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <Button asChild className="h-10 w-full cursor-pointer font-medium">
+                <Link to={buildAuthUrl("/login", sharedUrlParams)}>
+                  Kembali ke halaman masuk
+                </Link>
+              </Button>
+              {!publicSignupsPaused && (
+                <div className="text-center text-xs">
+                  <Link
+                    to={buildAuthUrl("/signup", sharedUrlParams)}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Buat akun baru
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
         <>
@@ -554,12 +555,6 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
               Platform Super Admin
             </div>
           )}
-          {routeMode === "signUp" && (
-            <div className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
-              <Sparkles className="size-3.5" />
-              Free {trialDays}-day trial · no credit card required
-            </div>
-          )}
           <h1
             id="auth-form-heading"
             className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
@@ -567,23 +562,19 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
             {routeMode === "admin"
               ? "Admin sign in"
               : routeMode === "signUp"
-                ? `Create your ${brandName} account`
-                : routeMode === "reset"
-                  ? resetStep === "request"
-                    ? "Reset your password"
-                    : "Enter verification code"
-                  : `Sign in to ${brandName}`}
+                ? isInviteRedirect
+                  ? "Buat akun Anda"
+                  : "Buat akun usaha Anda"
+                : `Masuk ke ${brandName}`}
           </h1>
           <p className="text-sm text-muted-foreground">
             {routeMode === "admin"
               ? `Reserved panel for ${brandName} SaaS operators.`
               : routeMode === "signUp"
-                ? "Set up your owner profile first, then launch your isolated company workspace."
-                : routeMode === "reset"
-                  ? resetStep === "request"
-                    ? "Enter your account email and we'll send a 1-hour reset code."
-                    : `Enter the code sent to ${email.trim().toLowerCase()} and choose a new password.`
-                  : "Manage conversations, AI specialists, and approvals in one workspace."}
+                ? isInviteRedirect
+                  ? "Setelah ini Anda langsung bergabung ke usaha yang mengundang."
+                  : "Setelah ini kami pandu mengisi data usaha, lima pertanyaan saja."
+                : "Lanjutkan pekerjaan usaha Anda."}
           </p>
         </div>
 
@@ -604,6 +595,8 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
           <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-3.5">
             <Button
               type="button"
+              // On sign-up the form is the main action, so only one button is filled.
+              variant={routeMode === "signUp" ? "outline" : "default"}
               disabled={demoSubmitting || submitting || googleSubmitting}
               onClick={() => void handleEnterDemo()}
               className="h-10 w-full cursor-pointer gap-2 font-medium"
@@ -638,12 +631,12 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                 ) : (
                   <GoogleGlyph />
                 )}
-                Continue with Google
+                Lanjutkan dengan Google
               </Button>
               <div className="relative flex items-center py-0.5">
                 <div className="grow border-t border-border" />
                 <span className="mx-3 shrink text-[11px] uppercase tracking-wider text-muted-foreground">
-                  or continue with email
+                  atau dengan email
                 </span>
                 <div className="grow border-t border-border" />
               </div>
@@ -664,7 +657,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
           {routeMode === "signUp" && (
             <div className="space-y-1.5">
               <Label htmlFor="auth-full-name">
-                Full name <span aria-hidden="true" className="text-destructive">*</span>
+                Nama Anda <span aria-hidden="true" className="text-destructive">*</span>
               </Label>
               <Input
                 id="auth-full-name"
@@ -674,7 +667,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                 maxLength={100}
                 autoComplete="name"
                 enterKeyHint="next"
-                placeholder="Your full name"
+                placeholder="Nama lengkap Anda"
                 value={name}
                 disabled={submitting}
                 aria-invalid={fieldErrors.name ? "true" : "false"}
@@ -701,23 +694,64 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
             </div>
           )}
 
+          {/* Business Name (Sign Up, hidden for invites) */}
+          {routeMode === "signUp" && !isInviteRedirect && (
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-business-name">
+                Nama usaha <span aria-hidden="true" className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="auth-business-name"
+                name="organization"
+                type="text"
+                required
+                maxLength={100}
+                autoComplete="organization"
+                enterKeyHint="next"
+                placeholder="Contoh: Toko Melati"
+                value={businessName}
+                disabled={submitting}
+                aria-invalid={fieldErrors.businessName ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.businessName ? "auth-business-name-error" : undefined
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBusinessName(val);
+                  clearFieldErrorOnInput("businessName", { businessName: val });
+                }}
+                onBlur={() =>
+                  handleFieldBlur("businessName", businessName.length > 0)
+                }
+                className="h-10"
+              />
+              {fieldErrors.businessName && (
+                <p
+                  id="auth-business-name-error"
+                  className="flex items-center gap-1.5 text-xs text-destructive"
+                >
+                  <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>{fieldErrors.businessName}</span>
+                </p>
+              )}
+            </div>
+          )}
+
           {/* WhatsApp Number (Sign Up) */}
           {routeMode === "signUp" && (
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="auth-whatsapp">WhatsApp number</Label>
-                <span
-                  id="auth-whatsapp-hint"
-                  className="text-[11px] text-muted-foreground"
-                >
-                  For trial &amp; billing alerts
-                </span>
-              </div>
+              <Label htmlFor="auth-whatsapp">Nomor WhatsApp</Label>
+              <p
+                id="auth-whatsapp-hint"
+                className="text-[11px] text-muted-foreground"
+              >
+                Boleh dikosongkan. Nomor ini ditawarkan sebagai kontak untuk pembeli.
+              </p>
               <div className="flex items-center gap-2">
                 <select
                   id="auth-dial-code"
                   name="dialCode"
-                  aria-label="Country dial code"
+                  aria-label="Kode negara"
                   value={dialCode}
                   disabled={submitting}
                   onChange={(e) => setDialCode(e.target.value)}
@@ -783,12 +817,10 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
               required
               spellCheck={false}
               autoComplete="username"
-              enterKeyHint={
-                routeMode === "reset" && resetStep === "request"
-                  ? "done"
-                  : "next"
+              enterKeyHint="next"
+              placeholder={
+                routeMode === "admin" ? "you@company.com" : "nama@usaha.com"
               }
-              placeholder="you@company.com"
               value={email}
               disabled={submitting}
               aria-invalid={fieldErrors.email ? "true" : "false"}
@@ -812,174 +844,109 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
             )}
           </div>
 
-          {/* One-Time Reset Code */}
-          {routeMode === "reset" && resetStep === "verify" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="auth-reset-code">Verification code</Label>
-              <Input
-                id="auth-reset-code"
-                name="code"
-                type="text"
-                inputMode="numeric"
-                required
-                spellCheck={false}
-                autoCapitalize="none"
-                autoCorrect="off"
-                autoComplete="one-time-code"
-                enterKeyHint="next"
-                placeholder="Enter code from your email"
-                value={resetCode}
-                disabled={submitting}
-                aria-invalid={fieldErrors.resetCode ? "true" : "false"}
-                aria-describedby={
-                  fieldErrors.resetCode ? "auth-reset-code-error" : undefined
-                }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setResetCode(val);
-                  clearFieldErrorOnInput("resetCode", { resetCode: val });
-                }}
-                onBlur={() =>
-                  handleFieldBlur("resetCode", resetCode.length > 0)
-                }
-                className="h-10 font-mono tracking-wider"
-              />
-              {fieldErrors.resetCode && (
-                <p
-                  id="auth-reset-code-error"
-                  className="flex items-center gap-1.5 text-xs text-destructive"
+          {/* Password */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="auth-password">
+                {routeMode === "admin" ? "Password" : "Kata sandi"}{" "}
+                {routeMode === "signUp" && (
+                  <span aria-hidden="true" className="text-destructive">
+                    *
+                  </span>
+                )}
+              </Label>
+              {(routeMode === "signIn" || routeMode === "admin") && (
+                <Link
+                  to={buildAuthUrl("/forgot-password", {
+                    redirect:
+                      routeMode === "admin" ? "/admin" : redirectParam,
+                    email: email.trim() || undefined,
+                  })}
+                  className="text-xs font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{fieldErrors.resetCode}</span>
-                </p>
+                  {routeMode === "admin"
+                    ? "Forgot password?"
+                    : "Lupa kata sandi?"}
+                </Link>
               )}
             </div>
-          )}
 
-          {/* Password */}
-          {!(routeMode === "reset" && resetStep === "request") && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="auth-password">
-                  {routeMode === "reset" ? "New password" : "Password"}{" "}
-                  {routeMode === "signUp" && (
-                    <span aria-hidden="true" className="text-destructive">
-                      *
-                    </span>
-                  )}
-                </Label>
-                {(routeMode === "signIn" || routeMode === "admin") && (
-                  <Link
-                    to={buildAuthUrl("/forgot-password", {
-                      redirect:
-                        routeMode === "admin" ? "/admin" : redirectParam,
-                      email: email.trim() || undefined,
-                    })}
-                    className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                )}
-              </div>
+            {routeMode === "signUp" && (
+              <p
+                id="auth-password-rules"
+                className="text-[11px] text-muted-foreground"
+              >
+                Minimal 8 karakter.
+              </p>
+            )}
 
-              {(routeMode === "signUp" ||
-                (routeMode === "reset" && resetStep === "verify")) && (
-                <p
-                  id="auth-password-rules"
-                  className="text-[11px] text-muted-foreground"
-                >
-                  Minimum 8 characters. Use the eye icon to verify your password.
-                </p>
-              )}
+            <PasswordInput
+              id="auth-password"
+              name="password"
+              required
+              minLength={routeMode === "signUp" ? 8 : undefined}
+              autoComplete={
+                routeMode === "signUp" ? "new-password" : "current-password"
+              }
+              enterKeyHint="done"
+              placeholder={
+                routeMode === "signUp" ? "Buat kata sandi" : "••••••••••••"
+              }
+              value={password}
+              disabled={submitting}
+              aria-invalid={fieldErrors.password ? "true" : "false"}
+              aria-describedby={
+                [
+                  routeMode === "signUp" ? "auth-password-rules" : "",
+                  fieldErrors.password ? "auth-password-error" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                setPassword(val);
+                clearFieldErrorOnInput("password", { password: val });
+              }}
+              onBlur={() => handleFieldBlur("password", password.length > 0)}
+              className="h-10"
+            />
 
-              <PasswordInput
-                id="auth-password"
-                name="password"
-                required
-                minLength={
-                  routeMode === "signUp" ||
-                  (routeMode === "reset" && resetStep === "verify")
-                    ? 8
-                    : undefined
-                }
-                autoComplete={
-                  routeMode === "signUp" ||
-                  (routeMode === "reset" && resetStep === "verify")
-                    ? "new-password"
-                    : "current-password"
-                }
-                enterKeyHint="done"
-                placeholder={
-                  routeMode === "signUp" ||
-                  (routeMode === "reset" && resetStep === "verify")
-                    ? "Create a strong password"
-                    : "••••••••••••"
-                }
-                value={password}
-                disabled={submitting}
-                aria-invalid={fieldErrors.password ? "true" : "false"}
-                aria-describedby={
-                  [
-                    routeMode === "signUp" ||
-                    (routeMode === "reset" && resetStep === "verify")
-                      ? "auth-password-rules"
-                      : "",
-                    fieldErrors.password ? "auth-password-error" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ") || undefined
-                }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setPassword(val);
-                  clearFieldErrorOnInput("password", { password: val });
-                }}
-                onBlur={() => handleFieldBlur("password", password.length > 0)}
-                className="h-10"
-              />
-
-              {/* Live 4-bar Password Strength Meter (Sign Up & Reset) */}
-              {(routeMode === "signUp" ||
-                (routeMode === "reset" && resetStep === "verify")) && (
-                <div className="space-y-1 pt-0.5">
-                  <div
-                    aria-hidden="true"
-                    className="grid grid-cols-4 gap-1.5"
-                  >
-                    {[1, 2, 3, 4].map((segment) => (
-                      <div
-                        key={segment}
-                        className={cn(
-                          "h-1 rounded-full transition-colors",
-                          password.length > 0 && strength.score >= segment
-                            ? strengthColors[strength.score]
-                            : "bg-muted",
-                        )}
-                      />
-                    ))}
-                  </div>
+            {/* Live 4-bar Password Strength Meter (Sign Up) */}
+            {routeMode === "signUp" && (
+              <div className="space-y-1 pt-0.5">
+                <div aria-hidden="true" className="grid grid-cols-4 gap-1.5">
+                  {[1, 2, 3, 4].map((segment) => (
+                    <div
+                      key={segment}
+                      className={cn(
+                        "h-1 rounded-full transition-colors",
+                        password.length > 0 && strength.score >= segment
+                          ? strengthColors[strength.score]
+                          : "bg-muted",
+                      )}
+                    />
+                  ))}
+                </div>
+                {password.length > 0 && strength.score > 0 && (
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>
-                      {password.length > 0
-                        ? `Strength: ${strength.label}`
-                        : strength.hint}
-                    </span>
+                    <span>Kekuatan: {STRENGTH_LABELS[strength.score]}</span>
                     <span className="font-mono">{password.length}/8+</span>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            )}
 
-              {fieldErrors.password && (
-                <p
-                  id="auth-password-error"
-                  className="flex items-center gap-1.5 text-xs text-destructive"
-                >
-                  <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{fieldErrors.password}</span>
-                </p>
-              )}
-            </div>
-          )}
+            {fieldErrors.password && (
+              <p
+                id="auth-password-error"
+                className="flex items-center gap-1.5 text-xs text-destructive"
+              >
+                <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{fieldErrors.password}</span>
+              </p>
+            )}
+          </div>
 
           {/* Optional Referral Code (Sign Up) */}
           {routeMode === "signUp" && (
@@ -991,15 +958,15 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                   className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Gift className="size-3.5 text-primary" />
-                  Have a referral or partner code?
+                  Punya kode referral?
                   <ChevronDown className="size-3.5" />
                 </button>
               ) : (
                 <div className="space-y-1.5">
                   <Label htmlFor="auth-referral" className="text-xs">
-                    Referral code{" "}
+                    Kode referral{" "}
                     <span className="font-normal text-muted-foreground">
-                      (optional)
+                      (boleh kosong)
                     </span>
                   </Label>
                   <Input
@@ -1011,7 +978,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                     autoCapitalize="none"
                     autoCorrect="off"
                     enterKeyHint="done"
-                    placeholder="Enter invite code (if any)"
+                    placeholder="Masukkan kode"
                     value={referralCode}
                     disabled={submitting}
                     onChange={(e) => setReferralCode(e.target.value)}
@@ -1048,25 +1015,25 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                   htmlFor="auth-terms"
                   className="cursor-pointer text-xs leading-relaxed text-muted-foreground"
                 >
-                  I agree to the{" "}
+                  Saya setuju dengan{" "}
                   <Link
                     to="/terms"
                     target="_blank"
                     rel="noreferrer"
                     className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
                   >
-                    Terms of Service
+                    Ketentuan Layanan
                   </Link>{" "}
-                  and{" "}
+                  dan{" "}
                   <Link
                     to="/privacy"
                     target="_blank"
                     rel="noreferrer"
                     className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
                   >
-                    Privacy Policy
+                    Kebijakan Privasi
                   </Link>{" "}
-                  of {brandName}.
+                  {brandName}.
                 </label>
               </div>
               {fieldErrors.terms && (
@@ -1105,12 +1072,8 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
               {routeMode === "admin"
                 ? "Sign in to Admin Console"
                 : routeMode === "signUp"
-                  ? "Create account"
-                  : routeMode === "reset"
-                    ? resetStep === "request"
-                      ? "Send verification code"
-                      : "Update password & sign in"
-                    : "Sign in"}
+                  ? "Buat akun"
+                  : "Masuk"}
             </span>
             {!submitting && <ArrowRight className="size-4" />}
           </Button>
@@ -1128,34 +1091,24 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
                 Sign in as user here
               </Link>
             </p>
-          ) : routeMode === "reset" ? (
-            <p>
-              Remembered your password?{" "}
-              <Link
-                to={buildAuthUrl("/login", sharedUrlParams)}
-                className="font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Back to sign in
-              </Link>
-            </p>
           ) : routeMode === "signUp" ? (
             <p>
-              Already have a workspace account?{" "}
+              Sudah punya akun?{" "}
               <Link
                 to={buildAuthUrl("/login", sharedUrlParams)}
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >
-                Sign in
+                Masuk
               </Link>
             </p>
           ) : publicSignupsPaused ? null : (
             <p>
-              New to {brandName}?{" "}
+              Belum punya akun?{" "}
               <Link
                 to={buildAuthUrl("/signup", sharedUrlParams)}
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >
-                Start your {trialDays}-day free trial
+                Daftar
               </Link>
             </p>
           )}

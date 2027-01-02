@@ -18,7 +18,6 @@ export type AuthShellMode = "signIn" | "signUp" | "reset" | "admin";
 interface AuthSplitShellProps {
   mode: AuthShellMode;
   brandName: string;
-  trialDays: number;
   selectedPlan?: string | null;
   selectedInterval?: string | null;
   referralCode?: string | null;
@@ -37,7 +36,6 @@ const PLAN_LABELS: Record<string, string> = {
 export function AuthSplitShell({
   mode,
   brandName,
-  trialDays,
   selectedPlan,
   selectedInterval,
   referralCode,
@@ -46,7 +44,7 @@ export function AuthSplitShell({
 }: AuthSplitShellProps) {
   const planKey = selectedPlan?.trim().toLowerCase() ?? "";
   const formattedPlan = planKey ? PLAN_LABELS[planKey] ?? selectedPlan : null;
-  const intervalLabel = selectedInterval === "yearly" ? "Yearly" : "Monthly";
+  const intervalLabel = selectedInterval === "yearly" ? "Tahunan" : "Bulanan";
 
   const heroCopy =
     mode === "admin"
@@ -56,26 +54,18 @@ export function AuthSplitShell({
           subhead:
             "Review bank transfer orders, manage credit wallets, rotate write-only vault secrets, and audit platform lineage.",
         }
-      : mode === "signUp"
+      : mode === "reset"
         ? {
-            badge: `FREE ${trialDays}-DAY TRIAL · NO CREDIT CARD`,
-            headline: "Hire an AI workforce that operates inside your company.",
-            subhead:
-              "Connect WhatsApp CRM, draft letterhead quotations automatically, and approve high-impact actions in one click.",
+            badge: "UNTUK USAHA KECIL DAN TIMNYA",
+            headline: "Akun Anda tetap aman.",
+            subhead: "Tidak ada yang bisa mengganti kata sandi Anda lewat halaman ini.",
           }
-        : mode === "reset"
-          ? {
-              badge: "ACCOUNT RECOVERY",
-              headline: "Regain access to your company workspaces securely.",
-              subhead:
-                "We send a one-time verification code via your platform mail server so you can set a fresh password in seconds.",
-            }
-          : {
-              badge: "HUMAN-IN-THE-LOOP AI WORKFORCE",
-              headline: "Your AI specialists kept working while you were away.",
-              subhead:
-                "Step back into your calm inbox, review staged quotations and approvals, and co-pilot live browser tasks.",
-            };
+        : {
+            badge: "UNTUK USAHA KECIL DAN TIMNYA",
+            headline: "Dari ide promosi sampai hasilnya, dalam satu alur.",
+            subhead:
+              "Tim menyusun rencana campaign dibantu AI. Anda yang memutuskan, lalu tugas dan hasilnya terlihat di satu tempat.",
+          };
 
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1.08fr_1fr]">
@@ -117,8 +107,7 @@ export function AuthSplitShell({
                 <div className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/15 px-3 py-1.5 text-xs text-blue-200">
                   <Sparkles className="size-3.5 shrink-0 text-blue-300" />
                   <span>
-                    Selected <strong>{formattedPlan}</strong> ({intervalLabel}) —
-                    continues right after workspace setup
+                    Paket <strong>{formattedPlan}</strong> ({intervalLabel}), dilanjutkan setelah akun dibuat
                   </span>
                 </div>
               )}
@@ -126,8 +115,7 @@ export function AuthSplitShell({
                 <div className="inline-flex items-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs text-amber-200">
                   <Gift className="size-3.5 shrink-0 text-amber-300" />
                   <span>
-                    Referral <strong>{referralCode}</strong> active — bonus AI
-                    credits unlocked
+                    Kode referral <strong>{referralCode}</strong> dipakai
                   </span>
                 </div>
               )}
@@ -149,10 +137,10 @@ export function AuthSplitShell({
               <span className="font-medium uppercase tracking-wider text-slate-300">
                 {mode === "admin"
                   ? "Platform Governance Architecture"
-                  : "Live Inquiry-to-Approval Loop"}
+                  : "Alur satu campaign"}
               </span>
               <span className="text-blue-400">
-                {mode === "admin" ? "Zero-Trust RBAC" : "Real-time sync"}
+                {mode === "admin" ? "Zero-Trust RBAC" : "Contoh"}
               </span>
             </div>
 
@@ -188,70 +176,49 @@ export function AuthSplitShell({
                 <div className="flex items-start gap-3 rounded-xl border border-slate-700/60 bg-slate-950/60 p-3">
                   <MessageSquare className="mt-0.5 size-4 shrink-0 text-blue-400" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-slate-100">
-                        WhatsApp Inquiry · PT Nusantara
-                      </span>
-                      <span className="text-[10px] text-slate-400">Just now</span>
-                    </div>
-                    <p className="truncate text-slate-400">
-                      &ldquo;Can you send an official quote for 25 annual seats?&rdquo;
+                    <p className="font-medium text-slate-100">
+                      1. Kreatif bercerita, AI menyusun rencana
+                    </p>
+                    <p className="text-slate-400">
+                      Target, pembeli, harga, tanggal, dan biaya.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3 rounded-xl border border-slate-700/60 bg-slate-950/60 p-3">
-                  <FileText className="mt-0.5 size-4 shrink-0 text-sky-400" />
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-sky-400" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-slate-100">
-                        GIA drafted QT-2048
-                      </span>
-                      <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-medium text-blue-300">
-                        Staged
-                      </span>
-                    </div>
+                    <p className="font-medium text-slate-100">
+                      2. Anda memeriksa dan memutuskan
+                    </p>
                     <p className="text-slate-400">
-                      Matched Catalog pricing &amp; applied your company letterhead.
+                      Diskon di atas batas Anda tidak bisa diajukan.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-primary/35 bg-primary/15 px-3 py-2.5">
+                <div className="flex items-start gap-3 rounded-xl border border-slate-700/60 bg-slate-950/60 p-3">
+                  <FileText className="mt-0.5 size-4 shrink-0 text-blue-300" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-100">
+                      3. Marketing dan Sales mendapat tugasnya
+                    </p>
+                    <p className="text-slate-400">
+                      Caption dan pesan disiapkan, lalu diperiksa orangnya.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center rounded-xl border border-primary/35 bg-primary/15 px-3 py-2.5">
                   <div className="flex items-center gap-2 text-blue-100">
                     <CheckCircle2 className="size-4 shrink-0 text-blue-400" />
                     <span className="font-medium">
-                      1-Click Human Approval &amp; Ledger Sync
+                      AI tidak pernah menyetujui atau mengirim sendiri
                     </span>
                   </div>
-                  <span className="text-[11px] font-semibold text-blue-300">
-                    Approve →
-                  </span>
                 </div>
               </div>
             )}
-          </div>
-
-          {/* Trust Metrics */}
-          <div className="grid grid-cols-3 gap-4 border-t border-slate-800/80 pt-5">
-            <div>
-              <p className="text-lg font-semibold text-white">100%</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                Tenant Isolated
-              </p>
-            </div>
-            <div>
-              <p className="text-lg font-semibold text-blue-400">1-Click</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                HITL Approvals
-              </p>
-            </div>
-            <div>
-              <p className="text-lg font-semibold text-white">24/7</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                SOP Specialists
-              </p>
-            </div>
           </div>
         </div>
 
@@ -260,13 +227,13 @@ export function AuthSplitShell({
           <span>&copy; {new Date().getFullYear()} {brandName}</span>
           <div className="flex items-center gap-4">
             <Link to="/pricing" className="hover:text-slate-200">
-              Pricing
+              Harga
             </Link>
             <Link to="/privacy" className="hover:text-slate-200">
-              Privacy
+              Privasi
             </Link>
             <Link to="/terms" className="hover:text-slate-200">
-              Terms
+              Ketentuan
             </Link>
           </div>
         </div>
@@ -280,7 +247,7 @@ export function AuthSplitShell({
             <Link
               to="/"
               className="inline-flex items-center gap-2 lg:hidden"
-              aria-label="Home"
+              aria-label="Beranda"
             >
               <BrandMark />
             </Link>
@@ -289,7 +256,7 @@ export function AuthSplitShell({
               className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
             >
               <ArrowLeft className="size-3.5" />
-              Back to home
+              Kembali ke beranda
             </Link>
           </div>
 
@@ -309,13 +276,13 @@ export function AuthSplitShell({
           <span>&copy; {new Date().getFullYear()} {brandName}</span>
           <span aria-hidden="true">·</span>
           <Link to="/privacy" className="hover:text-foreground">
-            Privacy Policy
+            Kebijakan Privasi
           </Link>
           <Link to="/terms" className="hover:text-foreground">
-            Terms of Service
+            Ketentuan Layanan
           </Link>
           <Link to="/data-deletion" className="hover:text-foreground">
-            Data Deletion
+            Penghapusan Data
           </Link>
         </footer>
       </div>
