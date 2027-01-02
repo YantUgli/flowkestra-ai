@@ -5,7 +5,7 @@ import { ConvexProvider as BaseConvexProvider, ConvexReactClient } from "convex/
 export type ExtensionEnvMode = "live" | "local";
 
 const EXTENSION_ENV_STORAGE_KEY = "omni:ext-env";
-const LIVE_CONVEX_URL = "https://omni-api.growthteam.id";
+const LIVE_CONVEX_URL = "https://flowkestra-api.vercel.app";
 const LOCAL_CONVEX_URL = "http://127.0.0.1:3210";
 
 export function isExtensionContext(): boolean {

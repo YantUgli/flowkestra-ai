@@ -133,19 +133,19 @@ export default function FacilitatorPhonePage() {
           <div className="flex size-10 items-center justify-center rounded-xl border border-primary/35 bg-primary/10 text-lg">
             ⚡
           </div>
-          <p className="text-sm font-semibold text-foreground">GROWTH AGENT Coach</p>
+          <p className="text-sm font-semibold text-foreground">Flowkestra Coach</p>
           <div className="flex items-center gap-2 text-xs">
             <Loader2 className="size-3.5 animate-spin text-primary" />
             <span>
               {connectionState.isWebSocketConnected
-                ? "Connected to GROWTH AGENT — loading your session..."
-                : "Connecting to GROWTH AGENT server..."}
+                ? "Connected to Flowkestra — loading your session..."
+                : "Connecting to Flowkestra server..."}
             </span>
           </div>
           {slowConnect && !connectionState.isWebSocketConnected && (
             <div className="mt-2 space-y-2 rounded-lg border bg-card p-3 text-xs">
               <p>
-                Still waiting to reach the GROWTH AGENT server. Check your internet or Wi-Fi connection and
+                Still waiting to reach the Flowkestra server. Check your internet or Wi-Fi connection and
                 try again.
               </p>
               <Button

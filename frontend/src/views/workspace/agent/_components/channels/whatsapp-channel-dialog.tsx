@@ -94,7 +94,7 @@ export default function WhatsAppChannelDialog({
   const [savingSettings, setSavingSettings] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
   const [testPhone, setTestPhone] = useState("");
-  const [testMessage, setTestMessage] = useState("Hello! This is a test message from GROWTH AGENT.");
+  const [testMessage, setTestMessage] = useState("Hello! This is a test message from Flowkestra.");
 
   const [label, setLabel] = useState("Company WhatsApp");
   const [routingMode, setRoutingMode] = useState<"single" | "team">("team");

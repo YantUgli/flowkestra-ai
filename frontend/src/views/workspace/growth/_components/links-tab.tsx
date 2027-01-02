@@ -595,7 +595,7 @@ export default function LinksTab({
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://omni.growthteam.id";
+      : "https://flowkestra-ai.vercel.app";
   const effectiveSlug = formState.slug.trim() || "sales-team";
   const directPublicUrl = `${origin}/wa/${effectiveSlug}`;
   const htmlLinkSnippet = `<a href="${directPublicUrl}" target="_blank" rel="noopener noreferrer">${(formState.widgetDesign.ctaLabel || "Chat on WhatsApp").replace(/[<>]/g, "")}</a>`;

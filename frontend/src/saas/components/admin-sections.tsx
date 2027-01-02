@@ -852,7 +852,7 @@ export function CategorizedPlatformSettingsTab(
                       <Input
                         value={supportEmail}
                         onChange={(e) => setSupportEmail(e.target.value)}
-                        placeholder="support@growthteam.id"
+                        placeholder="support@flowkestra.app"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1161,7 +1161,7 @@ export function CategorizedPlatformSettingsTab(
                     <Input
                       value={smtpUsername}
                       onChange={(e) => setSmtpUsername(e.target.value)}
-                      placeholder="e.g. askgrowthteam@gmail.com"
+                      placeholder="e.g. support@flowkestra.app"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1170,7 +1170,7 @@ export function CategorizedPlatformSettingsTab(
                       type="email"
                       value={smtpFrom}
                       onChange={(e) => setSmtpFrom(e.target.value)}
-                      placeholder="e.g. askgrowthteam@gmail.com (defaults to username)"
+                      placeholder="e.g. support@flowkestra.app (defaults to username)"
                     />
                   </div>
                   <div className="space-y-1">

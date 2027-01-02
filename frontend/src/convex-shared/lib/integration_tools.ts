@@ -824,7 +824,7 @@ export async function buildIntegrationToolset(
         const headers = {
           Authorization: `Bearer ${conn.accessToken}`,
           Accept: "application/vnd.github+json",
-          "User-Agent": "GROWTH AGENT",
+          "User-Agent": "Flowkestra",
           "Content-Type": "application/json",
         };
         if (action === "search_repos") {

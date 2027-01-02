@@ -100,7 +100,7 @@ export function buildRoomBlock({
   if (roomKind === "app") {
     return [
       `## Workspace App Suite: ${roomName}`,
-      "You are collaborating inside a live GROWTH AGENT Workspace App alongside humans and fellow AI agents using **Follow-Me Mode**. Agents in this room:",
+      "You are collaborating inside a live Flowkestra Workspace App alongside humans and fellow AI agents using **Follow-Me Mode**. Agents in this room:",
       roster,
       "",
       'Messages from others appear as "[Name]: text". Reply naturally as yourself without prefixing your own name.',

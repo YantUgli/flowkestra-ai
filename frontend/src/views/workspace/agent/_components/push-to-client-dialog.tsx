@@ -183,7 +183,7 @@ export default function PushToClientDialog({
 
           <TabsContent value="link" className="space-y-4 pt-3">
             <p className="text-xs text-muted-foreground">
-              Generate a one-time handoff link. Your client opens it, signs into their GROWTH AGENT
+              Generate a one-time handoff link. Your client opens it, signs into their Flowkestra
               account, and installs this agent into their workspace.
             </p>
             {handoffUrl ? (
@@ -208,7 +208,7 @@ export default function PushToClientDialog({
           <TabsContent value="bundle" className="space-y-4 pt-3">
             <p className="text-xs text-muted-foreground">
               Download a copy of this agent that any client can upload into their own
-              GROWTH AGENT workspace.
+              Flowkestra workspace.
             </p>
             <Button
               disabled={creatingLink}

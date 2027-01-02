@@ -9,9 +9,9 @@ export const DEVELOPER_SUPPORT_EMAIL = "omnicozy@gmail.com";
 
 export const SUPPORT_DOC_MAX_CHARS = 200_000;
 
-export const DEFAULT_SUPPORT_DOC_HEADER = `# OMNI Support & Feedback Report
+export const DEFAULT_SUPPORT_DOC_HEADER = `# Flowkestra Support & Feedback Report
 
-_Log bugs and feature requests while testing across any workspace. Ask any AI agent anywhere in OMNI to draft a short report for your approval, then copy for Antigravity, download \`.md\`, or email to ${DEVELOPER_SUPPORT_EMAIL}._`;
+_Log bugs and feature requests while testing across any workspace. Ask any AI agent anywhere in Flowkestra to draft a short report for your approval, then copy for Antigravity, download \`.md\`, or email to ${DEVELOPER_SUPPORT_EMAIL}._`;
 
 const MAILTO_RAW_BODY_LIMIT = 1700;
 
@@ -237,7 +237,7 @@ export function buildSupportMailtoHref(
   subject?: string,
 ): { href: string; truncated: boolean } {
   const dateStr = new Date().toISOString().slice(0, 10);
-  const finalSubject = subject?.trim() || `OMNI Support & Feedback Report (${dateStr})`;
+  const finalSubject = subject?.trim() || `Flowkestra Support & Feedback Report (${dateStr})`;
   const normalized = content.trim();
   let body = normalized;
   let truncated = false;

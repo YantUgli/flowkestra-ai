@@ -218,7 +218,7 @@ function InactiveLinkCard({
         </CardContent>
       </Card>
       <p className="mt-6 text-[11px] text-muted-foreground">
-        Shared via GROWTH AGENT · No sign-in required
+        Shared via Flowkestra · No sign-in required
       </p>
     </div>
   );
@@ -711,7 +711,7 @@ export default function CalendarReviewPage() {
     return (
       <div className="flex min-h-screen min-h-dvh items-center justify-center bg-background p-6 text-foreground">
         <div className="flex max-w-xs flex-col items-center gap-3 text-center text-muted-foreground">
-          <img src="/logo.png" alt="" className="size-9 object-contain" />
+          <img src="/brand/fk-logo-symbol-multicolor.svg" alt="" className="size-9 object-contain" />
           <p className="text-sm font-semibold text-foreground">Content Review</p>
           <div className="flex items-center gap-2 text-xs">
             <Loader2 className="size-3.5 animate-spin text-primary" />
@@ -973,7 +973,7 @@ export default function CalendarReviewPage() {
       </main>
 
       <footer className="mt-auto border-t border-border/60 py-5 text-center text-[11px] text-muted-foreground">
-        Shared via GROWTH AGENT · No sign-in required
+        Shared via Flowkestra · No sign-in required
       </footer>
     </div>
   );

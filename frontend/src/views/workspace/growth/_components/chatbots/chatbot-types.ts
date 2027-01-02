@@ -282,7 +282,7 @@ export function createStarterChatbotFormState(
 export const CHATBOT_STUDIO_STEP_GUIDE = [
   "Guided Step-by-Step Workflow (use plain English — 1 to 2 short questions per turn):",
   "  - Draft first as an unsaved preview: call `design_website_chatbot` with `saveDraft` omitted/false so the owner sees the bot live right away with 1-click Undo. Never claim it is live or saved until they save or click Create/Save.",
-  "  1. Agent & Greeting: confirm the assigned OMNI Agent, welcome message, teaser bubble & timing, quick starter buttons, optional lead capture, and optional WhatsApp handoff phone.",
+  "  1. Agent & Greeting: confirm the assigned Flowkestra Agent, welcome message, teaser bubble & timing, quick starter buttons, optional lead capture, and optional WhatsApp handoff phone.",
   "  2. Look & Avatar: confirm the animated avatar character, brand name/subtitle, accent color, surface tone (light / warm / dark), corner position, and online dot.",
   "  3. Embed & Chats: once saved, share the `/chat/<slug>` link or paste the Website Embed Code right before `</body>` on their site, and monitor visitor chats and captured leads.",
 ].join("\n");
@@ -399,7 +399,7 @@ export function buildChatbotStudioContextSummary(input: {
   if (!formState.name.trim()) missingDetails.push("missing bot name");
   if (!formState.slug.trim()) missingDetails.push("missing URL slug");
   if (!formState.agentId.trim() || !assignedAgentName.trim()) {
-    missingDetails.push("missing assigned OMNI Agent");
+    missingDetails.push("missing assigned Flowkestra Agent");
   }
   if (!formState.welcomeMessage.trim()) missingDetails.push("missing welcome message");
   if (prompts.length === 0) missingDetails.push("no starter buttons yet");
@@ -409,7 +409,7 @@ export function buildChatbotStudioContextSummary(input: {
 
   const lines = [
     `Active Screen: AI Chatbot Studio · Step "${stepLabel}" (${saveStateLine}).`,
-    `Bot: Name="${formState.name.trim() || "(untitled)"}" | URL="${publicUrl}" | Status="${statusLabel}" | Assigned OMNI Agent="${agentLabel}".`,
+    `Bot: Name="${formState.name.trim() || "(untitled)"}" | URL="${publicUrl}" | Status="${statusLabel}" | Assigned Flowkestra Agent="${agentLabel}".`,
     `Greeting: Welcome="${welcomePreview}" | Teaser Bubble=${teaserLine}.`,
     `Starter Buttons (${prompts.length}): ${promptsLine}.`,
     `Leads & Handoff: Lead Capture=${formState.leadCaptureEnabled ? "on" : "off"} | WhatsApp Handoff=${handoffLine}.`,

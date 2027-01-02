@@ -198,7 +198,7 @@ export function AdminSidebar({
     reset: resetFont,
   } = useFontScale();
 
-  const resolvedBrandName = brandName?.trim() || "GROWTH AGENT";
+  const resolvedBrandName = brandName?.trim() || "Flowkestra";
   const displayName = user?.profile.name?.trim() || user?.profile.email || "Account";
   const firstName = displayName.split(/\s+/)[0] || displayName;
 
@@ -242,7 +242,7 @@ export function AdminSidebar({
             className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
           >
             <img
-              src="/logo.png"
+              src="/brand/fk-logo-symbol-multicolor.svg"
               alt=""
               width={20}
               height={20}

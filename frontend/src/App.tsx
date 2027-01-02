@@ -96,9 +96,9 @@ class AppErrorBoundary extends Component<
     if (this.state.autoRetrying) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center gap-2.5 bg-background p-6 text-foreground">
-          <img src="/logo.png" alt="" className="size-9 object-contain" />
+          <img src="/brand/fk-logo-symbol-multicolor.svg" alt="" className="size-9 object-contain" />
           <p className="text-xs font-medium text-muted-foreground">
-            Reconnecting to GROWTH AGENT...
+            Reconnecting to Flowkestra...
           </p>
         </div>
       );
@@ -112,7 +112,7 @@ class AppErrorBoundary extends Component<
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
         <div className="rounded-lg border border-border bg-card px-5 py-4 max-w-sm space-y-2.5 shadow-sm">
-          <p className="text-sm font-semibold">GROWTH AGENT hit a loading snag</p>
+          <p className="text-sm font-semibold">Flowkestra hit a loading snag</p>
           <p className="text-xs text-muted-foreground">{friendlyMessage}</p>
           <div className="flex items-center justify-center gap-2 pt-0.5">
             <button
@@ -157,8 +157,8 @@ class AppErrorBoundary extends Component<
 function RouteFallback() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-2.5 bg-background p-6 text-foreground">
-      <img src="/logo.png" alt="" className="size-9 object-contain" />
-      <p className="text-xs font-medium text-muted-foreground">Loading GROWTH AGENT...</p>
+      <img src="/brand/fk-logo-symbol-multicolor.svg" alt="" className="size-9 object-contain" />
+      <p className="text-xs font-medium text-muted-foreground">Loading Flowkestra...</p>
     </div>
   );
 }

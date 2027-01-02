@@ -19,7 +19,7 @@ export default function SiteFooter() {
           </Link>
         ))}
       </nav>
-      <p>&copy; {new Date().getFullYear()} GROWTH AGENT</p>
+      <p>&copy; {new Date().getFullYear()} Flowkestra</p>
     </footer>
   );
 }

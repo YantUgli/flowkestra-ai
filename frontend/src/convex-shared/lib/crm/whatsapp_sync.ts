@@ -573,17 +573,17 @@ export async function recordInboundFromWhatsAppHandler(
     if (isCallRequestNow) {
       operatorNotifications.push({
         phone: notifyPhone,
-        text: `📞 Call Request: ${customerLabel} tapped 'Call me now'. Please call or check your GROWTH AGENT Inbox.`,
+        text: `📞 Call Request: ${customerLabel} tapped 'Call me now'. Please call or check your Flowkestra Inbox.`,
       });
     } else if (matchedAttribution) {
       operatorNotifications.push({
         phone: notifyPhone,
-        text: `🔔 New Lead Assigned (${matchedAttribution.rotatorName}): ${customerLabel}\n"${previewSnippet}"\nReply in your GROWTH AGENT Inbox.`,
+        text: `🔔 New Lead Assigned (${matchedAttribution.rotatorName}): ${customerLabel}\n"${previewSnippet}"\nReply in your Flowkestra Inbox.`,
       });
     } else if (escalated) {
       operatorNotifications.push({
         phone: notifyPhone,
-        text: `⚠️ Escalation Alert (${customerLabel}): "${previewSnippet}" (Keyword: ${matchedKeyword}). Please check your GROWTH AGENT Inbox.`,
+        text: `⚠️ Escalation Alert (${customerLabel}): "${previewSnippet}" (Keyword: ${matchedKeyword}). Please check your Flowkestra Inbox.`,
       });
     }
   }

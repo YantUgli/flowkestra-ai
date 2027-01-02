@@ -74,7 +74,7 @@ function SkillForm({ title, initial, takenNames, onSubmit, onClose }: Omit<Props
           id="skill-app-url"
           value={form.appUrl ?? ""}
           maxLength={SKILL_LIMITS.appUrl}
-          placeholder="e.g. docs.google.com or app.growthteam.id"
+          placeholder="e.g. docs.google.com or app.example.com"
           onChange={set("appUrl")}
         />
         <p className="text-xs text-muted-foreground">

@@ -530,7 +530,7 @@ export const BUILT_IN_STRATEGY_TEMPLATES: readonly BuiltInStrategyTemplate[] = [
     summary:
       "Organic Social, Paid Ads, Landing Pages, WhatsApp/DM, and Email/Broadcasts allocation, target CPL & conversion assumptions, and monthly caps.",
     rationale:
-      "Aligns effort, ad spend, and conversion math across every Growth Agent channel before launching campaigns.",
+      "Aligns effort, ad spend, and conversion math across every Flowkestra channel before launching campaigns.",
     kind: "framework",
     shelf: "planning",
     cycleStage: "strategy",

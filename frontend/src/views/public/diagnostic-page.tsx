@@ -37,10 +37,8 @@ export default function DiagnosticPage() {
       <header className="border-b bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-              O
-            </span>
-            <span>GROWTH AGENT</span>
+            <img src="/brand/fk-logo-symbol-multicolor.svg" alt="" className="size-7 object-contain" />
+            <span>Flowkestra</span>
           </Link>
           <Button asChild variant="outline" size="sm">
             <Link to="/">Sign In / Launch Free</Link>
@@ -143,7 +141,7 @@ export default function DiagnosticPage() {
                   </div>
                   <Button asChild size="sm" className="cursor-pointer gap-1.5">
                     <Link to={`/?diagnostic=${encodeURIComponent(result.url)}`}>
-                      Launch This Free in GROWTH AGENT
+                      Launch This Free in Flowkestra
                       <ArrowRight className="size-3.5" />
                     </Link>
                   </Button>

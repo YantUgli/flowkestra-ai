@@ -89,7 +89,7 @@ export async function loadRunContext(ctx: QueryCtx, messageId: Id<"roomMessages"
         ? m.sender.name
         : m.sender.type === "agent"
           ? (names.get(m.sender.agentId) ?? "Agent")
-          : "GROWTH AGENT";
+          : "Flowkestra";
     const attachedAssetNote = m.attachedAssetUrl
       ? `\n\n[User Attached Image Asset — Ready to Embed Directly: fileName="${m.attachedAssetName ?? "uploaded-image.png"}", url="${m.attachedAssetUrl}"]`
       : "";

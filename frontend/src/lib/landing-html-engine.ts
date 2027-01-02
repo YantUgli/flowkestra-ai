@@ -1085,7 +1085,7 @@ export const OMNI_MOTION_RUNTIME_JS = `
       notice.className = "omni-embedded-status omni-embedded-status-err";
       notice.textContent = spec && spec.found
         ? 'Form "' + spec.title + '" is currently paused.'
-        : 'OMNI Form "' + (slot.getAttribute("data-omni-form") || "") + '" was not found.';
+        : 'Flowkestra Form "' + (slot.getAttribute("data-omni-form") || "") + '" was not found.';
       shell.appendChild(notice);
       slot.appendChild(shell);
       return;
@@ -2022,7 +2022,7 @@ export const HTML_SECTION_SNIPPETS: Array<{
     html: `<section id="contact" data-omni-section="cta-new" data-omni-name="CTA" class="omni-sec omni-sec-gradient" data-omni-anim="zoom-in">
   <div class="omni-wrap omni-center">
     <h2 class="omni-h2">Ready to Launch Your High-Converting Page?</h2>
-    <p class="omni-lead">Start with your copy or let OMNI build your next campaign funnel live in seconds.</p>
+    <p class="omni-lead">Start with your copy or let Flowkestra build your next campaign funnel live in seconds.</p>
     <a href="#top" class="omni-btn omni-btn-light">Book Strategy Call</a>
   </div>
 </section>`,
@@ -2041,7 +2041,7 @@ export const FLAGSHIP_HTML_STARTER: {
   accentColor: "#2563eb",
   htmlContent: `<header id="top" data-omni-section="header" data-omni-name="Header" class="omni-nav">
   <div class="omni-wrap omni-nav-inner">
-    <a href="#top" class="omni-logo">OMNI Growth</a>
+    <a href="#top" class="omni-logo">Flowkestra</a>
     <nav class="omni-nav-links">
       <a href="#features">Solutions</a>
       <a href="#metrics">Results</a>
@@ -2088,7 +2088,7 @@ export const FLAGSHIP_HTML_STARTER: {
         </div>
         <div class="omni-card" data-omni-card="1">
           <h3>Zero Lost Leads</h3>
-          <p>Wire OMNI Forms, WhatsApp Rotators, and AI Chatbots right into your page without touching code.</p>
+          <p>Wire Flowkestra Forms, WhatsApp Rotators, and AI Chatbots right into your page without touching code.</p>
         </div>
       </div>
     </div>
@@ -2165,7 +2165,7 @@ export const FLAGSHIP_HTML_STARTER: {
 </main>
 <footer data-omni-section="footer" data-omni-name="Footer" class="omni-footer">
   <div class="omni-wrap omni-footer-inner">
-    <span>Built with OMNI Landing Studio</span>
+    <span>Built with Flowkestra Landing Studio</span>
     <span>© 2026</span>
   </div>
 </footer>`,
@@ -2872,11 +2872,11 @@ export function extractHtmlLandingContext(html: string, css: string): string {
     "- To add/modify CSS, hover states, colors, or @keyframes while keeping existing styles, ALWAYS pass `cssAppend` (NEVER overwrite `cssContent` with a partial snippet!).",
     "- To edit text, toggle classes, update hrefs, or add `data-omni-anim` hooks on existing elements without rewriting the page, use `domMutations` targeting the exact selectors in `Buttons & CTAs on Page` below.",
     "- To redesign one whole band, use `replaceSectionHtml` with the exact `data-omni-section` ID below. To add a new band, use `appendSectionHtml`.",
-    "- To embed an existing OMNI Lead Form directly inside a section, use `<div data-omni-form=\"exact-form-slug\"></div>` (automatically hydrated into a live interactive form!).",
+    "- To embed an existing Flowkestra Lead Form directly inside a section, use `<div data-omni-form=\"exact-form-slug\"></div>` (automatically hydrated into a live interactive form!).",
     "- Pass full `htmlContent` + full `cssContent` ONLY for a brand-new page or complete full-page redesign.",
     sections.length > 0 ? `Sections on Page:\n${sections.join("\n")}` : "",
     ctaInventory.length > 0 ? `Buttons & CTAs on Page:\n${ctaInventory.join("\n")}` : "",
-    embeddedForms.length > 0 ? `Embedded OMNI Forms on Page:\n${embeddedForms.join("\n")}` : "",
+    embeddedForms.length > 0 ? `Embedded Flowkestra Forms on Page:\n${embeddedForms.join("\n")}` : "",
     classNames.size > 0
       ? `CSS Classes in Use: ${Array.from(classNames).map((c) => `.${c}`).join(", ")}`
       : "",

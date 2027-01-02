@@ -572,7 +572,7 @@ export const LOG_BUILDER_GAP_TOOL: ToolDefinition = {
   function: {
     name: "log_builder_gap",
     description:
-      "Dev/Platform-Admin only: Log a structured capability gap, missing agent tool, broken UI control, or workflow limitation straight into the internal Builder Gap Inbox so Agy (the external developer agent) can build the fix. Use whenever you hit a genuine tool or UI limitation inside GROWTH AGENT, or during an expert stress-test mission. Never use for normal user errors, missing business data, or unconnected third-party integrations (use request_integration_access for integrations).",
+      "Dev/Platform-Admin only: Log a structured capability gap, missing agent tool, broken UI control, or workflow limitation straight into the internal Builder Gap Inbox so Agy (the external developer agent) can build the fix. Use whenever you hit a genuine tool or UI limitation inside Flowkestra, or during an expert stress-test mission. Never use for normal user errors, missing business data, or unconnected third-party integrations (use request_integration_access for integrations).",
     parameters: {
       type: "object",
       properties: {

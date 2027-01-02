@@ -45,7 +45,7 @@ export const APP_CARTRIDGE_REGISTRY: Record<string, AppCartridgeEntry> = {
   },
   "omni-growth": {
     slug: "omni-growth",
-    label: "Omni-Growth",
+    label: "Growth",
     category: "workspace_app",
     defaultEnabled: true,
     loadComponent: GrowthCrmLazy,

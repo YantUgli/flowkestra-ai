@@ -980,7 +980,7 @@ export const SECTION_BLUEPRINT_META: Array<{
   { id: "proof", label: "Testimonials / Proof", description: "Client quotes & trust highlights" },
   { id: "pricing", label: "Pricing Tiers", description: "3 plan cards with highlighted tier" },
   { id: "faq", label: "FAQs Accordion", description: "Interactive expandable Q&A block" },
-  { id: "contact", label: "Contact & Form", description: "CTA + live OMNI Lead Form or WhatsApp" },
+  { id: "contact", label: "Contact & Form", description: "CTA + live Flowkestra Lead Form or WhatsApp" },
 ];
 
 export type LandingStarterTemplate = {

@@ -17,8 +17,8 @@ export default function LegalPage() {
   const location = useLocation();
   const topic = resolveTopic(location.pathname);
   const publicCfg = useQuery(api.saas.admin.getPublicAuthConfig, {});
-  const brand = publicCfg?.brandName || "GROWTH AGENT";
-  const supportEmail = publicCfg?.supportEmail || "askgrowthteam@gmail.com";
+  const brand = publicCfg?.brandName || "Flowkestra";
+  const supportEmail = publicCfg?.supportEmail || "support@flowkestra.app";
 
   return (
     <div className="min-h-screen bg-background text-foreground">

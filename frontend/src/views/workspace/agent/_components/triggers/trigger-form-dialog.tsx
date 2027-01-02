@@ -163,7 +163,7 @@ function TriggerForm({
     const summary = isScheduled
       ? `${scheduleSummary} (${timezone})`
       : isGrowthAgent
-        ? `Growth Agent: ${eventType || "Event received"}`
+        ? `Flowkestra: ${eventType || "Event received"}`
         : isApp
           ? `${def.name}: ${eventType || "Event received"}`
           : "Runs when an event is posted to its webhook URL";
@@ -178,7 +178,7 @@ function TriggerForm({
             ? customDetails.summary
             : selected.label
           : isGrowthAgent
-            ? `Growth Agent · ${eventType || "Event"}`
+            ? `Flowkestra · ${eventType || "Event"}`
             : isApp
               ? `${def.name} · ${eventType || "Event"}`
               : "Webhook"),

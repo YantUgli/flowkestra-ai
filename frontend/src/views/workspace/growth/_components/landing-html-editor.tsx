@@ -664,7 +664,7 @@ export function LandingHtmlEditor({
       html = `<div class="omni-inline-cta-wrap"><a href="${targetHref}" class="omni-inline-cta">Get Started</a></div>`;
     } else if (kind === "form_embed") {
       if (!firstForm) {
-        toast.info("Create an OMNI Lead Form first under Marketing → Forms.");
+        toast.info("Create a Flowkestra Lead Form first under Marketing → Forms.");
         return;
       }
       html = `<div class="omni-inline-form-wrap"><div data-omni-form="${firstForm.slug}"></div></div>`;

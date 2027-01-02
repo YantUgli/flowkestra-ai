@@ -60,7 +60,7 @@ export default function HandoffClaimPage() {
           <div className="flex items-center gap-2 text-primary">
             <Rocket className="size-5" />
             <span className="text-xs font-semibold uppercase tracking-wider">
-              GROWTH AGENT Handoff
+              Flowkestra Handoff
             </span>
           </div>
           {handoff === undefined ? (
@@ -77,7 +77,7 @@ export default function HandoffClaimPage() {
                 <Badge variant="secondary">v{handoff.version}</Badge>
               </CardTitle>
               <CardDescription>
-                {handoff.description || "Ready to install into your GROWTH AGENT workspace."}
+                {handoff.description || "Ready to install into your Flowkestra workspace."}
               </CardDescription>
             </>
           )}
@@ -114,7 +114,7 @@ export default function HandoffClaimPage() {
             ) : !isAuthenticated ? (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Sign in to install this agent into your company&apos;s GROWTH AGENT workspace.
+                  Sign in to install this agent into your company&apos;s Flowkestra workspace.
                 </p>
                 <SignInButton className="w-full" signInText="Sign in to Install Agent" />
               </div>
@@ -144,7 +144,7 @@ export default function HandoffClaimPage() {
 
             <div className="pt-1 text-center">
               <Link to="/" className="text-xs text-muted-foreground hover:underline">
-                Back to GROWTH AGENT
+                Back to Flowkestra
               </Link>
             </div>
           </CardContent>

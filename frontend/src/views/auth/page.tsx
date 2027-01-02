@@ -119,7 +119,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
   const { signIn } = useAuthActions();
   const publicCfg = useQuery(api.saas.admin.getPublicAuthConfig, {});
 
-  const brandName = publicCfg?.brandName || "GROWTH AGENT";
+  const brandName = publicCfg?.brandName || "Flowkestra";
   const trialDays = publicCfg?.defaultTrialDays ?? 14;
   const googleAuthEnabled = Boolean(publicCfg?.googleAuthEnabled);
   const publicSignupsPaused = publicCfg?.publicSignupsEnabled === false;

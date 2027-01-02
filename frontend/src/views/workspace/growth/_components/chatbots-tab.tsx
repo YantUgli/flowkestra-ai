@@ -223,7 +223,7 @@ export default function ChatbotsTab({
   const origin =
     typeof window !== "undefined"
       ? window.location.origin
-      : "https://omni.growthteam.id";
+      : "https://flowkestra-ai.vercel.app";
   const publicUrl = `${origin}/chat/${effectiveSlug}`;
 
   const embedSnippet = useMemo(
@@ -551,7 +551,7 @@ export default function ChatbotsTab({
     () => ({
       name: formState.name.trim() || "Website AI Assistant",
       slug: effectiveSlug,
-      agentName: assignedAgentObj?.name ?? "OMNI Agent",
+      agentName: assignedAgentObj?.name ?? "Flowkestra Agent",
       welcomeMessage: formState.welcomeMessage,
       proactiveGreeting: formState.proactiveGreeting,
       proactiveDelaySeconds: formState.proactiveDelaySeconds,
@@ -1248,7 +1248,7 @@ export default function ChatbotsTab({
                           Agent &amp; Link
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                          Pick which OMNI AI Agent answers visitors on your
+                          Pick which Flowkestra AI Agent answers visitors on your
                           website. Rename this chatbot right at the top of the
                           left panel.
                         </p>
@@ -1277,7 +1277,7 @@ export default function ChatbotsTab({
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label>Assigned OMNI Agent</Label>
+                        <Label>Assigned Flowkestra Agent</Label>
                         <Select
                           value={effectiveAgentId}
                           onValueChange={(val) =>

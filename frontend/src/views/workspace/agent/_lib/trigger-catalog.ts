@@ -131,7 +131,7 @@ export const TRIGGER_CATALOG: TriggerDef[] = [
   },
   {
     slug: "growth-agent",
-    name: "Growth Agent Event",
+    name: "Flowkestra Event",
     description: "Run automatically when a CRM lead, form submission, booking, or deal stage changes inside your workspace.",
     category: "Built in",
     kind: "app",

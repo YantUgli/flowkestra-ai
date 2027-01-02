@@ -59,7 +59,7 @@ export async function listRoomMessages(
             ? m.sender.name
             : m.sender.type === "agent"
               ? (agent?.name ?? "Removed agent")
-              : "GROWTH AGENT";
+              : "Flowkestra";
         const resolvedArtworks = m.generatedArtworks?.length
           ? await Promise.all(
               m.generatedArtworks.map(async (art) => ({

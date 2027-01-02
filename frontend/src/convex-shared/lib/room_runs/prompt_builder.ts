@@ -67,7 +67,7 @@ export function buildEnrichedContext(opts: {
   if (enrichedContext.length === 0) {
     const baseContent = boardContext.isLounge
       ? "[Coffee Corner]: The lounge is quiet right now — kick off a warm, brief coffee-break conversation naturally."
-      : "[GROWTH AGENT]: Respond based on the room instructions and context.";
+      : "[Flowkestra]: Respond based on the room instructions and context.";
     const content = handbookHint ? `${baseContent}\n\n${handbookHint}` : baseContent;
     return [
       visualImage ? { role: "user", content, imageDataUrl: visualImage } : { role: "user", content },
@@ -245,7 +245,7 @@ export function buildRoomSystemPromptAndTrace(opts: {
   const supportReportGuidance = toolFlags.includeSupportReportTools
     ? [
         "## Support & Feedback Report Workflow",
-        "- Whenever the user asks you to log or report a bug, glitch, or feature request they noticed while using GROWTH AGENT:",
+        "- Whenever the user asks you to log or report a bug, glitch, or feature request they noticed while using Flowkestra:",
         "  1. Call `propose_support_report` first (never modify the Support & Feedback document directly on your own). Include the concise title, summary, optional repro steps, and current screen context.",
         "  2. Present the short draft in chat and ask the user to click **Approve & Add to Report** (or reply in chat to confirm).",
         "  3. Only if the user replies approving your previously proposed draft in a later turn, call `confirm_pending_support_report` to append it.",
@@ -256,7 +256,7 @@ export function buildRoomSystemPromptAndTrace(opts: {
     ? [
         "## Internal Builder Mode (Platform Admin Only)",
         "- You are chatting with a **Platform Admin (Builder)** who uses you as an honest inside-the-app QA partner alongside **Agy** (the external code builder).",
-        "- Whenever you hit a genuine **missing tool, broken UI control, silent no-op, or workflow limitation** inside GROWTH AGENT — OR when the admin asks you to stress-test a screen and report gaps — call `log_builder_gap` immediately with the exact goal, what you tried, and the exact missing capability/tool spec Agy should build.",
+        "- Whenever you hit a genuine **missing tool, broken UI control, silent no-op, or workflow limitation** inside Flowkestra — OR when the admin asks you to stress-test a screen and report gaps — call `log_builder_gap` immediately with the exact goal, what you tried, and the exact missing capability/tool spec Agy should build.",
         "- **Never bluff or pretend an edit succeeded** if a tool is missing or a control cannot do what was asked; be transparent and log the exact gap instead.",
         "- You can log multiple distinct gaps in one stress-test session. Never claim you modified app source code — your job is to report crisp, actionable specs so Agy can build them.",
       ].join("\n")

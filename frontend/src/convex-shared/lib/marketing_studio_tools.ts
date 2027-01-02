@@ -607,7 +607,7 @@ export const DESIGN_WEBSITE_CHATBOT_TOOL: ToolDefinition = {
   function: {
     name: "design_website_chatbot",
     description:
-      "Design or update the live AI Website Chatbot Studio in the center pane immediately (with 1-click Undo). Can configure studioTab ('setup' = Agent & Greeting, 'appearance' = Look & Avatar, 'install' = Embed & Chats), name, slug, status, welcome message, proactive teaser bubble, starter buttons, lead capture, WhatsApp handoff, animated avatar character, colors, tone, and corner position. When guiding a user from scratch, draft sensible live defaults right away with saveDraft omitted/false so the user sees it live in the studio first (never claim it is live or saved until they explicitly save or press Create/Save), then walk them step by step in plain English through: (1) checking/picking the assigned OMNI Agent, welcome message, teaser bubble, starter buttons, optional lead capture, and WhatsApp handoff in Agent & Greeting, (2) picking the animated avatar character, colors, tone, and corner in Look & Avatar, and (3) saving and sharing the /chat/<slug> link or pasting the Website Embed Code right before </body> in Embed & Chats.",
+      "Design or update the live AI Website Chatbot Studio in the center pane immediately (with 1-click Undo). Can configure studioTab ('setup' = Agent & Greeting, 'appearance' = Look & Avatar, 'install' = Embed & Chats), name, slug, status, welcome message, proactive teaser bubble, starter buttons, lead capture, WhatsApp handoff, animated avatar character, colors, tone, and corner position. When guiding a user from scratch, draft sensible live defaults right away with saveDraft omitted/false so the user sees it live in the studio first (never claim it is live or saved until they explicitly save or press Create/Save), then walk them step by step in plain English through: (1) checking/picking the assigned Flowkestra Agent, welcome message, teaser bubble, starter buttons, optional lead capture, and WhatsApp handoff in Agent & Greeting, (2) picking the animated avatar character, colors, tone, and corner in Look & Avatar, and (3) saving and sharing the /chat/<slug> link or pasting the Website Embed Code right before </body> in Embed & Chats.",
     parameters: {
       type: "object",
       properties: {
@@ -1196,8 +1196,8 @@ const LANDING_SECTION_SCHEMA = {
         required: ["q", "a"],
       },
     },
-    formSlug: { type: "string", description: "Exact slug of an existing OMNI Lead Form to embed in Contact section." },
-    whatsappSlug: { type: "string", description: "Exact slug of an existing OMNI WhatsApp link for CTA." },
+    formSlug: { type: "string", description: "Exact slug of an existing Flowkestra Lead Form to embed in Contact section." },
+    whatsappSlug: { type: "string", description: "Exact slug of an existing Flowkestra WhatsApp link for CTA." },
   },
 };
 
@@ -1206,7 +1206,7 @@ export const DESIGN_LANDING_PAGE_TOOL: ToolDefinition = {
   function: {
     name: "design_landing_page",
     description:
-      "Design, propose, or refine the Landing Page Studio immediately (with 1-click Undo). DEFAULT to HTML-First continuous scrolling mode (`renderMode: 'html'`). When EDITING an existing HTML page: NEVER pass `title` or `slug` unless the user explicitly asked to rename the page or URL. NEVER send a partial CSS snippet in `cssContent` — use `cssAppend` to add/tweak styles, hover effects, colors, or `@keyframes` while preserving existing CSS; use `domMutations` with exact selectors from the live Buttons/CTAs & Sections inventory (CSS child combinators like `>` are supported!) for targeted copy edits, `href` updates, `data-omni-anim` hooks, class toggles, or element styles without rewriting sections; use `replaceSectionHtml` (matching `data-omni-section`) to redesign one section; or use `appendSectionHtml` to insert a new section. Embed existing OMNI Lead Forms cleanly using `<div data-omni-form='exact-form-slug'></div>` (hydrated automatically into a live interactive form in Studio preview and `/p/:slug`). Only pass full `htmlContent` + full `cssContent` (with `replaceFullCss: true` when replacing an existing stylesheet) when creating a brand-new page or doing a complete full-page redesign. Wrap major bands in `<section data-omni-section='...' data-omni-name='...'>...</section>`. NEVER include `<script>` tags.",
+      "Design, propose, or refine the Landing Page Studio immediately (with 1-click Undo). DEFAULT to HTML-First continuous scrolling mode (`renderMode: 'html'`). When EDITING an existing HTML page: NEVER pass `title` or `slug` unless the user explicitly asked to rename the page or URL. NEVER send a partial CSS snippet in `cssContent` — use `cssAppend` to add/tweak styles, hover effects, colors, or `@keyframes` while preserving existing CSS; use `domMutations` with exact selectors from the live Buttons/CTAs & Sections inventory (CSS child combinators like `>` are supported!) for targeted copy edits, `href` updates, `data-omni-anim` hooks, class toggles, or element styles without rewriting sections; use `replaceSectionHtml` (matching `data-omni-section`) to redesign one section; or use `appendSectionHtml` to insert a new section. Embed existing Flowkestra Lead Forms cleanly using `<div data-omni-form='exact-form-slug'></div>` (hydrated automatically into a live interactive form in Studio preview and `/p/:slug`). Only pass full `htmlContent` + full `cssContent` (with `replaceFullCss: true` when replacing an existing stylesheet) when creating a brand-new page or doing a complete full-page redesign. Wrap major bands in `<section data-omni-section='...' data-omni-name='...'>...</section>`. NEVER include `<script>` tags.",
     parameters: {
       type: "object",
       properties: {
@@ -1233,7 +1233,7 @@ export const DESIGN_LANDING_PAGE_TOOL: ToolDefinition = {
         htmlContent: {
           type: "string",
           description:
-            "Complete continuous-scroll semantic body HTML (`<header data-omni-sticky-morph='light'>`, `<main>` with `<section data-omni-section='...' data-omni-name='...'>` bands, `<footer>`, NO `<script>`). Motion & visual hooks supported: `data-omni-wave-bg` (animated hero silk waves; style with `--omni-wave-a`/`--omni-wave-b`), `data-omni-marquee` (endless scrolling logo strip with hover pause), `data-omni-card-hover` (hover lift + image zoom), `data-omni-float`, `data-omni-glow-pulse`, `data-omni-carousel` (`data-omni-carousel-track`, `data-omni-carousel-prev`, `data-omni-carousel-next`), `data-omni-sticky-morph='light'` (`data-omni-logo-wrap` stays transparent for wordmarks/dark logos; use `data-omni-logo-wrap='light'` ONLY for white/light logo images), `data-omni-anim='fade-up|fade-in|slide-left|slide-right|zoom-in|stagger'`, `data-omni-parallax='0.15'`, `data-omni-counter='1200'`, `data-omni-accordion`/`data-omni-faq-btn`, `data-omni-billing-toggle`. Embed mirrored OMNI storage image URLs (`<img>`) directly!",
+            "Complete continuous-scroll semantic body HTML (`<header data-omni-sticky-morph='light'>`, `<main>` with `<section data-omni-section='...' data-omni-name='...'>` bands, `<footer>`, NO `<script>`). Motion & visual hooks supported: `data-omni-wave-bg` (animated hero silk waves; style with `--omni-wave-a`/`--omni-wave-b`), `data-omni-marquee` (endless scrolling logo strip with hover pause), `data-omni-card-hover` (hover lift + image zoom), `data-omni-float`, `data-omni-glow-pulse`, `data-omni-carousel` (`data-omni-carousel-track`, `data-omni-carousel-prev`, `data-omni-carousel-next`), `data-omni-sticky-morph='light'` (`data-omni-logo-wrap` stays transparent for wordmarks/dark logos; use `data-omni-logo-wrap='light'` ONLY for white/light logo images), `data-omni-anim='fade-up|fade-in|slide-left|slide-right|zoom-in|stagger'`, `data-omni-parallax='0.15'`, `data-omni-counter='1200'`, `data-omni-accordion`/`data-omni-faq-btn`, `data-omni-billing-toggle`. Embed mirrored Flowkestra storage image URLs (`<img>`) directly!",
         },
         cssContent: {
           type: "string",
@@ -1370,7 +1370,7 @@ export const GENERATE_ARTWORK_TOOL: ToolDefinition = {
   function: {
     name: "generate_artwork",
     description:
-      "Generate a real high-resolution artwork, background image, illustration, or custom mascot avatar using OMNI's dedicated image model (Pro plan and above). Automatically places backgrounds into Media Studio, avatars into AI Chatbot / WhatsApp Widget studios, or visuals onto the Meeting Room / Project Interactive Screen, AND displays an Artwork Card in chat.",
+      "Generate a real high-resolution artwork, background image, illustration, or custom mascot avatar using Flowkestra's dedicated image model (Pro plan and above). Automatically places backgrounds into Media Studio, avatars into AI Chatbot / WhatsApp Widget studios, or visuals onto the Meeting Room / Project Interactive Screen, AND displays an Artwork Card in chat.",
     parameters: {
       type: "object",
       properties: {

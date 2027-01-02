@@ -551,7 +551,7 @@ export default function SupportTicketsBoard({
             </h3>
             <p className="text-xs text-muted-foreground">
               When customers report issues, delivery delays, or refund requests
-              on WhatsApp or your Website AI Chatbot, OMNI automatically opens
+              on WhatsApp or your Website AI Chatbot, Flowkestra automatically opens
               a ticket here — and holds refunds &amp; escalations for human
               review.
             </p>

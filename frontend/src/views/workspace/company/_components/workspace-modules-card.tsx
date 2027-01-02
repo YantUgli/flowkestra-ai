@@ -494,7 +494,7 @@ export default function WorkspaceModulesCard({
         <div className="space-y-1">
           <h3 className="text-sm font-semibold">Future Modules (Coming Soon)</h3>
           <p className="text-xs text-muted-foreground">
-            Upcoming Omni-ERP workspace suites on the roadmap. These will unlock
+            Upcoming Flowkestra workspace suites on the roadmap. These will unlock
             automatically as they roll out.
           </p>
         </div>

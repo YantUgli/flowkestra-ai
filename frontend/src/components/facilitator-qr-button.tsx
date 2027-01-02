@@ -29,7 +29,7 @@ import { getErrorMessage } from "@/lib/errors.ts";
 import { cn } from "@/lib/utils.ts";
 
 const HOST_STORAGE_KEY = "omni.facilitator.hostOrigin";
-const FALLBACK_LIVE_ORIGIN = "https://omni.growthteam.id";
+const FALLBACK_LIVE_ORIGIN = "https://flowkestra-ai.vercel.app";
 
 function isLocalhostOrigin(url: string): boolean {
   try {
@@ -392,7 +392,7 @@ export default function FacilitatorQrButton({
                       id="facilitator-host-input"
                       value={hostOrigin}
                       onChange={(e) => handleSaveHostOrigin(e.target.value)}
-                      placeholder="https://omni.growthteam.id or http://192.168.1.x:5173"
+                      placeholder="https://flowkestra-ai.vercel.app or http://192.168.1.x:5173"
                       className="h-7 text-xs"
                     />
                     <Button

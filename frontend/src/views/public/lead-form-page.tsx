@@ -548,7 +548,7 @@ export default function PublicLeadFormPage() {
               className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-xs backdrop-blur-sm transition-colors hover:border-primary/40 hover:text-slate-900 dark:border-white/15 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:text-white"
             >
               <span>Built &amp; Automated with</span>
-              <strong className="font-semibold text-primary">GROWTH AGENT</strong>
+              <strong className="font-semibold text-primary">Flowkestra</strong>
               <span>— Clone free</span>
             </a>
           </div>

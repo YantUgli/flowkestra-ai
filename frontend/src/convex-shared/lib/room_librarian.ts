@@ -56,7 +56,7 @@ export function buildLibrarianPrompt(args: {
     .join("\n---\n");
 
   return [
-    `You are the silent AI Librarian for GROWTH AGENT room: "${args.roomName}".`,
+    `You are the silent AI Librarian for Flowkestra room: "${args.roomName}".`,
     args.isIsolatedClient
       ? "SCOPE: ISOLATED CLIENT PROJECT. Only extract durable facts, client ICP, offer details, preferences, constraints, and decisions belonging specifically to THIS client. Never record agency/company global details as this client's facts."
       : "SCOPE: INTERNAL BUSINESS HUB. Extract durable decisions, operational constraints, customer/process preferences, and facts specifically relevant to this hub.",

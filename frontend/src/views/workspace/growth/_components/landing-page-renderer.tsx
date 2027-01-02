@@ -290,7 +290,7 @@ export function renderLandingElementContent(
               style={{ fontSize: `${Math.max(11, 16 * fontScale)}px` }}
             >
               <FileText className="size-4" style={{ color: accent }} />
-              {el.formSlug ? `OMNI Form: /f/${el.formSlug}` : "OMNI Lead Capture Form"}
+              {el.formSlug ? `Flowkestra Form: /f/${el.formSlug}` : "Flowkestra Lead Capture Form"}
             </span>
           </div>
           <div className="space-y-2 pt-2 opacity-80">
@@ -313,7 +313,7 @@ export function renderLandingElementContent(
           }}
           className="mt-3 py-2 text-center font-semibold text-white"
         >
-          {el.formSlug ? "Live Form Ready" : "Select an OMNI Form above"}
+          {el.formSlug ? "Live Form Ready" : "Select a Flowkestra Form above"}
         </div>
       </div>
     );

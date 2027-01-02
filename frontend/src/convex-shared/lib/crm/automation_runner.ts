@@ -1447,7 +1447,7 @@ export async function commitAutomationRunResultHandler(
       const recipients = normalizeTeamPhones(rawRecipients).slice(0, 10);
       const digestText = `*${automation.name}* (${args.triggerReason})\n${summary}${
         pendingApprovals.length > 0
-          ? `\n\n${pendingApprovals.length} action(s) waiting for your approval in GROWTH AGENT.`
+          ? `\n\n${pendingApprovals.length} action(s) waiting for your approval in Flowkestra.`
           : ""
       }`.slice(0, 1500);
 

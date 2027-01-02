@@ -118,7 +118,7 @@ const B2B_CONTENT_PATTERNS: readonly RegExp[] = [
 const DOMAIN_BRAND_TOKEN_RE = /\b([A-Z][A-Z0-9-]{2,20}\.(?:CO|AI|IO|ID|COM|APP|DEV))\b/g;
 
 // Known internal platform names that should not leak into client brand copy unless the workspace itself uses them.
-const PLATFORM_LEAK_NAMES: readonly string[] = ["OMNI.CO", "OMNI.AI", "GROWTH AGENT"];
+const PLATFORM_LEAK_NAMES: readonly string[] = ["OMNI.CO", "OMNI.AI", "GROWTH AGENT", "FLOWKESTRA"];
 
 // Clear SaaS/software-product self-positioning phrases.
 const SOFTWARE_SELF_POSITIONING_PATTERNS: readonly RegExp[] = [

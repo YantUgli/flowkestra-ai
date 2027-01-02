@@ -30,7 +30,7 @@ type UnifiedEmbedPanelProps =
 export function UnifiedEmbedPanel(props: UnifiedEmbedPanelProps) {
   const [copiedWhich, setCopiedWhich] = useState<"url" | "code" | null>(null);
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://omni.growthteam.id";
+    typeof window !== "undefined" ? window.location.origin : "https://flowkestra-ai.vercel.app";
 
   const directUrl =
     props.mode === "form"

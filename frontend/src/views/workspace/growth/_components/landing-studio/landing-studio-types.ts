@@ -49,7 +49,7 @@ export const LANDING_QUICK_STARTERS: LandingQuickStarter[] = [
     defaultSlugBase: "lead-capture",
     suggestedSections: ["Hero", "Benefits", "Proof", "Lead Form", "FAQ"],
     promptSeed:
-      "Prepare a clean, mobile-friendly Lead Capture landing page draft ready for handoff to our creative team, grounded in my Brand Kit and Company Vault facts. Include: Hero headline with clear promise, 3 concise benefits, trust/proof section, an embedded active OMNI Lead Form if available, a short FAQ, and a closing call-to-action.",
+      "Prepare a clean, mobile-friendly Lead Capture landing page draft ready for handoff to our creative team, grounded in my Brand Kit and Company Vault facts. Include: Hero headline with clear promise, 3 concise benefits, trust/proof section, an embedded active Flowkestra Lead Form if available, a short FAQ, and a closing call-to-action.",
   },
   {
     id: "offer_launch",
@@ -209,7 +209,7 @@ export function normalizeWebsiteUrlInput(raw: string): string | null {
 }
 
 export const LANDING_STUDIO_STEP_GUIDE =
-  "Drafting Guide: Build changes as an unsaved draft inside Landing Page Studio first — NEVER say a page is saved or live before the owner clicks Save or Publish. Walk the owner calmly step by step through: (1) headline, copy & section layout, (2) connecting active OMNI Forms, WhatsApp Links, or Booking Calendars, and (3) reviewing in Preview and clicking Save or Publish when ready.";
+  "Drafting Guide: Build changes as an unsaved draft inside Landing Page Studio first — NEVER say a page is saved or live before the owner clicks Save or Publish. Walk the owner calmly step by step through: (1) headline, copy & section layout, (2) connecting active Flowkestra Forms, WhatsApp Links, or Booking Calendars, and (3) reviewing in Preview and clicking Save or Publish when ready.";
 
 export type LandingHubSummaryPage = {
   title: string;
@@ -284,7 +284,7 @@ export function buildHeroLandingPrompt(opts: {
     "Start by putting together an UNSAVED draft inside Landing Page Studio (never claim it is saved or published until I click Save or Publish).",
     "Then walk me calmly in plain English through:",
     "1. Copy & layout (headline, sections, and mobile readability).",
-    "2. Connected buttons or forms (our active OMNI Forms, WhatsApp Links, or Booking Calendars where helpful).",
+    "2. Connected buttons or forms (our active Flowkestra Forms, WhatsApp Links, or Booking Calendars where helpful).",
     "3. Reviewing the preview and saving or publishing when I am happy with it.",
   ].join("\n");
 

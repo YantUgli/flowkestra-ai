@@ -4,6 +4,7 @@ import "../index.css";
 export const metadata: Metadata = {
   title: "Flowkestra",
   description: "AI Workforce, Growth CRM, Creative Studio & Back Office.",
+  icons: { icon: "/brand/fk-logo-symbol-multicolor.svg" },
 };
 
 export default function RootLayout({

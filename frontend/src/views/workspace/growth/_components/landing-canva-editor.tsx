@@ -1248,7 +1248,7 @@ export function LandingCanvaEditor({
                   }
                 >
                   <SelectTrigger className="h-7 w-40 text-xs">
-                    <SelectValue placeholder="Pick OMNI Form" />
+                    <SelectValue placeholder="Pick Flowkestra Form" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">No form linked</SelectItem>
@@ -1587,7 +1587,7 @@ export function LandingCanvaEditor({
                 onClick={() => addElementToActiveSection("form_embed")}
                 className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium hover:bg-muted"
               >
-                <FileText className="size-3.5 text-emerald-500" /> OMNI Form
+                <FileText className="size-3.5 text-emerald-500" /> Flowkestra Form
               </button>
               <button
                 type="button"

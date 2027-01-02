@@ -87,10 +87,10 @@ export function verifyLandingHref(
     const slug = formMatch[1]!.toLowerCase();
     const found = assets.forms.find((f) => f.slug.toLowerCase() === slug);
     if (!found) {
-      return { verified: false, reason: `OMNI Form "/f/${slug}" does not exist` };
+      return { verified: false, reason: `Flowkestra Form "/f/${slug}" does not exist` };
     }
     if (found.status && found.status !== "active") {
-      return { verified: false, reason: `OMNI Form "${found.name}" is paused` };
+      return { verified: false, reason: `Flowkestra Form "${found.name}" is paused` };
     }
     return { verified: true, kind: "form", label: `Form · ${found.name}` };
   }
@@ -317,7 +317,7 @@ export function runLandingPrePublishCheck(
       if (missingForms.length > 0) {
         checks.push({
           id: "forms",
-          label: "Embedded OMNI Forms",
+          label: "Embedded Flowkestra Forms",
           status: "error",
           detail: `Embedded form issue: ${missingForms.join(", ")}.`,
         });
@@ -325,7 +325,7 @@ export function runLandingPrePublishCheck(
       } else {
         checks.push({
           id: "forms",
-          label: "Embedded OMNI Forms",
+          label: "Embedded Flowkestra Forms",
           status: "pass",
           detail: `${formSlugs.length} embedded form${formSlugs.length === 1 ? "" : "s"} verified active and ready to capture leads.`,
         });

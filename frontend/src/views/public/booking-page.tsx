@@ -654,7 +654,7 @@ export default function PublicBookingPage() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-primary/40 hover:text-slate-900"
                   >
                     <span>Built &amp; Automated with</span>
-                    <strong className="font-semibold text-primary">GROWTH AGENT</strong>
+                    <strong className="font-semibold text-primary">Flowkestra</strong>
                     <span>— Clone free</span>
                   </a>
                 </div>

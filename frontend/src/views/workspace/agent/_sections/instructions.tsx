@@ -28,7 +28,7 @@ const LIMIT = CONFIG_UI_LIMITS.instructions;
 const GIA_CORE_SUMMARY: Array<{ label: string; text: string }> = [
   {
     label: "App guide & onboarding",
-    text: "Walks your team through setup and explains any screen in plain English using the live GROWTH AGENT guide — and flags Coming Soon features honestly.",
+    text: "Walks your team through setup and explains any screen in plain English using the live Flowkestra guide — and flags Coming Soon features honestly.",
   },
   {
     label: "5-pillar growth playbook & studios",
@@ -193,7 +193,7 @@ export default function InstructionsSection() {
     <div className="space-y-5">
       {isBuiltIn && (
         <div className="rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Built-in GIA:</span> Core instructions stay up to date automatically from the app (including the full GROWTH AGENT guide, 5-pillar growth framework, and Agent Setup playbook). Add your workspace preferences below.
+          <span className="font-medium text-foreground">Built-in GIA:</span> Core instructions stay up to date automatically from the app (including the full Flowkestra guide, 5-pillar growth framework, and Agent Setup playbook). Add your workspace preferences below.
         </div>
       )}
       <SectionCard
@@ -292,7 +292,7 @@ export default function InstructionsSection() {
                     <span className="font-normal text-muted-foreground">(always up to date from code)</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Read-only · managed automatically by GROWTH AGENT
+                    Read-only · managed automatically by Flowkestra
                   </p>
                 </div>
               </div>

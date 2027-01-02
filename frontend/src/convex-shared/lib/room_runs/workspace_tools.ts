@@ -76,8 +76,7 @@ export function parseInternalOmniPublicRoute(rawUrl: string): InternalOmniPublic
     const isAppHost =
       host === "localhost" ||
       host === "127.0.0.1" ||
-      host === "growthteam.id" ||
-      host.endsWith(".growthteam.id") ||
+      host === "flowkestra-ai.vercel.app" ||
       configuredHosts.includes(host);
     if (!isAppHost) return null;
     pathname = parsed.pathname;
@@ -108,7 +107,7 @@ async function verifyInternalOmniPublicRoute(
       slug: route.slug,
     });
     if (!form) {
-      return `Public OMNI Form Check (${route.path}): NOT FOUND. No form exists at "${route.path}". Check the slug in Marketing -> Forms.`;
+      return `Public Flowkestra Form Check (${route.path}): NOT FOUND. No form exists at "${route.path}". Check the slug in Marketing -> Forms.`;
     }
     const isLive = form.status === "active";
     const fieldSummary = (form.fields ?? [])
@@ -119,7 +118,7 @@ async function verifyInternalOmniPublicRoute(
       )
       .join("\n");
     return [
-      `Public OMNI Form Verification (Direct Read-Only Check — no submission made):`,
+      `Public Flowkestra Form Verification (Direct Read-Only Check — no submission made):`,
       `Path: ${route.path}`,
       `Status: ${isLive ? "LIVE (publicly reachable & ready for visitors)" : `PAUSED (${form.status}) — visitors cannot submit until reactivated`}`,
       `Form Name: ${form.name}`,
@@ -158,8 +157,8 @@ async function verifyInternalOmniPublicRoute(
       page.seoDescription ? `SEO Description: ${page.seoDescription}` : "",
       `Render Mode: ${page.renderMode} | HTML Size: ${htmlLen} chars`,
       embeddedForms.length > 0
-        ? `Embedded OMNI Forms: ${embeddedForms.map((s) => `/f/${s}`).join(", ")}`
-        : "Embedded OMNI Forms: none",
+        ? `Embedded Flowkestra Forms: ${embeddedForms.map((s) => `/f/${s}`).join(", ")}`
+        : "Embedded Flowkestra Forms: none",
     ]
       .filter(Boolean)
       .join("\n");

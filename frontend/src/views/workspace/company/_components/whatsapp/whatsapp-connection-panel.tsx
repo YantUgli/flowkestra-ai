@@ -87,7 +87,7 @@ export default function WhatsappConnectionPanel({
 
   const [testPhone, setTestPhone] = useState("");
   const [testMessage, setTestMessage] = useState(
-    "Hello! This is a quick test message from Growth Agent.",
+    "Hello! This is a quick test message from Flowkestra.",
   );
   const [sendingTest, setSendingTest] = useState(false);
 

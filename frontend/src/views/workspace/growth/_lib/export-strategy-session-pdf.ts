@@ -1412,8 +1412,8 @@ export async function generateStrategySessionPdfBytes({
   pdf.setAuthor(toWinAnsiSafeText(effectiveBrand.companyName));
   pdf.setCreator(
     options?.documentKindLabel?.trim()
-      ? toWinAnsiSafeText(`Growth Agent ${labels.documentKindLabel}`)
-      : "Growth Agent Executive Brief",
+      ? toWinAnsiSafeText(`Flowkestra ${labels.documentKindLabel}`)
+      : "Flowkestra Executive Brief",
   );
 
   const fonts: FontSet = {

@@ -15,10 +15,10 @@ export const APP_KNOWLEDGE_TOPICS: readonly AppKnowledgeTopic[] = [
     route: "/w/:workspaceId",
     summary: "Left Sidebar (Home, Workrooms, Departments, AI Office [AI Team, Company Vault], Settings [incl. Privacy & Compliance], Help & Support), merged company switcher, top-bar WhatsApp On/Off pill, and single profile menu.",
     details: [
-      "Left Sidebar: Top bar shows GROWTH AGENT and a WhatsApp icon + On/Off switch (pauses/resumes incoming WhatsApp messages). Directly below is one merged Company Header & Workspace Switcher. Navigation flows from Home → Workrooms (Projects, Meeting Room) → Departments (Marketing, Creative & Social Media, Sales & Ops, Back Office — toggled via Settings → Workspace Modules) → AI Office (2 clean items: AI Team and Company Vault). Privacy & Compliance (UU PDP / ROPA / DPIA) lives under Settings → Privacy & Compliance (/settings?tab=privacy). Footer has Settings, Help & Support, and a single Profile menu (My Account, Light/Dark mode, Sign Out).",
+      "Left Sidebar: Top bar shows Flowkestra and a WhatsApp icon + On/Off switch (pauses/resumes incoming WhatsApp messages). Directly below is one merged Company Header & Workspace Switcher. Navigation flows from Home → Workrooms (Projects, Meeting Room) → Departments (Marketing, Creative & Social Media, Sales & Ops, Back Office — toggled via Settings → Workspace Modules) → AI Office (2 clean items: AI Team and Company Vault). Privacy & Compliance (UU PDP / ROPA / DPIA) lives under Settings → Privacy & Compliance (/settings?tab=privacy). Footer has Settings, Help & Support, and a single Profile menu (My Account, Light/Dark mode, Sign Out).",
       "2-Row Top Bar (inside rooms): Row 1 shows clickable breadcrumbs matching the sidebar + `⋮` Room Tools on the right; Row 2 shows open view tabs, `+ New`, and `Present` on the right. Non-room pages have no `⋮` menu.",
       "Right-Pane Co-Pilot: Persistent AI chat with Scoped Directory Brain selector, Rules & Memory view, multi-chat history, and 'Act' Follow-Me mode (operates UI with human approval before sensitive sends, payments, or deletions).",
-      "Chrome Extension Side Panel: Companion sidebar for chatting with GROWTH AGENT alongside any browser tab.",
+      "Chrome Extension Side Panel: Companion sidebar for chatting with Flowkestra alongside any browser tab.",
     ].join("\n"),
   },
   {
@@ -176,7 +176,7 @@ export const APP_KNOWLEDGE_INDEX = APP_KNOWLEDGE_TOPICS.map(
 export function lookupAppGuide(topicQuery?: string): string {
   const q = (topicQuery ?? "").trim().toLowerCase();
   if (!q) {
-    return `Available GROWTH AGENT app topics:\n${APP_KNOWLEDGE_INDEX}`;
+    return `Available Flowkestra app topics:\n${APP_KNOWLEDGE_INDEX}`;
   }
 
   const exact = APP_KNOWLEDGE_TOPICS.find(
@@ -210,7 +210,7 @@ export const LOOKUP_APP_GUIDE_TOOL_DEFINITION: ToolDefinition = {
   function: {
     name: LOOKUP_APP_GUIDE_TOOL_NAME,
     description:
-      "Look up up-to-date GROWTH AGENT UI navigation, exact tabs, menus, buttons, and workflows for any app area.",
+      "Look up up-to-date Flowkestra UI navigation, exact tabs, menus, buttons, and workflows for any app area.",
     parameters: {
       type: "object",
       properties: {

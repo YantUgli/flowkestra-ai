@@ -246,7 +246,7 @@ export default function SupportFeedbackPage() {
       summary:
         kind === "bug"
           ? "What went wrong or looked off."
-          : "What you would like OMNI to do or improve.",
+          : "What you would like Flowkestra to do or improve.",
       stepsOrContext:
         kind === "bug"
           ? "Screen / steps to reproduce (optional)"
@@ -376,7 +376,7 @@ export default function SupportFeedbackPage() {
               </div>
               <p className="text-sm text-muted-foreground">
                 One continuous living report for bugs and feature requests across your account. Ask
-                any AI agent anywhere in OMNI to draft an entry for your approval, then copy it for
+                any AI agent anywhere in Flowkestra to draft an entry for your approval, then copy it for
                 Antigravity or email it to{" "}
                 <span className="font-medium text-foreground">{DEVELOPER_SUPPORT_EMAIL}</span>.
               </p>
@@ -571,7 +571,7 @@ export default function SupportFeedbackPage() {
                 onBlur={() => {
                   if (dirty) void flushSave(draft);
                 }}
-                placeholder="Type bugs, feature requests, or paste/drop screenshots (Ctrl+V) here — or ask any AI agent in OMNI to draft a report..."
+                placeholder="Type bugs, feature requests, or paste/drop screenshots (Ctrl+V) here — or ask any AI agent in Flowkestra to draft a report..."
                 aria-label="Support and feedback living report document"
                 className="min-h-[460px] w-full resize-y border-0 bg-transparent p-5 font-mono text-[13px] leading-relaxed focus-visible:ring-0"
               />

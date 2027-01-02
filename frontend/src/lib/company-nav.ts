@@ -47,7 +47,7 @@ export const WORKSPACE_APP_SECTIONS: CompanySection[] = [
   // Legacy compatibility route
   {
     slug: "omni-growth",
-    label: "Omni-Growth",
+    label: "Growth",
     icon: TrendingUp,
     description: "AI-powered growth, campaigns, and customer acquisition.",
   },

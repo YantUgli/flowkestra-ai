@@ -114,7 +114,7 @@ function BillingProfileCard({
         <div>
           <CardTitle className="text-base">SaaS Billing Contact &amp; Tax Profile</CardTitle>
           <CardDescription>
-            Where GROWTH AGENT sends subscription &amp; AI credit receipts. Managed separately from customer-facing Company Defaults.
+            Where Flowkestra sends subscription &amp; AI credit receipts. Managed separately from customer-facing Company Defaults.
           </CardDescription>
         </div>
         {isOwner && company && (
@@ -368,7 +368,7 @@ export default function BillingPage({ embedded = false }: { embedded?: boolean }
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>GROWTH AGENT platform markup</span>
+                    <span>Flowkestra platform markup</span>
                     <span className="font-medium text-emerald-600 dark:text-emerald-400">
                       $0.00 (0%)
                     </span>

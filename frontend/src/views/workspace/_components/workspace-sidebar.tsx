@@ -304,7 +304,7 @@ export default function WorkspaceSidebar() {
               <circle cx="8" cy="8" r="1.5" fill="currentColor" />
             </svg>
             <span className="truncate text-[10px] font-light tracking-[0.2em] text-muted-foreground uppercase">
-              GROWTH AGENT
+              Flowkestra
             </span>
           </div>
           {wsId && (

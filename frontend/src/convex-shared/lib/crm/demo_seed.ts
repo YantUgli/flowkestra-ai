@@ -157,7 +157,7 @@ export async function seedDemoDataForWorkspace(
         {
           direction: "inbound" as const,
           senderName: "Rina Kusuma",
-          content: "Hi team, we're looking at GROWTH AGENT for 25 team members. How does pricing work?",
+          content: "Hi team, we're looking at Flowkestra for 25 team members. How does pricing work?",
           minutesAgo: 25,
         },
         {
@@ -213,7 +213,7 @@ export async function seedDemoDataForWorkspace(
           direction: "outbound_ai" as const,
           senderName: primaryAgent?.name ?? "GIA",
           content:
-            "Halo Pak Budi! Bisa banget. GROWTH AGENT bisa balas chat pelanggan otomatis 24/7 dan langsung masukin order ke pipeline. Saat ini timnya ada berapa orang Pak?",
+            "Halo Pak Budi! Bisa banget. Flowkestra bisa balas chat pelanggan otomatis 24/7 dan langsung masukin order ke pipeline. Saat ini timnya ada berapa orang Pak?",
           minutesAgo: 21,
         },
         {
@@ -588,7 +588,7 @@ export async function seedDemoDataForWorkspace(
     name: "Partner & Reseller Application",
     slug: partnerFormSlug,
     title: "Become an Implementation Partner",
-    description: "Apply to offer GROWTH AGENT Sales & Operations to your clients.",
+    description: "Apply to offer Flowkestra Sales & Operations to your clients.",
     status: "active",
     pipelineId: pipeline._id,
     stageId: resolveStageId("qualified"),

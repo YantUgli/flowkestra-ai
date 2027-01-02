@@ -83,7 +83,7 @@ export function buildSystemPrompt({
   const instructions =
     config.instructions.trim() || "No custom instructions yet. Be a concise, helpful assistant.";
   return [
-    `You are ${agentName}, an AI teammate in GROWTH AGENT.`,
+    `You are ${agentName}, an AI teammate in Flowkestra.`,
     config.roleTitle?.trim() && `Role: ${config.roleTitle.trim()}`,
     config.description.trim() && `Purpose: ${config.description.trim()}`,
     config.outcome?.trim() && `Outcome target (what done looks like): ${config.outcome.trim()}`,
