@@ -714,6 +714,13 @@ def delete_thread(thread_id: str, user: User = Depends(require_user), db: Sessio
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Thread not found"})
     require_editor_ctx(db, user, t.workspace_id)
     db.execute(delete(RoomMessage).where(RoomMessage.thread_id == thread_id))
+    db.execute(
+        delete(WorkspaceRecord).where(
+            WorkspaceRecord.workspace_id == t.workspace_id,
+            WorkspaceRecord.collection == "agent_wizard",
+            WorkspaceRecord.parent_id == thread_id,
+        )
+    )
     db.delete(t)
     db.commit()
     return {"ok": True}
@@ -734,7 +741,27 @@ def list_room_messages(
     if thread_id:
         stmt = stmt.where(RoomMessage.thread_id == thread_id)
     rows = db.scalars(stmt.order_by(RoomMessage.created_at.asc())).all()
-    return [_serialize_room_message(m) for m in rows]
+    cards: dict[str, dict[str, Any]] = {}
+    if room.area_key == "agents" and room.room_kind == "app" and rows:
+        wiz_stmt = select(WorkspaceRecord).where(
+            WorkspaceRecord.workspace_id == room.workspace_id,
+            WorkspaceRecord.collection == "agent_wizard",
+        )
+        if thread_id:
+            wiz_stmt = wiz_stmt.where(WorkspaceRecord.parent_id == thread_id)
+        for rec in db.scalars(wiz_stmt).all():
+            data = rec.data if isinstance(rec.data, dict) else {}
+            msg_id = data.get("messageId")
+            card = data.get("card")
+            if isinstance(msg_id, str) and isinstance(card, dict):
+                cards[msg_id] = card
+    result = []
+    for m in rows:
+        item = _serialize_room_message(m)
+        if m.id in cards:
+            item["agentCreationCard"] = cards[m.id]
+        result.append(item)
+    return result
 
 
 def _room_context(room: Room, body: RoomMessageSendBody) -> str:

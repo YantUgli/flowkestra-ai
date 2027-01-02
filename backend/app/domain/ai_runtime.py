@@ -154,6 +154,26 @@ def list_available_models(db: Session) -> dict[str, Any]:
     }
 
 
+# Sama dengan batas di layar agen.
+MAX_GUARDRAILS = 20
+
+
+def _guardrail_text(item: Any) -> str:
+    if isinstance(item, dict):
+        if item.get("enabled") is False:
+            return ""
+        rule = item.get("rule")
+        name = item.get("name")
+        if isinstance(rule, str) and rule.strip():
+            return rule.strip()
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+        return ""
+    if isinstance(item, str):
+        return item.strip()
+    return ""
+
+
 def build_workspace_system_prompt(
     db: Session,
     workspace: Workspace | None,
@@ -175,9 +195,9 @@ def build_workspace_system_prompt(
     if instructions:
         parts.append(f"Agent instructions:\n{instructions}")
     if guardrails:
-        clean_guards = [str(g).strip() for g in guardrails if str(g).strip()]
+        clean_guards = [text for g in guardrails if (text := _guardrail_text(g))]
         if clean_guards:
-            parts.append("Guardrails:\n- " + "\n- ".join(clean_guards[:10]))
+            parts.append("Guardrails:\n- " + "\n- ".join(clean_guards[:MAX_GUARDRAILS]))
 
     if workspace:
         ws_lines = [f"Workspace name: {workspace.name}"]

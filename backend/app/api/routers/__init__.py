@@ -1,5 +1,6 @@
 """Router modul bisnis: workspace, marketing, studio, CRM, ruang AI, dan admin."""
 from app.api.routers import (
+    agent_wizard,
     agents_rooms,
     assist,
     auth,
@@ -44,6 +45,7 @@ MODULE_ROUTERS = [
     crm_bookings_chatbots.router,
     crm_tickets_support.router,
     agents_rooms.router,
+    agent_wizard.router,
     saas_admin.router,
     records.router,
     files.router,

@@ -12653,6 +12653,91 @@
         "title": "WhatsAppLinkResponse",
         "type": "object"
       },
+      "WizardCompleteBody": {
+        "properties": {
+          "extra_rules": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Rules"
+          },
+          "what_when": {
+            "maxLength": 4000,
+            "title": "What When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what_when"
+        ],
+        "title": "WizardCompleteBody",
+        "type": "object"
+      },
+      "WizardStartBody": {
+        "properties": {
+          "initial_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Prompt"
+          }
+        },
+        "title": "WizardStartBody",
+        "type": "object"
+      },
+      "WizardStepBody": {
+        "properties": {
+          "action": {
+            "enum": [
+              "back",
+              "next"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "extra_rules": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Rules"
+          },
+          "what_when": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "What When"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "WizardStepBody",
+        "type": "object"
+      },
       "WorkspaceDefaultsPatch": {
         "properties": {
           "billing_address": {
@@ -29439,6 +29524,248 @@
         "summary": "Update Workspace",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/agent-wizard/start": {
+      "post": {
+        "operationId": "start_agent_wizard_api_v1_workspaces__workspace_id__agent_wizard_start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WizardStartBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Start Agent Wizard Api V1 Workspaces  Workspace Id  Agent Wizard Start Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Agent Wizard",
+        "tags": [
+          "agent-wizard"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/agent-wizard/{wizard_id}/complete": {
+      "post": {
+        "operationId": "complete_agent_wizard_api_v1_workspaces__workspace_id__agent_wizard__wizard_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "wizard_id",
+            "required": true,
+            "schema": {
+              "title": "Wizard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardCompleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Complete Agent Wizard Api V1 Workspaces  Workspace Id  Agent Wizard  Wizard Id  Complete Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Agent Wizard",
+        "tags": [
+          "agent-wizard"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/agent-wizard/{wizard_id}/step": {
+      "post": {
+        "operationId": "step_agent_wizard_api_v1_workspaces__workspace_id__agent_wizard__wizard_id__step_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "wizard_id",
+            "required": true,
+            "schema": {
+              "title": "Wizard Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardStepBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Step Agent Wizard Api V1 Workspaces  Workspace Id  Agent Wizard  Wizard Id  Step Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Step Agent Wizard",
+        "tags": [
+          "agent-wizard"
         ]
       }
     },
