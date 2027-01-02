@@ -9851,6 +9851,23 @@
             ],
             "title": "Attachmentname"
           },
+          "canAct": {
+            "default": false,
+            "title": "Canact",
+            "type": "boolean"
+          },
+          "chainId": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chainid"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -9878,6 +9895,18 @@
             ],
             "title": "Pagecontext"
           },
+          "screenId": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screenid"
+          },
           "threadId": {
             "anyOf": [
               {
@@ -9888,6 +9917,18 @@
               }
             ],
             "title": "Threadid"
+          },
+          "uiSnapshot": {
+            "anyOf": [
+              {
+                "maxLength": 30000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uisnapshot"
           }
         },
         "required": [
@@ -12633,6 +12674,105 @@
           "target_user_id"
         ],
         "title": "TransferOwnershipRequest",
+        "type": "object"
+      },
+      "UiPlanInspectionBody": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "pageContext": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pagecontext"
+          },
+          "planId": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Planid",
+            "type": "string"
+          },
+          "uiSnapshot": {
+            "anyOf": [
+              {
+                "maxLength": 30000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uisnapshot"
+          }
+        },
+        "required": [
+          "planId"
+        ],
+        "title": "UiPlanInspectionBody",
+        "type": "object"
+      },
+      "UiPlanPatchBody": {
+        "properties": {
+          "completedSteps": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedsteps"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "planId": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Planid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "cancelled",
+              "completed",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "status"
+        ],
+        "title": "UiPlanPatchBody",
         "type": "object"
       },
       "UpdateWorkspaceRequest": {
@@ -24228,6 +24368,138 @@
         "summary": "Update Record",
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/api/v1/room-messages/{message_id}/ui-plan": {
+      "patch": {
+        "operationId": "patch_ui_plan_api_v1_room_messages__message_id__ui_plan_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UiPlanPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Ui Plan",
+        "tags": [
+          "fase4-agents-rooms"
+        ]
+      }
+    },
+    "/api/v1/room-messages/{message_id}/ui-plan/inspection": {
+      "post": {
+        "operationId": "submit_ui_plan_inspection_api_v1_room_messages__message_id__ui_plan_inspection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UiPlanInspectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Ui Plan Inspection",
+        "tags": [
+          "fase4-agents-rooms"
         ]
       }
     },

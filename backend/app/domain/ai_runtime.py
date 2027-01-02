@@ -239,12 +239,49 @@ def build_workspace_system_prompt(
     return "\n\n".join(parts)
 
 
+def _gemini_function_declarations(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    decls: list[dict[str, Any]] = []
+    for tool in tools:
+        fn = tool.get("function") if isinstance(tool, dict) else None
+        if not isinstance(fn, dict):
+            continue
+        name = fn.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        decl: dict[str, Any] = {
+            "name": name.strip(),
+            "description": str(fn.get("description") or ""),
+        }
+        if isinstance(fn.get("parameters"), dict):
+            decl["parameters"] = fn["parameters"]
+        decls.append(decl)
+    return decls
+
+
+def _first_openai_tool_call(raw_calls: Any) -> dict[str, Any] | None:
+    if not isinstance(raw_calls, list):
+        return None
+    for item in raw_calls:
+        if not isinstance(item, dict):
+            continue
+        fn = item.get("function")
+        if not isinstance(fn, dict):
+            continue
+        name = fn.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        args = fn.get("arguments")
+        return {"name": name.strip(), "arguments": args if isinstance(args, (str, dict)) else {}}
+    return None
+
+
 def _call_gemini(
     api_key: str,
     system_prompt: str,
     history: list[dict[str, str]],
     user_message: str,
     preferred_model: str,
+    tools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     candidates: list[str] = []
     pref = (preferred_model or "").strip()
@@ -262,15 +299,21 @@ def _call_gemini(
             contents.append({"role": role, "parts": [{"text": text}]})
     contents.append({"role": "user", "parts": [{"text": user_message}]})
 
-    payload = {
+    payload: dict[str, Any] = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 1200},
+        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 4000 if tools else 1200},
     }
+    decls = _gemini_function_declarations(tools) if tools else []
+    if decls:
+        payload["tools"] = [{"function_declarations": decls}]
 
     last_error = "Gemini API error"
     for idx, model in enumerate(candidates):
-        timeout_s = 18.0 if idx == len(candidates) - 1 else 12.0
+        if tools:
+            timeout_s = 30.0 if idx == 0 else 15.0
+        else:
+            timeout_s = 18.0 if idx == len(candidates) - 1 else 12.0
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         try:
             with httpx.Client(timeout=timeout_s) as client:
@@ -294,17 +337,32 @@ def _call_gemini(
         data = resp.json()
         cands = data.get("candidates") or []
         text_parts: list[str] = []
+        tool_call: dict[str, Any] | None = None
         if cands:
             for p in (cands[0].get("content", {}) or {}).get("parts") or []:
-                if isinstance(p, dict) and p.get("text") and not p.get("thought"):
+                if not isinstance(p, dict) or p.get("thought"):
+                    continue
+                if p.get("text"):
                     text_parts.append(str(p["text"]))
+                if tools and tool_call is None and isinstance(p.get("functionCall"), dict):
+                    fc = p["functionCall"]
+                    fc_name = fc.get("name")
+                    if isinstance(fc_name, str) and fc_name.strip():
+                        fc_args = fc.get("args")
+                        tool_call = {
+                            "name": fc_name.strip(),
+                            "arguments": fc_args if isinstance(fc_args, (str, dict)) else {},
+                        }
         reply = "\n".join(text_parts).strip()
-        if not reply:
+        if not reply and tool_call is None:
             last_error = f"Model {model} returned empty text"
             continue
         usage = data.get("usageMetadata") or {}
         tokens = int(usage.get("totalTokenCount") or 0)
-        return {"content": reply, "model_used": model, "tokens_used": tokens}
+        result: dict[str, Any] = {"content": reply, "model_used": model, "tokens_used": tokens}
+        if tool_call is not None:
+            result["tool_call"] = tool_call
+        return result
 
     return {
         "content": f"Gagal memanggil Gemini API ({last_error}). Cek kembali GEMINI_API_KEY di /admin?section=settings&tab=secrets.",
@@ -328,6 +386,7 @@ def _call_openai(
     history: list[dict[str, str]],
     user_message: str,
     preferred_model: str,
+    tools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     model = _map_openai_model(preferred_model)
     messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
@@ -338,11 +397,16 @@ def _call_openai(
             messages.append({"role": role, "content": text})
     messages.append({"role": "user", "content": user_message})
 
+    body: dict[str, Any] = {"model": model, "messages": messages, "temperature": 0.6}
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+
     with httpx.Client(timeout=35.0) as client:
         resp = client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "messages": messages, "temperature": 0.6},
+            json=body,
         )
     if resp.status_code >= 400:
         try:
@@ -356,8 +420,17 @@ def _call_openai(
         }
     data = resp.json()
     choices = data.get("choices") or []
-    reply = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+    msg = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
+    reply = (msg.get("content") or "").strip() if isinstance(msg, dict) else ""
+    tool_call = _first_openai_tool_call(msg.get("tool_calls")) if tools and isinstance(msg, dict) else None
     usage = data.get("usage") or {}
+    if tool_call is not None:
+        return {
+            "content": reply,
+            "model_used": model,
+            "tokens_used": int(usage.get("total_tokens") or 0),
+            "tool_call": tool_call,
+        }
     return {
         "content": reply or "Maaf, tidak ada respons teks dari OpenAI.",
         "model_used": model,
@@ -377,13 +450,28 @@ def _resolve_model(agent: Agent | None, fast_model: str, reasoning_model: str, m
     return fast_model
 
 
-def _ask_app_providers(messages: list[dict[str, Any]], free_form: str) -> dict[str, Any] | None:
+def _ask_app_providers(
+    messages: list[dict[str, Any]],
+    free_form: str,
+    tools: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
     """Uses the same providers as the campaign module. None means nothing is configured or every provider failed."""
     for provider in configured_providers():
         try:
-            reply = call_model(provider, messages, None, 30.0, free_form=free_form)
+            if tools:
+                reply = call_model(provider, messages, None, 30.0, tools=tools)
+            else:
+                reply = call_model(provider, messages, None, 30.0, free_form=free_form)
         except ModelError:
             continue
+        if tools and reply.tool_calls and reply.finish_reason != "length":
+            first = reply.tool_calls[0]
+            return {
+                "content": (reply.content or "").strip(),
+                "model_used": provider.model,
+                "tokens_used": reply.tokens_in + reply.tokens_out,
+                "tool_call": {"name": first.name, "arguments": first.arguments},
+            }
         if reply.content and reply.content.strip() and reply.finish_reason != "length":
             return {"content": reply.content.strip(), "model_used": provider.model,
                     "tokens_used": reply.tokens_in + reply.tokens_out}
@@ -403,6 +491,7 @@ def generate_ai_reply(
     user_message: str,
     extra_context: str = "",
     model_override: str | None = None,
+    tools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     record_ai_call(db, workspace.id if workspace else "platform")
     if workspace is not None:
@@ -417,7 +506,11 @@ def generate_ai_reply(
             {"role": "assistant" if m.get("role") in {"assistant", "agent", "model"} else "user", "content": m["content"]}
             for m in history[-16:] if str(m.get("content") or "").strip()
         ]
-        answer = _ask_app_providers([*messages, {"role": "user", "content": user_message}], "text")
+        # Argumen tanpa keyword saat tools kosong menjaga kompatibilitas monkeypatch tes lama.
+        if tools:
+            answer = _ask_app_providers([*messages, {"role": "user", "content": user_message}], "text", tools=tools)
+        else:
+            answer = _ask_app_providers([*messages, {"role": "user", "content": user_message}], "text")
         if answer is not None:
             return answer
     fast_model, reasoning_model = _get_platform_ai_defaults(db)
@@ -436,15 +529,16 @@ def generate_ai_reply(
     low = selected_model.lower()
     is_gemini_req = "gemini" in low or "gemma" in low
     is_openai_req = low.startswith("gpt-") or low.startswith("o1") or low.startswith("o3") or low.startswith("o4")
+    tool_kwargs: dict[str, Any] = {"tools": tools} if tools else {}
 
     try:
         if is_openai_req and openai_key:
-            return _call_openai(openai_key, system_prompt, history, user_message, selected_model)
+            return _call_openai(openai_key, system_prompt, history, user_message, selected_model, **tool_kwargs)
         if is_gemini_req and gemini_key:
-            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model)
+            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model, **tool_kwargs)
         if gemini_key:
-            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model)
-        return _call_openai(openai_key or "", system_prompt, history, user_message, selected_model)
+            return _call_gemini(gemini_key, system_prompt, history, user_message, selected_model, **tool_kwargs)
+        return _call_openai(openai_key or "", system_prompt, history, user_message, selected_model, **tool_kwargs)
     except httpx.TimeoutException:
         return {
             "content": "Permintaan ke provider AI timeout. Coba kirim ulang atau pilih model lain seperti gemini-3.1-flash-lite.",

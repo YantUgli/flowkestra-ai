@@ -13,10 +13,13 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.aturan.aset import _PERCENT, Violation, _check_forbidden_words, _find_prices, _normalize, check_asset
+from app.aturan.aset import _DISCOUNT_WORD, _PERCENT, Violation, _check_forbidden_words, _find_prices, _normalize, check_asset
 from app.aturan.brief import BriefContent
 from app.aturan.harga import promo_price
 from app.aturan.profil import ProfileContent
+
+
+_DISCOUNT_TEXT = re.compile(rf"{_DISCOUNT_WORD.pattern}|\b(?:off|hemat|potong|promo(?=\s+\d))\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,22 @@ def assert_public_text(db: Session, workspace_id: str, content: str) -> None:
 
 def assert_customer_message(db: Session, workspace_id: str, content: str, *, opted_out: bool) -> None:
     _reject(find_violations(read_rules(db, workspace_id), "pesan", content, opted_out=opted_out))
+
+
+def discount_warning(db: Session, workspace_id: str, texts: list[str]) -> str | None:
+    """Peringatan kalau teks menyebut diskon di atas batas perusahaan. Angka seperti "100% alami" dilewati."""
+    offers = [value for value in texts if _DISCOUNT_TEXT.search(_normalize(value)) and _percentages(value)]
+    if not offers:
+        return None
+    profile = read_rules(db, workspace_id).profile
+    limit = profile.batas_diskon_persen if profile else None
+    if limit is None:
+        return None
+    over = dict.fromkeys(f"{value}%" for text_ in offers for value in _percentages(text_) if value > limit)
+    if not over:
+        return None
+    return (f"Perhatian: diskon {', '.join(over)} melebihi batas perusahaan {limit}%. "
+            "Ganti angkanya sebelum konten ini dikirim atau ditayangkan.")
 
 
 def assert_document_discount(db: Session, workspace_id: str, subtotal: float, discount: float) -> None:

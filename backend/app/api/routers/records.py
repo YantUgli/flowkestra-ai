@@ -18,6 +18,8 @@ router = APIRouter(tags=["records"])
 # The parent is a room for these, and a canvas item for board blocks.
 ROOM_COLLECTIONS = {"canvas_item", "project_doc", "project_memory", "room_brain"}
 WORKSPACE_COLLECTIONS = {"crm_template", "crm_preset"}
+# Ditutup dari endpoint generik agar rekan kerja tidak bisa mengubah rencana kontrol layar milik orang lain.
+PRIVATE_COLLECTIONS = {"ui_action_plan"}
 MAX_BYTES = 400_000
 MAX_ROWS = 500
 
@@ -106,7 +108,7 @@ def create_record(
 
 def _editable(db: Session, user: User, record_id: str) -> WorkspaceRecord:
     row = db.get(WorkspaceRecord, record_id, with_for_update=True)
-    if row is None:
+    if row is None or row.collection in PRIVATE_COLLECTIONS:
         raise _error(404, "NOT_FOUND", "Catatan tidak ditemukan.")
     require_editor_ctx(db, user, row.workspace_id)
     return row
@@ -115,7 +117,7 @@ def _editable(db: Session, user: User, record_id: str) -> WorkspaceRecord:
 @router.get("/records/{record_id}")
 def get_record(record_id: str, user: User = Depends(require_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     row = db.get(WorkspaceRecord, record_id)
-    if row is None:
+    if row is None or row.collection in PRIVATE_COLLECTIONS:
         raise _error(404, "NOT_FOUND", "Catatan tidak ditemukan.")
     require_member_ctx(db, user, row.workspace_id)
     return serialize_record(row)
