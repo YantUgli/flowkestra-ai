@@ -37,6 +37,7 @@ const FacilitatorPhonePage = lazy(() => import("./views/public/facilitator-phone
 const CalendarReviewPage = lazy(() => import("./views/public/calendar-review-page.tsx"));
 const SaasAdminPortal = lazy(() => import("./saas/components/admin-portal.tsx"));
 const LiveProfilePage = lazy(() => import("./views/live/profile-page.tsx"));
+const LiveSetupPage = lazy(() => import("./views/live/setup-page.tsx"));
 const LiveCampaignsPage = lazy(() => import("./views/live/campaigns-page.tsx"));
 const LiveCampaignPage = lazy(() => import("./views/live/campaign-page.tsx"));
 const LiveApprovalsPage = lazy(() => import("./views/live/approvals-page.tsx"));
@@ -287,6 +288,7 @@ export default function App() {
                     <Route path="/w/:workspaceId" element={<WorkspaceLayout />}>
                       <Route index element={<BusinessOverviewPage />} />
                       <Route path="live/profil" element={<LiveProfilePage />} />
+                      <Route path="live/persiapan" element={<LiveSetupPage />} />
                       <Route path="live/campaign" element={<LiveCampaignsPage />} />
                       <Route path="live/campaign/:campaignId" element={<LiveCampaignPage />} />
                       <Route path="live/persetujuan" element={<LiveApprovalsPage />} />

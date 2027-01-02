@@ -122,6 +122,7 @@ export interface LiveClient {
   getEvaluation(campaignId: string): Promise<EvaluationResponse>;
   explainEvaluation(campaignId: string, onEvent: (event: LiveStreamEvent) => void, signal?: AbortSignal): Promise<void>;
   listLog(campaignId: string): Promise<LogEntry[]>;
+  getMyPhone(workspaceId: string): Promise<string | null>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -506,5 +507,20 @@ export function createLiveClient(options: LiveClientOptions): LiveClient {
     explainEvaluation: (id, onEvent, signal) =>
       requestSse(`${campaignPath(id)}/evaluasi/penjelasan`, {}, onEvent, signal),
     listLog: (id) => requestJson<LogEntry[]>(`${campaignPath(id)}/log`),
+    getMyPhone: async (workspaceId) => {
+      const data = await requestJson<{
+        members?: { user_id?: unknown; phone_number?: unknown }[];
+        my_user_id?: unknown;
+      }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/members`);
+      if (!Array.isArray(data.members) || typeof data.my_user_id !== "string") {
+        return null;
+      }
+      const me = data.members.find((member) => member.user_id === data.my_user_id);
+      if (!me || typeof me.phone_number !== "string") {
+        return null;
+      }
+      const trimmed = me.phone_number.trim();
+      return trimmed === "" ? null : trimmed;
+    },
   };
 }

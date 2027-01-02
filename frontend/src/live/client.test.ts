@@ -431,4 +431,73 @@ describe("createLiveClient", () => {
     assert.equal(events.length, 1);
     assert.equal(events[0].event, "mulai");
   });
+
+  it("getMyPhone sends workspace members request and resolves the current user's phone", async () => {
+    const calls: { url: string; method?: string; auth: string | null }[] = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      calls.push({
+        url: String(input),
+        method: init?.method,
+        auth: new Headers(init?.headers).get("Authorization"),
+      });
+      return new Response(
+        JSON.stringify({
+          my_user_id: "usr_me",
+          members: [
+            { user_id: "usr_other", phone_number: "081111111111" },
+            { user_id: "usr_me", phone_number: " 0812 3456 7890 " },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const client = createLiveClient({
+      baseUrl: "https://api.flowkestra.test/",
+      token: "tok_owner_phone",
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(await client.getMyPhone("ws/1"), "0812 3456 7890");
+    assert.equal(
+      calls[0].url,
+      "https://api.flowkestra.test/api/v1/workspaces/ws%2F1/members",
+    );
+    assert.equal(calls[0].method, "GET");
+    assert.equal(calls[0].auth, "Bearer tok_owner_phone");
+  });
+
+  it("getMyPhone returns null when phone is empty or own user is missing", async () => {
+    const emptyPhoneFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          my_user_id: "usr_me",
+          members: [{ user_id: "usr_me", phone_number: "   " }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const client1 = createLiveClient({
+      baseUrl: "https://api.flowkestra.test",
+      token: "tok_owner",
+      fetchImpl: emptyPhoneFetch,
+    });
+    assert.equal(await client1.getMyPhone("ws_1"), null);
+
+    const missingUserFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          my_user_id: "usr_me",
+          members: [{ user_id: "usr_other", phone_number: "081234567890" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const client2 = createLiveClient({
+      baseUrl: "https://api.flowkestra.test",
+      token: "tok_owner",
+      fetchImpl: missingUserFetch,
+    });
+    assert.equal(await client2.getMyPhone("ws_1"), null);
+  });
 });
