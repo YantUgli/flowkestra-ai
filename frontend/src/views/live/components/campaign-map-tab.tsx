@@ -6,23 +6,27 @@ import { formatNumber, METRIC_LABELS, RESULT_STATUS_LABELS, STAGE_LABELS } from 
 import { liveClient } from "@/live/session.ts";
 import type { LiveRole, StageCard } from "@/live/types.ts";
 import { useAction } from "@/live/use-action.ts";
-import { useLiveResource } from "@/live/use-live.ts";
+import { useLiveResource, useLiveSession } from "@/live/use-live.ts";
 import { ActionError, AssetStatusBadge, RoleNotice } from "./campaign-shared.tsx";
+import { canContinueAs, ContinueAs } from "./continue-as.tsx";
 import { LiveErrorState, LiveLoadingBlock, StreamStepsPanel } from "./live-page-shell.tsx";
 
 const STAGE_TAB: Record<StageCard["tahap"], string> = { TOFU: "konten", MOFU: "konten", BOFU: "pelanggan" };
 
 export function CampaignMapTab({
+  workspaceId,
   campaignId,
   role,
   activeBriefId,
   onOpenTab,
 }: {
+  workspaceId: string;
   campaignId: string;
   role: LiveRole;
   activeBriefId: string | null;
   onOpenTab: (tab: string) => void;
 }) {
+  const session = useLiveSession();
   const map = useLiveResource(
     () => (activeBriefId ? liveClient().getMap(campaignId) : Promise.resolve([])),
     [campaignId, role, activeBriefId],
@@ -34,6 +38,11 @@ export function CampaignMapTab({
   if (!map.data) return <LiveLoadingBlock />;
 
   const hasTasks = map.data.some((card) => card.tugas.length > 0);
+  const showContinueLine =
+    role === "owner" &&
+    hasTasks &&
+    (canContinueAs(session, "marketing") || canContinueAs(session, "sales"));
+  const campaignPath = `/w/${workspaceId}/live/campaign/${campaignId}`;
 
   const act = async (name: string, work: Parameters<typeof run>[1]) => {
     if (await run(name, work)) map.reload();
@@ -44,7 +53,7 @@ export function CampaignMapTab({
       {!hasTasks &&
         (role === "owner" ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-            <p className="text-sm">Brief sudah disetujui. Bagi pekerjaannya ke Marketing dan Sales.</p>
+            <p className="text-sm">Brief sudah disetujui, tetapi tugasnya belum dibagi.</p>
             <Button
               type="button"
               disabled={busy !== null}
@@ -52,7 +61,7 @@ export function CampaignMapTab({
                 void act("tugas", (onEvent, signal) => liveClient().createTasks(activeBriefId, onEvent, signal))
               }
             >
-              {busy === "tugas" && <Spinner />} Bagi tugas dengan AI
+              {busy === "tugas" && <Spinner />} Bagi tugas
             </Button>
           </div>
         ) : (
@@ -105,6 +114,13 @@ export function CampaignMapTab({
           </section>
         ))}
       </div>
+      {showContinueLine && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>Tugas yang belum ada orangnya bisa Anda kerjakan sendiri.</span>
+          <ContinueAs role="marketing" to={`${campaignPath}?tab=konten`} />
+          <ContinueAs role="sales" to={`${campaignPath}?tab=pelanggan`} />
+        </div>
+      )}
     </div>
   );
 }

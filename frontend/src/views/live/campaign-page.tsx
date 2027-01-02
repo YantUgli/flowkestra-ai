@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import {
@@ -16,6 +17,7 @@ import type {
   LiveRole,
 } from "@/live/types.ts";
 import { useLiveResource, useLiveSession } from "@/live/use-live.ts";
+import type { BriefDecisionOutcome } from "./components/brief-decision-panel.tsx";
 import {
   CampaignBriefPanel,
   CampaignFindingsCard,
@@ -53,6 +55,7 @@ function FallbackBriefSection({
   aiWorking,
   onDirtyChange,
   onBriefUpdated,
+  onBriefDecided,
   onReloadCampaign,
 }: {
   workspaceId: string;
@@ -64,6 +67,7 @@ function FallbackBriefSection({
   aiWorking: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onBriefUpdated: () => void;
+  onBriefDecided: (updated: BriefResponse, outcome: BriefDecisionOutcome) => void;
   onReloadCampaign: () => void;
 }) {
   const briefResource = useLiveResource<BriefResponse>(
@@ -98,6 +102,7 @@ function FallbackBriefSection({
       aiWorking={aiWorking}
       onDirtyChange={onDirtyChange}
       onBriefUpdated={onBriefUpdated}
+      onBriefDecided={onBriefDecided}
       onReloadCampaign={onReloadCampaign}
     />
   );
@@ -119,7 +124,10 @@ function LiveCampaignContent({
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const tab = TABS.some((item) => item.key === requestedTab) ? requestedTab! : "brief";
-  const openTab = (key: string) => setSearchParams(key === "brief" ? {} : { tab: key }, { replace: true });
+  const openTab = useCallback(
+    (key: string) => setSearchParams(key === "brief" ? {} : { tab: key }, { replace: true }),
+    [setSearchParams],
+  );
   const [briefDirty, setBriefDirty] = useState(false);
   const [syncRev, setSyncRev] = useState(0);
   const [aiWorking, setAiWorking] = useState(false);
@@ -151,6 +159,38 @@ function LiveCampaignContent({
   const handleReloadCampaign = useCallback(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  const handleBriefDecided = useCallback(
+    (updated: BriefResponse, outcome: BriefDecisionOutcome) => {
+      if (outcome === "shared" || outcome === "share_failed") {
+        if (outcome === "shared") {
+          toast.success("Brief disetujui. Tugas Marketing dan Sales sudah dibagi.");
+        } else {
+          toast.error("Brief disetujui, tetapi tugasnya belum terbagi.");
+        }
+        campaignResource.setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                brief_aktif: updated,
+                brief_dikerjakan:
+                  prev.brief_dikerjakan?.id === updated.id ? null : prev.brief_dikerjakan,
+                brief_terakhir: {
+                  id: updated.id,
+                  versi: updated.versi,
+                  status: updated.status,
+                },
+              }
+            : prev,
+        );
+        void refreshAll();
+        openTab("peta");
+        return;
+      }
+      void refreshAll();
+    },
+    [campaignResource, openTab, refreshAll],
+  );
 
   if (campaignResource.loading && !campaignResource.data) {
     return <LiveLoadingBlock rows={4} />;
@@ -218,7 +258,7 @@ function LiveCampaignContent({
           </TabsList>
         </div>
         <TabsContent value="peta">
-          <CampaignMapTab campaignId={campaignId} role={role} activeBriefId={campaign.brief_aktif?.id ?? null} onOpenTab={openTab} />
+          <CampaignMapTab workspaceId={workspaceId} campaignId={campaignId} role={role} activeBriefId={campaign.brief_aktif?.id ?? null} onOpenTab={openTab} />
         </TabsContent>
         <TabsContent value="konten">
           <CampaignContentTab campaignId={campaignId} role={role} hasActiveBrief={campaign.brief_aktif !== null} />
@@ -247,6 +287,7 @@ function LiveCampaignContent({
               syncRev={syncRev}
               onDirtyChange={setBriefDirty}
               onBriefUpdated={handleReloadCampaign}
+              onBriefDecided={handleBriefDecided}
               onReloadCampaign={handleReloadCampaign}
             />
           ) : (
@@ -260,6 +301,7 @@ function LiveCampaignContent({
               aiWorking={aiWorking}
               onDirtyChange={setBriefDirty}
               onBriefUpdated={handleReloadCampaign}
+              onBriefDecided={handleBriefDecided}
               onReloadCampaign={handleReloadCampaign}
             />
           )}

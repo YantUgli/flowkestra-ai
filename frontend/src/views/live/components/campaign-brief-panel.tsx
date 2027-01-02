@@ -45,7 +45,12 @@ import type {
   FindingResponse,
   LiveRole,
 } from "@/live/types.ts";
-import { BriefDecisionPanel } from "./brief-decision-panel.tsx";
+import {
+  BriefDecisionPanel,
+  type BriefDecisionOutcome,
+} from "./brief-decision-panel.tsx";
+import { BriefSummary } from "./brief-summary.tsx";
+import { ContinueAs } from "./continue-as.tsx";
 import {
   BriefStatusBadge,
   LiveErrorState,
@@ -130,6 +135,7 @@ export function CampaignBriefPanel({
   aiWorking,
   onDirtyChange,
   onBriefUpdated,
+  onBriefDecided,
   onReloadCampaign,
 }: {
   workspaceId: string;
@@ -140,6 +146,7 @@ export function CampaignBriefPanel({
   aiWorking: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onBriefUpdated: () => void;
+  onBriefDecided: (updated: BriefResponse, outcome: BriefDecisionOutcome) => void;
   onReloadCampaign: () => void;
 }) {
   const [form, setForm] = useState<BriefFormState>(() =>
@@ -299,7 +306,7 @@ export function CampaignBriefPanel({
   const missingCount = brief.hitungan.bagian_kosong.length;
   const profileLimitMissing = bannerErrorFields.includes("batas_diskon_persen");
 
-  return (
+  const briefCard = (
     <Card className="min-w-0 gap-5 py-5">
       <CardHeader className="px-4 pb-0 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -387,11 +394,17 @@ export function CampaignBriefPanel({
             Hanya Kreatif yang dapat mengubah, mengajukan, atau membuat versi brief baru.
           </p>
         )}
-        {!editable && role === "kreatif" && (
+        {!editable && role === "kreatif" && brief.status === "menunggu" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+            <p className="text-xs text-muted-foreground">
+              Brief sedang menunggu keputusan Owner dan tidak bisa diubah sementara.
+            </p>
+            <ContinueAs role="owner" label="Putuskan sebagai Owner" />
+          </div>
+        )}
+        {!editable && role === "kreatif" && brief.status !== "menunggu" && (
           <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            {brief.status === "menunggu"
-              ? "Brief sedang menunggu keputusan Owner dan tidak bisa diubah sementara."
-              : "Brief ini sudah terkunci. Buat versi baru jika perlu mengubah isinya."}
+            Brief ini sudah terkunci. Buat versi baru jika perlu mengubah isinya.
           </p>
         )}
 
@@ -606,18 +619,28 @@ export function CampaignBriefPanel({
           </div>
         )}
 
-        {allowDecide && (
-          <div className="border-t pt-4">
-            <BriefDecisionPanel
-              briefId={brief.id}
-              label={`Brief versi ${brief.versi}`}
-              onDecided={() => onBriefUpdated()}
-              onConflict={onReloadCampaign}
-            />
-          </div>
-        )}
       </CardContent>
     </Card>
+  );
+
+  if (!allowDecide) {
+    return briefCard;
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
+        <h2 className="text-base font-semibold">Keputusan Anda</h2>
+        <BriefSummary brief={brief} />
+        <BriefDecisionPanel
+          briefId={brief.id}
+          label={`Brief versi ${brief.versi}`}
+          onDecided={onBriefDecided}
+          onConflict={onReloadCampaign}
+        />
+      </section>
+      {briefCard}
+    </div>
   );
 }
 
