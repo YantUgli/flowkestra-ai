@@ -95,6 +95,7 @@ Salah satu kunci model sudah cukup untuk menjalankan fitur AI. Kalau keduanya di
 | `DAILY_PROCESS_LIMIT` | `500` | Batas proses AI seluruh aplikasi per 24 jam. |
 | `DEMO_LIMIT_PER_VISITOR` | `20` | Batas ruang demo baru per pengunjung per jam. |
 | `DEMO_LIMIT_DAILY` | `300` | Batas ruang demo baru seluruh aplikasi per 24 jam. |
+| `DEMO_SAMPLE_DATA` | `true` | Mengisi ruang demo baru dengan data contoh. Isi `false` untuk ruang kosong. |
 | `WORKSPACE_AI_DAILY_LIMIT` | `100` | Batas permintaan AI modul bisnis per workspace per 24 jam. |
 | `WORKSPACE_FILES_LIMIT_MB` | `25` | Jumlah ukuran berkas yang boleh disimpan satu workspace. |
 | `ADMIN_EMAIL` | kosong | Alamat email yang boleh menjadi super admin. Kosong berarti tidak ada. |
@@ -175,7 +176,7 @@ Tes menulis ke database di `.env`, jadi jangan arahkan ke database production. T
 
 ## Contoh penggunaan
 
-Contoh ini membuat ruang demo, mengisi profil, lalu meminta AI menyusun brief.
+Contoh ini membuat ruang demo, mengganti profil contohnya, lalu meminta AI menyusun brief.
 
 ```bash
 API=http://localhost:8000/api/v1
@@ -186,7 +187,7 @@ token() { echo "$DEMO" | python3 -c "import json, sys; print(next(a['token'] for
 OWNER=$(token owner)
 KREATIF=$(token kreatif)
 
-# Owner mengisi dan mengonfirmasi profil perusahaan
+# Owner mengganti profil contoh, lalu mengonfirmasinya
 curl -s -X PATCH $API/profil -H "Authorization: Bearer $OWNER" -H "Content-Type: application/json" -d '{
   "nama": "Kopi Contoh",
   "produk": [{"nama": "Kopi Susu Aren 1 Liter", "harga_normal": 80000}],
@@ -243,6 +244,8 @@ Tidak perlu mendaftar atau memakai kata sandi. `POST /demo` membuat ruang baru y
 | Tim Kreatif | Membuat campaign, lalu menyusun dan mengajukan brief |
 | Tim Marketing | Membuat caption dan tautan campaign, serta mengimpor reach |
 | Tim Sales | Mengimpor order, melihat pelanggan, dan menyiapkan pesan WhatsApp |
+
+Ruang demo langsung berisi data contoh yang seluruhnya fiktif: profil usaha skincare yang sudah dikonfirmasi, campaign "Serum Desember" yang sudah selesai beserta hasilnya, dan riwayat order pelanggan. Tanggal order dihitung dari hari ruang dibuat, jadi pengelompokan pelanggannya selalu sesuai. Isinya ada di [backend/app/db/demo_data.py](backend/app/db/demo_data.py).
 
 Di http://localhost:8000/docs atau [dokumentasi API publik](https://flowkestra-api.vercel.app/docs), jalankan `POST /api/v1/demo`, salin salah satu `token`, lalu tempel lewat tombol **Authorize**.
 

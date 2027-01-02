@@ -20197,7 +20197,7 @@
     },
     "/api/v1/demo": {
       "post": {
-        "description": "Membuat satu perusahaan dan empat akun, lalu membalas empat token.",
+        "description": "Membuat satu perusahaan berisi data contoh dan empat akun, lalu membalas empat token.",
         "operationId": "create_demo_room_api_v1_demo_post",
         "responses": {
           "201": {

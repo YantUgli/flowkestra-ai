@@ -54,7 +54,7 @@ def _hdr(token):
 
 
 @pytest.fixture
-def ruang():
+def ruang(empty_demo):
     """Ruang demo lengkap dengan profil dikonfirmasi, campaign, dan brief draf penuh."""
     r = CLIENT.post("/api/v1/demo")
     assert r.status_code == 201

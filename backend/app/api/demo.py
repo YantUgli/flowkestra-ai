@@ -8,7 +8,9 @@ from sqlalchemy import text
 from app.api.errors import ApiError, ErrorResponse
 from app.api.session import CurrentUser, create_token, get_current_user
 from app.api.visitor import visitor_hash
+from app.aturan.waktu import today_wib
 from app.config import pengaturan
+from app.db.demo_data import fill_demo_room
 from app.db.koneksi import mesin
 
 router = APIRouter()
@@ -57,7 +59,7 @@ _ACCOUNTS = [
     responses={429: {"model": ErrorResponse}},
 )
 def create_demo_room(request: Request) -> DemoResponse:
-    """Membuat satu perusahaan dan empat akun, lalu membalas empat token."""
+    """Membuat satu perusahaan berisi data contoh dan empat akun, lalu membalas empat token."""
     v_hash = visitor_hash(request)
     cfg = pengaturan()
 
@@ -98,6 +100,7 @@ def create_demo_room(request: Request) -> DemoResponse:
 
         company_id = company_row.id
         accounts: list[AccountInfo] = []
+        users: dict[str, uuid.UUID] = {}
 
         for role, name in _ACCOUNTS:
             user_row = conn.execute(
@@ -108,8 +111,12 @@ def create_demo_room(request: Request) -> DemoResponse:
                 ),
                 {"perusahaan_id": company_id, "nama": name, "peran": role},
             ).fetchone()
+            users[role] = user_row.id
             token = create_token(user_row.id)
             accounts.append(AccountInfo(peran=role, nama=name, token=token))
+
+        if cfg.demo_sample_data:
+            fill_demo_room(conn, company_id, users, today_wib())
 
     return DemoResponse(
         perusahaan=CompanyInfo(id=company_id, nama=company_row.nama),

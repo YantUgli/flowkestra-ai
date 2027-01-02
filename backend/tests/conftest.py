@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.routers import MODULE_ROUTERS
 from app.api.workspace_room import router as workspace_room_router
+from app.config import pengaturan
 from app.db.koneksi import mesin
 from app.db.session import get_db
 from app.main import app
@@ -103,7 +104,13 @@ def sql(query: str, **params):
 
 
 @pytest.fixture
-def make_room():
+def empty_demo(monkeypatch):
+    """Ruang demo dibuat tanpa data contoh, supaya isi setiap tes berasal dari tes itu sendiri."""
+    monkeypatch.setattr(pengaturan(), "demo_sample_data", False)
+
+
+@pytest.fixture
+def make_room(empty_demo):
     """Pembuat ruang demo dengan profil terkonfirmasi (batas diskon 25%), satu campaign, dan brief draf kosong."""
     rooms = []
 
