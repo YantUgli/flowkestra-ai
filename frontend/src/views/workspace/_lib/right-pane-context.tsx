@@ -80,8 +80,11 @@ function readStoredBuilderMode(): AgentBuilderMode {
 }
 
 export function RightPaneProvider({ children }: { children: React.ReactNode }) {
-  const [open, setOpenState] = useState<boolean>(() =>
-    readStoredBool(OPEN_STORAGE_KEY, true),
+  // Below 1024 px the pane covers the page instead of sitting beside it, so it starts closed there.
+  const [open, setOpenState] = useState<boolean>(
+    () =>
+      !window.matchMedia("(max-width: 1023px)").matches &&
+      readStoredBool(OPEN_STORAGE_KEY, true),
   );
   const [chromeSidePanelActive, setChromeSidePanelActive] = useState(false);
   const [actEnabled, setActEnabledState] = useState<boolean>(() =>

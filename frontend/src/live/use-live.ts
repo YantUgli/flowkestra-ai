@@ -105,6 +105,34 @@ export function useLiveResource<T>(
   return { data, error, loading, reload, setData };
 }
 
+let openingWorkspaceId: string | null = null;
+const openingListeners = new Set<() => void>();
+
+function setOpeningWorkspaceId(next: string | null): void {
+  if (openingWorkspaceId === next) return;
+  openingWorkspaceId = next;
+  for (const listener of openingListeners) {
+    listener();
+  }
+}
+
+function subscribeRoomOpening(listener: () => void): () => void {
+  openingListeners.add(listener);
+  return () => {
+    openingListeners.delete(listener);
+  };
+}
+
+/** True while useCampaignRoom is opening the room for workspaceId. */
+export function useRoomOpening(workspaceId: string | undefined): boolean {
+  const activeId = useSyncExternalStore(
+    subscribeRoomOpening,
+    () => openingWorkspaceId,
+    () => null,
+  );
+  return Boolean(workspaceId && activeId === workspaceId);
+}
+
 /** Opens the campaign room once for workspaces that came from email sign-up. Members without access are skipped. */
 export function useCampaignRoom(workspaceId: string | undefined): void {
   const session = useLiveSession();
@@ -116,8 +144,15 @@ export function useCampaignRoom(workspaceId: string | undefined): void {
     const token = getToken();
     if (!token || isLocalToken(token) || (session && !session.homeToken)) return;
     attemptedRef.current = workspaceId;
-    openWorkspaceRoom(workspaceId).catch((err: unknown) => {
-      if (!(err instanceof LiveApiError)) console.error(err);
-    });
+    setOpeningWorkspaceId(workspaceId);
+    openWorkspaceRoom(workspaceId)
+      .catch((err: unknown) => {
+        if (!(err instanceof LiveApiError)) console.error(err);
+      })
+      .finally(() => {
+        if (openingWorkspaceId === workspaceId) {
+          setOpeningWorkspaceId(null);
+        }
+      });
   }, [workspaceId, openFor, session]);
 }
