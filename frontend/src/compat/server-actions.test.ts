@@ -361,3 +361,24 @@ test("browser overrides return ok false on HTTP errors and rethrow lost connecti
     (err: unknown) => err === networkError,
   );
 });
+
+test("browser overrides send back the latest resume note of the same browser only", async () => {
+  const snap = {
+    url: "https://contoh.id/", title: "", text: "", screenshot_data_url: "data:,", viewport: { width: 1280, height: 800 },
+  };
+  replies["/rooms/r9/browser/navigate"] = { ...snap, resume: "catatan-1" };
+  replies["/rooms/r9/browser/act"] = { ...snap, resume: "catatan-2" };
+
+  const first = await dispatchOverride("browser_actions:navigate", { roomId: "r9", itemId: "web-1", url: snap.url });
+  assert.equal("resume" in (first as object), false);
+  await dispatchOverride("browser_actions:act", { roomId: "r9", itemId: "web-1", action: "reload" });
+  await dispatchOverride("browser_actions:act", { roomId: "r9", itemId: "web-1", action: "back" });
+  await dispatchOverride("browser_actions:act", { roomId: "r9", itemId: "web-2", action: "back" });
+
+  assert.deepEqual(calls.map((call) => call.body), [
+    { url: snap.url, item_id: "web-1" },
+    { action: "reload", item_id: "web-1", resume: "catatan-1" },
+    { action: "back", item_id: "web-1", resume: "catatan-2" },
+    { action: "back", item_id: "web-2" },
+  ]);
+});

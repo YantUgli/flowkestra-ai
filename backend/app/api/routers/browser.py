@@ -1,6 +1,6 @@
 """Endpoint live browser dan ekspor PDF lewat layanan browser terpisah."""
 import logging
-from typing import Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -17,10 +17,14 @@ log = logging.getLogger("flowkestra")
 
 T = TypeVar("T", bound=BaseModel)
 
+# Catatan terenkripsi dari layanan browser supaya sesi bisa dilanjutkan di container lain.
+Resume = Annotated[str | None, Field(min_length=1, max_length=60_000)]
+
 
 class NavigateBody(BaseModel):
     item_id: str | None = Field(default=None, min_length=1, max_length=120)
     url: str = Field(min_length=1, max_length=2000)
+    resume: Resume = None
 
 
 class ActBody(BaseModel):
@@ -31,6 +35,7 @@ class ActBody(BaseModel):
     text: str | None = Field(default=None, min_length=1, max_length=2000)
     submit: bool = False
     delta_y: float | None = Field(default=None, ge=-4000, le=4000, allow_inf_nan=False)
+    resume: Resume = None
 
     @model_validator(mode="after")
     def _check_required_fields(self) -> "ActBody":
@@ -58,6 +63,7 @@ class BrowserSnapshot(BaseModel):
     text: str
     screenshot_data_url: str
     viewport: BrowserViewport
+    resume: str | None = None
 
 
 class BrowserPdf(BaseModel):
@@ -90,6 +96,10 @@ def _run(db: Session, workspace_id: str, path: str, payload: dict[str, Any], mod
         raise unavailable() from None
 
 
+def _navigate_payload(session_id: str, body: NavigateBody) -> dict[str, Any]:
+    return {"session_id": session_id, "url": body.url, "resume": body.resume}
+
+
 def _act_payload(session_id: str, body: ActBody) -> dict[str, Any]:
     return {
         "session_id": session_id,
@@ -99,6 +109,7 @@ def _act_payload(session_id: str, body: ActBody) -> dict[str, Any]:
         "text": body.text,
         "submit": body.submit if "submit" in body.model_fields_set else None,
         "delta_y": body.delta_y,
+        "resume": body.resume,
     }
 
 
@@ -108,7 +119,7 @@ def navigate_workspace(
 ) -> BrowserSnapshot:
     require_editor_ctx(db, user, workspace_id)
     session_id = f"{workspace_id}:{user.id}:page:{_item_key(body.item_id)}"
-    return _run(db, workspace_id, "/sessions/navigate", {"session_id": session_id, "url": body.url}, BrowserSnapshot)
+    return _run(db, workspace_id, "/sessions/navigate", _navigate_payload(session_id, body), BrowserSnapshot)
 
 
 @router.post("/workspaces/{workspace_id}/browser/act", response_model=BrowserSnapshot)
@@ -125,7 +136,7 @@ def navigate_room(
     room_id: str, body: NavigateBody, user: User = Depends(require_user), db: Session = Depends(get_db)
 ) -> BrowserSnapshot:
     workspace_id, session_id = _room_session(db, user, room_id, body.item_id)
-    return _run(db, workspace_id, "/sessions/navigate", {"session_id": session_id, "url": body.url}, BrowserSnapshot)
+    return _run(db, workspace_id, "/sessions/navigate", _navigate_payload(session_id, body), BrowserSnapshot)
 
 
 @router.post("/rooms/{room_id}/browser/act", response_model=BrowserSnapshot)

@@ -203,6 +203,9 @@ const base64ByteLength = (b64: string): number => {
   return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
 };
 
+/** Catatan terakhir tiap browser. Dikirim balik supaya sesinya bisa dilanjutkan di container lain. */
+const browserResume = new Map<string, string>();
+
 const toBrowserSnapshot = (res: any) => ({
   ok: true,
   url: res.url,
@@ -222,6 +225,20 @@ async function browserCall(path: string, body: Args, toResult: (res: any) => Arg
     }
     throw err;
   }
+}
+
+function browserView(owner: string, kind: "navigate" | "act", a: Args, body: Args): Promise<Args> {
+  const key = `${owner}#${a.itemId ?? ""}`;
+  const resume = browserResume.get(key);
+  return browserCall(
+    `${owner}/browser/${kind}`,
+    resume ? { ...body, resume } : body,
+    (res) => {
+      if (res.resume) browserResume.set(key, res.resume);
+      return toBrowserSnapshot(res);
+    },
+    EMPTY_BROWSER_SNAPSHOT,
+  );
 }
 
 /** "Ask GIA" on the marketing screens opens one chat per topic in the marketing room. */
@@ -526,13 +543,13 @@ export const OVERRIDES: Record<string, Handler> = {
     return { ok: true, title };
   },
   "browser_actions:navigateWorkspace": (a, ws) =>
-    browserCall(`/workspaces/${id(ws)}/browser/navigate`, browserNavBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+    browserView(`/workspaces/${id(ws)}`, "navigate", a, browserNavBody(a)),
   "browser_actions:actWorkspace": (a, ws) =>
-    browserCall(`/workspaces/${id(ws)}/browser/act`, browserActBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+    browserView(`/workspaces/${id(ws)}`, "act", a, browserActBody(a)),
   "browser_actions:navigate": (a) =>
-    browserCall(`/rooms/${id(a.roomId)}/browser/navigate`, browserNavBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+    browserView(`/rooms/${id(a.roomId)}`, "navigate", a, browserNavBody(a)),
   "browser_actions:act": (a) =>
-    browserCall(`/rooms/${id(a.roomId)}/browser/act`, browserActBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+    browserView(`/rooms/${id(a.roomId)}`, "act", a, browserActBody(a)),
   "browser_actions:exportVisualDocumentPdf": (a, ws) =>
     browserCall(`/workspaces/${id(ws)}/browser/pdf`, { html: a.fullHtml }, (res) => ({
       ok: true,

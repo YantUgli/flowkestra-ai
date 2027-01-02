@@ -20,6 +20,7 @@ SNAPSHOT = {
     "text": "Isi halaman contoh",
     "screenshot_data_url": "data:image/png;base64,AAAA",
     "viewport": {"width": 1280, "height": 800},
+    "resume": "catatan-baru",
 }
 PDF_REPLY = {"pdf_base64": "JVBERi0="}
 
@@ -106,7 +107,7 @@ def test_workspace_and_room_navigate_and_act(tracked_room, browser_srv):
     nav_ws = CLIENT.post(
         f"/api/v1/workspaces/{ws}/browser/navigate",
         headers=room.headers["owner"],
-        json={"item_id": "lp-1", "url": "https://contoh.id"},
+        json={"item_id": "lp-1", "url": "https://contoh.id", "resume": "catatan-nav"},
     )
     assert nav_ws.status_code == 200, nav_ws.text
     assert nav_ws.json() == SNAPSHOT
@@ -130,7 +131,7 @@ def test_workspace_and_room_navigate_and_act(tracked_room, browser_srv):
     act_room = CLIENT.post(
         f"/api/v1/rooms/{room_id}/browser/act",
         headers=room.headers["owner"],
-        json={"item_id": "web-2", "action": "type", "text": "halo", "submit": True},
+        json={"item_id": "web-2", "action": "type", "text": "halo", "submit": True, "resume": "catatan-act"},
     )
     assert act_room.status_code == 200, act_room.text
     assert act_room.json() == SNAPSHOT
@@ -153,7 +154,11 @@ def test_workspace_and_room_navigate_and_act(tracked_room, browser_srv):
         assert headers["Authorization"] == f"Bearer {SECRET}"
 
     bodies = [body for _headers, body in browser_srv.requests]
-    assert bodies[0] == {"session_id": f"{ws}:{owner_id}:page:lp-1", "url": "https://contoh.id"}
+    assert bodies[0] == {
+        "session_id": f"{ws}:{owner_id}:page:lp-1",
+        "url": "https://contoh.id",
+        "resume": "catatan-nav",
+    }
     assert bodies[1] == {"session_id": f"{ws}:{kreatif_id}:page:default", "action": "click", "x": 100.5, "y": 200.25}
     assert bodies[2] == {"session_id": f"{ws}:{owner_id}:room:{room_id}:default", "url": "https://contoh.id/ruang"}
     assert bodies[3] == {
@@ -161,6 +166,7 @@ def test_workspace_and_room_navigate_and_act(tracked_room, browser_srv):
         "action": "type",
         "text": "halo",
         "submit": True,
+        "resume": "catatan-act",
     }
     assert bodies[4] == {
         "session_id": f"{ws}:{kreatif_id}:room:{room_id}:web-2",
