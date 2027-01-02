@@ -1174,7 +1174,7 @@ function CanvasEditor({
                     <span>
                       {browserBusy
                         ? "Starting Live Agent Browser..."
-                        : "If a site blocks in-app embedding, switch to Reader View or start the Browser Gateway."}
+                        : liveBrowser?.error || "If a site blocks in-app embedding, switch to Reader View."}
                     </span>
                     <button
                       type="button"

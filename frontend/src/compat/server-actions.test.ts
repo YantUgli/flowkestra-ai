@@ -259,3 +259,105 @@ test("agent wizard turns HTTP errors into ConvexError and lets network errors pa
     (err: unknown) => err === networkError,
   );
 });
+
+test("browser overrides map navigate, act, and pdf paths, bodies, and responses", async () => {
+  const snap = {
+    url: "https://contoh.id/page",
+    title: "Contoh",
+    text: "Halo",
+    screenshot_data_url: "data:image/png;base64,AAAA",
+    viewport: { width: 1280, height: 800 },
+  };
+  const expectedSnap = {
+    ok: true,
+    url: snap.url,
+    title: snap.title,
+    text: snap.text,
+    interactiveElements: [],
+    screenshotDataUrl: snap.screenshot_data_url,
+    viewport: snap.viewport,
+  };
+  replies["/workspaces/w1/browser/navigate"] = snap;
+  replies["/workspaces/w1/browser/act"] = snap;
+  replies["/rooms/r1/browser/navigate"] = snap;
+  replies["/rooms/r1/browser/act"] = snap;
+  replies["/workspaces/w1/browser/pdf"] = { pdf_base64: "JVBERi0=" };
+
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:navigateWorkspace", {
+      workspaceId: "w1", itemId: "lp-1", url: "https://contoh.id",
+    }),
+    expectedSnap,
+  );
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:actWorkspace", {
+      workspaceId: "w1", action: "click", x: 123.6, y: 4500.4,
+    }),
+    expectedSnap,
+  );
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:navigate", {
+      roomId: "r1", url: "https://contoh.id/room",
+    }),
+    expectedSnap,
+  );
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:act", {
+      roomId: "r1", itemId: "web-1", action: "scroll", deltaY: -5200.7,
+    }),
+    expectedSnap,
+  );
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:exportVisualDocumentPdf", {
+      workspaceId: "w1", title: "Invoice", fullHtml: "<h1>Invoice</h1>",
+    }),
+    { ok: true, pdfBase64: "JVBERi0=", byteLength: 5 },
+  );
+
+  assert.deepEqual(calls, [
+    { method: "POST", path: "/workspaces/w1/browser/navigate", body: { url: "https://contoh.id", item_id: "lp-1" } },
+    { method: "POST", path: "/workspaces/w1/browser/act", body: { action: "click", x: 124, y: 4000 } },
+    { method: "POST", path: "/rooms/r1/browser/navigate", body: { url: "https://contoh.id/room" } },
+    { method: "POST", path: "/rooms/r1/browser/act", body: { action: "scroll", item_id: "web-1", delta_y: -4000 } },
+    { method: "POST", path: "/workspaces/w1/browser/pdf", body: { html: "<h1>Invoice</h1>" } },
+  ]);
+});
+
+test("browser overrides return ok false on HTTP errors and rethrow lost connections", async () => {
+  failures["/workspaces/w1/browser/navigate"] = {
+    status: 409,
+    body: { detail: { code: "SESI_SIBUK", message: "Sesi sedang dipakai" } },
+  };
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:navigateWorkspace", {
+      workspaceId: "w1", url: "https://contoh.id",
+    }),
+    { ok: false, url: "", title: "", text: "", interactiveElements: [], error: "Sesi sedang dipakai" },
+  );
+
+  failures["/workspaces/w1/browser/pdf"] = {
+    status: 409,
+    body: { detail: { code: "PDF_GAGAL", message: "HTML ditolak" } },
+  };
+  assert.deepEqual(
+    await dispatchOverride("browser_actions:exportVisualDocumentPdf", {
+      workspaceId: "w1", title: "Doc", fullHtml: "<p>x</p>",
+    }),
+    { ok: false, error: "HTML ditolak" },
+  );
+
+  const networkError = new TypeError("Failed to fetch");
+  globalThis.fetch = async () => {
+    throw networkError;
+  };
+  await assert.rejects(
+    dispatchOverride("browser_actions:act", { roomId: "r1", action: "reload" }),
+    (err: unknown) => err === networkError,
+  );
+  await assert.rejects(
+    dispatchOverride("browser_actions:exportVisualDocumentPdf", {
+      workspaceId: "w1", title: "Doc", fullHtml: "<p>x</p>",
+    }),
+    (err: unknown) => err === networkError,
+  );
+});

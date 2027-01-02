@@ -171,6 +171,59 @@ async function saveIdentity(a: Args, ws: string): Promise<boolean> {
 const ensureMarketingRoom = (ws: string) =>
   post(`/workspaces/${id(ws)}/rooms/ensure-app`, { areaKey: "marketing", name: "Marketing" });
 
+const EMPTY_BROWSER_SNAPSHOT = { url: "", title: "", text: "", interactiveElements: [] };
+
+const clampRound = (value: unknown, min: number, max: number): number | undefined =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : undefined;
+
+const browserNavBody = (a: Args): Args => ({
+  url: a.url,
+  ...(a.itemId !== undefined ? { item_id: a.itemId } : {}),
+});
+
+const browserActBody = (a: Args): Args => {
+  const body: Args = { action: a.action };
+  const x = clampRound(a.x, 0, 1280);
+  const y = clampRound(a.y, 0, 4000);
+  const deltaY = clampRound(a.deltaY, -4000, 4000);
+  if (a.itemId !== undefined) body.item_id = a.itemId;
+  if (x !== undefined) body.x = x;
+  if (y !== undefined) body.y = y;
+  if (a.text !== undefined) body.text = a.text;
+  if (a.submit !== undefined) body.submit = a.submit;
+  if (deltaY !== undefined) body.delta_y = deltaY;
+  return body;
+};
+
+const base64ByteLength = (b64: string): number => {
+  const clean = b64.replace(/\s+/g, "");
+  const padding = clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
+};
+
+const toBrowserSnapshot = (res: any) => ({
+  ok: true,
+  url: res.url,
+  title: res.title,
+  text: res.text,
+  interactiveElements: [],
+  screenshotDataUrl: res.screenshot_data_url,
+  viewport: res.viewport,
+});
+
+async function browserCall(path: string, body: Args, toResult: (res: any) => Args, empty: Args = {}): Promise<Args> {
+  try {
+    return toResult(await post(path, body));
+  } catch (err) {
+    if (err instanceof Error && typeof (err as { status?: unknown }).status === "number") {
+      return { ok: false, ...empty, error: err.message };
+    }
+    throw err;
+  }
+}
+
 /** "Ask GIA" on the marketing screens opens one chat per topic in the marketing room. */
 async function marketingChat(ws: string, area: string, title: string): Promise<Args> {
   const room = await ensureMarketingRoom(ws);
@@ -472,6 +525,20 @@ export const OVERRIDES: Record<string, Handler> = {
     });
     return { ok: true, title };
   },
+  "browser_actions:navigateWorkspace": (a, ws) =>
+    browserCall(`/workspaces/${id(ws)}/browser/navigate`, browserNavBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+  "browser_actions:actWorkspace": (a, ws) =>
+    browserCall(`/workspaces/${id(ws)}/browser/act`, browserActBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+  "browser_actions:navigate": (a) =>
+    browserCall(`/rooms/${id(a.roomId)}/browser/navigate`, browserNavBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+  "browser_actions:act": (a) =>
+    browserCall(`/rooms/${id(a.roomId)}/browser/act`, browserActBody(a), toBrowserSnapshot, EMPTY_BROWSER_SNAPSHOT),
+  "browser_actions:exportVisualDocumentPdf": (a, ws) =>
+    browserCall(`/workspaces/${id(ws)}/browser/pdf`, { html: a.fullHtml }, (res) => ({
+      ok: true,
+      pdfBase64: res.pdf_base64,
+      byteLength: base64ByteLength(String(res.pdf_base64 ?? "")),
+    })),
 
   // What an agent may read, and notes that go to the whole company
   "agents:updateVaultAssignments": async (a) => send("PUT", `/agents/${id(a.agentId)}/vault`, changed(a, "agentId")),
