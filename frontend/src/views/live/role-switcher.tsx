@@ -11,7 +11,7 @@ const ROLE_LABELS: Record<LiveRole, string> = {
 
 export default function RoleSwitcher() {
   const session = useLiveSession();
-  if (!session) return null;
+  if (!session || session.akun.length <= 1) return null;
 
   return (
     <div className="space-y-1 px-2 pt-2">
@@ -19,7 +19,7 @@ export default function RoleSwitcher() {
         htmlFor="live-role-switcher"
         className="block text-[11px] font-medium text-muted-foreground"
       >
-        Peran aktif
+        Bekerja sebagai
       </label>
       <select
         id="live-role-switcher"

@@ -56,6 +56,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
 import { cn } from "@/lib/utils.ts";
+import { MENU_ITEMS } from "@/live/menu.ts";
+import { useLiveSession } from "@/live/use-live.ts";
 
 type CommandItem = {
   id: string;
@@ -79,6 +81,7 @@ export type WorkspaceCommandBarProps = {
 
 function buildStaticItems(
   wsId: Id<"workspaces">,
+  hasLiveSession: boolean,
   enabledModules?: Partial<WorkspaceEnabledModules>,
   enabledTabs?: PartialWorkspaceEnabledTabs,
 ): CommandItem[] {
@@ -92,46 +95,80 @@ function buildStaticItems(
   const showSalesOps = isModuleEffectivelyVisible(enabledModules, enabledTabs, "salesOps");
   const showBackOffice = isModuleEffectivelyVisible(enabledModules, enabledTabs, "backOffice");
 
-  const items: CommandItem[] = [
+  const items: CommandItem[] = [];
+
+  if (hasLiveSession) {
+    items.push(
+      {
+        id: "live-campaign",
+        group: "Menu",
+        label: MENU_ITEMS.campaign.label,
+        subtitle: "Kelola campaign, brief, dan hasil promo",
+        to: `/w/${wsId}${MENU_ITEMS.campaign.path}`,
+        icon: Megaphone,
+        keywords: "campaign brief promo",
+      },
+      {
+        id: "live-approvals",
+        group: "Menu",
+        label: MENU_ITEMS.approvals.label,
+        subtitle: "Tinjau dan setujui draf yang menunggu keputusan",
+        to: `/w/${wsId}${MENU_ITEMS.approvals.path}`,
+        icon: ShieldCheck,
+        keywords: "approvals persetujuan setujui keputusan",
+      },
+      {
+        id: "live-profile",
+        group: "Menu",
+        label: MENU_ITEMS.profile.label,
+        subtitle: "Info usaha, produk, dan batasan promo",
+        to: `/w/${wsId}${MENU_ITEMS.profile.path}`,
+        icon: Briefcase,
+        keywords: "profil usaha company profile produk",
+      },
+    );
+  }
+
+  items.push(
     // Core & Workrooms
     {
       id: "nav-home",
-      group: "Navigation",
-      label: "Home Overview",
-      subtitle: "Business dashboard and attention queue",
+      group: "Menu",
+      label: "Beranda",
+      subtitle: "Ringkasan usaha dan daftar perhatian",
       to: `/w/${wsId}`,
       icon: Home,
-      keywords: "home overview dashboard summary attention metrics",
+      keywords: "beranda home overview dashboard summary attention metrics",
     },
     {
       id: "nav-projects",
-      group: "Navigation",
-      label: "Projects",
-      subtitle: "Project Suites and collaborative workspaces",
+      group: "Menu",
+      label: "Proyek",
+      subtitle: "Ruang proyek dan papan kolaborasi",
       to: `/w/${wsId}/rooms`,
       icon: FolderKanban,
-      keywords: "projects rooms suites boards canvases",
+      keywords: "proyek projects rooms suites boards canvases",
     },
     {
       id: "nav-meeting",
-      group: "Navigation",
-      label: "Meeting Room",
-      subtitle: "Live multi-agent meeting room",
+      group: "Menu",
+      label: "Ruang rapat",
+      subtitle: "Rapat langsung bersama asisten AI",
       to: `/w/${wsId}/meeting/live`,
       icon: Presentation,
-      keywords: "meeting room live standup facilitation workshop",
+      keywords: "ruang rapat meeting room live standup facilitation workshop",
     },
-  ];
+  );
 
   if (showLounge) {
     items.push({
       id: "nav-lounge",
-      group: "Navigation",
-      label: "The Lounge",
-      subtitle: "Casual brainstorming with Jaxx and lo-fi music",
+      group: "Menu",
+      label: "Ruang santai",
+      subtitle: "Diskusi santai bersama Jaxx dan musik lo-fi",
       to: `/w/${wsId}/lounge`,
       icon: Coffee,
-      keywords: "lounge jaxx barista music lofi hangout brainstorm",
+      keywords: "ruang santai lounge jaxx barista music lofi hangout brainstorm",
     });
   }
 
@@ -250,45 +287,45 @@ function buildStaticItems(
     if (isTabEnabled(enabledTabs, "creativeSocial", "landing")) {
       items.push({
         id: "cs-landing",
-        group: "Creative & Social Media",
+        group: "Studio konten",
         label: "Landing Pages",
-        subtitle: "Creative & Social Media",
+        subtitle: "Studio konten",
         to: `/w/${wsId}/creative-social?tab=landing`,
         icon: Globe,
-        keywords: "creative social landing pages website builder studio",
+        keywords: "studio konten creative social landing pages website builder studio",
       });
     }
     if (isTabEnabled(enabledTabs, "creativeSocial", "social")) {
       items.push({
         id: "cs-social",
-        group: "Creative & Social Media",
+        group: "Studio konten",
         label: "Media Studio",
-        subtitle: "Creative & Social Media",
+        subtitle: "Studio konten",
         to: `/w/${wsId}/creative-social?tab=social`,
         icon: Share2,
-        keywords: "creative social media studio posts instagram tiktok linkedin",
+        keywords: "studio konten creative social media studio posts instagram tiktok linkedin",
       });
     }
     if (isTabEnabled(enabledTabs, "creativeSocial", "calendar")) {
       items.push({
         id: "cs-calendar",
-        group: "Creative & Social Media",
+        group: "Studio konten",
         label: "Posting Calendar",
-        subtitle: "Creative & Social Media",
+        subtitle: "Studio konten",
         to: `/w/${wsId}/creative-social?tab=calendar`,
         icon: CalendarDays,
-        keywords: "creative social posting calendar schedule queue",
+        keywords: "studio konten creative social posting calendar schedule queue",
       });
     }
     if (isTabEnabled(enabledTabs, "creativeSocial", "documents")) {
       items.push({
         id: "cs-documents",
-        group: "Creative & Social Media",
+        group: "Studio konten",
         label: "Documents",
-        subtitle: "Creative & Social Media",
+        subtitle: "Studio konten",
         to: `/w/${wsId}/creative-social?tab=documents`,
         icon: FileSignature,
-        keywords: "creative social documents templates quotation invoice proposal letterhead pdf studio",
+        keywords: "studio konten creative social documents templates quotation invoice proposal letterhead pdf studio",
       });
     }
   }
@@ -300,110 +337,110 @@ function buildStaticItems(
         tab: "overview",
         item: {
           id: "sales-overview",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Overview",
+          group: "Penjualan",
+          label: "Penjualan · Overview",
           to: `/w/${wsId}/sales-ops?tab=overview`,
           icon: Briefcase,
-          keywords: "sales ops crm overview command center",
+          keywords: "penjualan sales ops crm overview command center",
         },
       },
       {
         tab: "inbox",
         item: {
           id: "sales-inbox",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Inbox",
+          group: "Penjualan",
+          label: "Penjualan · Inbox",
           to: `/w/${wsId}/sales-ops?tab=inbox`,
           icon: Inbox,
-          keywords: "sales ops inbox whatsapp conversations chats messages",
+          keywords: "penjualan sales ops inbox whatsapp conversations chats messages",
         },
       },
       {
         tab: "pipeline",
         item: {
           id: "sales-pipeline",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Sales Pipeline",
+          group: "Penjualan",
+          label: "Penjualan · Sales Pipeline",
           to: `/w/${wsId}/sales-ops?tab=pipeline`,
           icon: Kanban,
-          keywords: "sales ops pipeline deals stages kanban leads",
+          keywords: "penjualan sales ops pipeline deals stages kanban leads",
         },
       },
       {
         tab: "pipeline",
         item: {
           id: "sales-tickets",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Support Tickets",
+          group: "Penjualan",
+          label: "Penjualan · Support Tickets",
           to: `/w/${wsId}/sales-ops?tab=pipeline&view=tickets`,
           icon: LifeBuoy,
-          keywords: "sales ops support tickets helpdesk issues sla",
+          keywords: "penjualan sales ops support tickets helpdesk issues sla",
         },
       },
       {
         tab: "contacts",
         item: {
           id: "sales-contacts",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Contacts",
+          group: "Penjualan",
+          label: "Penjualan · Contacts",
           to: `/w/${wsId}/sales-ops?tab=contacts`,
           icon: Users,
-          keywords: "sales ops contacts customers companies directory leads",
+          keywords: "penjualan sales ops contacts customers companies directory leads",
         },
       },
       {
         tab: "bookings",
         item: {
           id: "sales-bookings",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Booking Calendar",
+          group: "Penjualan",
+          label: "Penjualan · Booking Calendar",
           to: `/w/${wsId}/sales-ops?tab=bookings`,
           icon: Calendar,
-          keywords: "sales ops booking calendar appointments schedule",
+          keywords: "penjualan sales ops booking calendar appointments schedule",
         },
       },
       {
         tab: "automations",
         item: {
           id: "sales-automations",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Automations",
+          group: "Penjualan",
+          label: "Penjualan · Automations",
           to: `/w/${wsId}/sales-ops?tab=automations`,
           icon: Workflow,
-          keywords: "sales ops automations workflows follow ups triggers",
+          keywords: "penjualan sales ops automations workflows follow ups triggers",
         },
       },
       {
         tab: "approvals",
         item: {
           id: "sales-approvals",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Approvals",
+          group: "Penjualan",
+          label: "Penjualan · Approvals",
           to: `/w/${wsId}/sales-ops?tab=approvals`,
           icon: CheckSquare,
-          keywords: "sales ops approvals action inbox hitl pending",
+          keywords: "penjualan sales ops approvals action inbox hitl pending",
         },
       },
       {
         tab: "catalog",
         item: {
           id: "sales-catalog",
-          group: "Sales & Ops",
-          label: "Sales & Ops · Catalog",
+          group: "Penjualan",
+          label: "Penjualan · Catalog",
           to: `/w/${wsId}/sales-ops?tab=catalog`,
           icon: ShoppingBag,
-          keywords: "sales ops catalog products services pricing items",
+          keywords: "penjualan sales ops catalog products services pricing items",
         },
       },
       {
         tab: "settings",
         item: {
           id: "sales-settings",
-          group: "Sales & Ops",
-          label: "Sales & Ops · CRM Settings",
+          group: "Penjualan",
+          label: "Penjualan · CRM Settings",
           to: `/w/${wsId}/sales-ops?tab=settings`,
           icon: Settings,
-          keywords: "sales ops crm settings pipeline stages currency edition",
+          keywords: "penjualan sales ops crm settings pipeline stages currency edition",
         },
       },
     ];
@@ -418,12 +455,12 @@ function buildStaticItems(
   if (showBackOffice) {
     items.push({
       id: "nav-back-office",
-      group: "Navigation",
-      label: "Back Office",
-      subtitle: "Quotes, invoices, receipts, and documents ledger",
+      group: "Menu",
+      label: "Penawaran & invoice",
+      subtitle: "Penawaran, invoice, kuitansi, dan buku dokumen",
       to: `/w/${wsId}/back-office`,
       icon: Receipt,
-      keywords: "back office invoices quotations receipts documents ledger accounting",
+      keywords: "penawaran invoice back office invoices quotations receipts documents ledger accounting",
     });
   }
 
@@ -431,48 +468,48 @@ function buildStaticItems(
   items.push(
     {
       id: "ai-team",
-      group: "AI Office",
-      label: "AI Team",
-      subtitle: "Manage and hire AI employees",
+      group: "Asisten AI",
+      label: "Asisten AI",
+      subtitle: "Kelola dan tambah asisten AI",
       to: `/w/${wsId}/agents`,
       icon: Bot,
-      keywords: "ai team agents roster employees gia growth intelligent assistant hire",
+      keywords: "asisten ai team agents roster employees gia growth intelligent assistant hire",
     },
     {
       id: "vault-docs",
-      group: "Company Vault",
-      label: "Company Vault · Docs",
-      subtitle: "Uploaded docs, playbooks, and templates",
+      group: "Dokumen & aturan",
+      label: "Dokumen & aturan · Docs",
+      subtitle: "Dokumen, panduan, dan templat yang diunggah",
       to: `/w/${wsId}/knowledge`,
       icon: Brain,
-      keywords: "company vault knowledge docs documents templates guides sops",
+      keywords: "dokumen aturan company vault knowledge docs documents templates guides sops",
     },
     {
       id: "vault-active",
-      group: "Company Vault",
-      label: "Company Vault · Active Knowledge",
-      subtitle: "Live synced marketing strategy and foundations",
+      group: "Dokumen & aturan",
+      label: "Dokumen & aturan · Active Knowledge",
+      subtitle: "Strategi marketing dan fondasi usaha yang aktif",
       to: `/w/${wsId}/knowledge?tab=active`,
       icon: Sparkles,
-      keywords: "company vault active knowledge synced strategy foundations",
+      keywords: "dokumen aturan company vault active knowledge synced strategy foundations",
     },
     {
       id: "vault-rules",
-      group: "Company Vault",
-      label: "Company Vault · Rules & Brand Voice",
-      subtitle: "Company tone and operating guardrails",
+      group: "Dokumen & aturan",
+      label: "Dokumen & aturan · Rules & Brand Voice",
+      subtitle: "Gaya bahasa dan batasan kerja usaha",
       to: `/w/${wsId}/knowledge?tab=rules`,
       icon: ShieldCheck,
-      keywords: "company vault rules brand voice tone policies guardrails",
+      keywords: "dokumen aturan company vault rules brand voice tone policies guardrails",
     },
     {
       id: "vault-memory",
-      group: "Company Vault",
-      label: "Company Vault · Memory",
-      subtitle: "Saved company facts and connection map",
+      group: "Dokumen & aturan",
+      label: "Dokumen & aturan · Memory",
+      subtitle: "Fakta usaha dan peta keterkaitan tersimpan",
       to: `/w/${wsId}/knowledge?tab=memory`,
       icon: Brain,
-      keywords: "company vault memory facts graph connection map",
+      keywords: "dokumen aturan company vault memory facts graph connection map",
     },
   );
 
@@ -480,77 +517,77 @@ function buildStaticItems(
   items.push(
     {
       id: "set-defaults",
-      group: "Settings",
-      label: "Settings · Company Defaults",
+      group: "Pengaturan",
+      label: "Pengaturan · Company Defaults",
       to: `/w/${wsId}/settings?tab=defaults`,
       icon: Settings,
-      keywords: "settings company defaults profile logo checklist currency demo",
+      keywords: "pengaturan settings company defaults profile logo checklist currency demo",
     },
     {
       id: "set-team",
-      group: "Settings",
-      label: "Settings · Team & Permissions",
+      group: "Pengaturan",
+      label: "Pengaturan · Team & Permissions",
       to: `/w/${wsId}/settings?tab=team`,
       icon: Users,
-      keywords: "settings team members permissions roles invites",
+      keywords: "pengaturan settings team members permissions roles invites",
     },
     {
       id: "set-channels",
-      group: "Settings",
-      label: "Settings · Channels",
+      group: "Pengaturan",
+      label: "Pengaturan · Channels",
       to: `/w/${wsId}/settings?tab=channels`,
       icon: MessageSquare,
-      keywords: "settings channels whatsapp numbers groups insights messaging line",
+      keywords: "pengaturan settings channels whatsapp numbers groups insights messaging line",
     },
     {
       id: "set-integrations",
-      group: "Settings",
-      label: "Settings · Integrations",
+      group: "Pengaturan",
+      label: "Pengaturan · Integrations",
       to: `/w/${wsId}/settings?tab=integrations`,
       icon: Plug,
-      keywords: "settings integrations google workspace gmail drive calendar connections",
+      keywords: "pengaturan settings integrations google workspace gmail drive calendar connections",
     },
     {
       id: "set-billing",
-      group: "Settings",
-      label: "Settings · Billing Plan",
+      group: "Pengaturan",
+      label: "Pengaturan · Billing Plan",
       to: `/w/${wsId}/settings?tab=billing`,
       icon: CreditCard,
-      keywords: "settings billing plan subscription credits upgrade usage",
+      keywords: "pengaturan settings billing plan subscription credits upgrade usage",
     },
     {
       id: "set-modules",
-      group: "Settings",
-      label: "Settings · Workspace Modules",
+      group: "Pengaturan",
+      label: "Pengaturan · Workspace Modules",
       to: `/w/${wsId}/settings?tab=modules`,
       icon: Layers,
-      keywords: "settings workspace modules toggle sidebar visibility creative lounge",
+      keywords: "pengaturan settings workspace modules toggle sidebar visibility creative lounge",
     },
     {
       id: "set-audits",
-      group: "Settings",
-      label: "Settings · Audits & Privacy",
+      group: "Pengaturan",
+      label: "Pengaturan · Audits & Privacy",
       to: `/w/${wsId}/settings?tab=audits`,
       icon: ShieldCheck,
-      keywords: "settings audits privacy compliance governance activity log checks",
+      keywords: "pengaturan settings audits privacy compliance governance activity log checks",
     },
     {
       id: "nav-account",
-      group: "Settings",
-      label: "Personal Settings",
-      subtitle: "Display name, login email, and personal AI style",
+      group: "Pengaturan",
+      label: "Akun saya",
+      subtitle: "Nama tampilan, email masuk, dan gaya AI pribadi",
       to: `/w/${wsId}/account`,
       icon: User,
-      keywords: "personal settings my account profile email whatsapp memory",
+      keywords: "akun saya personal settings my account profile email whatsapp memory",
     },
     {
       id: "nav-support",
-      group: "Settings",
-      label: "Help & Support",
-      subtitle: "Guides, feedback, and support requests",
+      group: "Pengaturan",
+      label: "Bantuan",
+      subtitle: "Panduan, masukan, dan permintaan bantuan",
       to: `/w/${wsId}/support`,
       icon: HelpCircle,
-      keywords: "help support feedback docs bug report contact",
+      keywords: "bantuan help support feedback docs bug report contact",
     },
   );
 
@@ -572,6 +609,8 @@ export default function WorkspaceCommandBar({
   onNavigate,
 }: WorkspaceCommandBarProps) {
   const navigate = useNavigate();
+  const liveSession = useLiveSession();
+  const hasLiveSession = Boolean(liveSession && liveSession.perusahaan.id === workspaceId);
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = controlledOpen ?? internalOpen;
 
@@ -628,20 +667,20 @@ export default function WorkspaceCommandBar({
   }, [handleOpenChange, isOpen]);
 
   const staticItems = useMemo(
-    () => buildStaticItems(workspaceId, enabledModules, enabledTabs),
-    [workspaceId, enabledModules, enabledTabs],
+    () => buildStaticItems(workspaceId, hasLiveSession, enabledModules, enabledTabs),
+    [workspaceId, hasLiveSession, enabledModules, enabledTabs],
   );
 
   const agentItems = useMemo<CommandItem[]>(() => {
     if (!agents) return [];
     return agents.map((agent) => ({
       id: `agent-${agent._id}`,
-      group: "AI Team",
+      group: "Asisten AI",
       label: agent.name,
-      subtitle: agent.roleTitle || agent.description || "AI teammate",
+      subtitle: agent.roleTitle || agent.description || "Asisten AI",
       to: `/w/${workspaceId}/agents/${agent._id}`,
       icon: Bot,
-      keywords: `agent ai teammate ${agent.tags.join(" ")} ${agent.roleTitle} ${agent.description}`,
+      keywords: `asisten ai agent teammate ${agent.tags.join(" ")} ${agent.roleTitle} ${agent.description}`,
       statusDot: agent.enabled ? "active" : "paused",
     }));
   }, [agents, workspaceId]);
@@ -653,13 +692,13 @@ export default function WorkspaceCommandBar({
         doc.sourceKind === "foundation" || doc.sourceKind === "strategy_report";
       return {
         id: `doc-${doc._id}`,
-        group: "Company Vault Docs",
+        group: "Dokumen & aturan",
         label: doc.title,
         subtitle:
-          doc.fileName || (isActiveMirror ? "Active Knowledge" : "Company Vault document"),
+          doc.fileName || (isActiveMirror ? "Pengetahuan aktif" : "Dokumen usaha"),
         to: `/w/${workspaceId}/knowledge${isActiveMirror ? "?tab=active" : ""}`,
         icon: FileText,
-        keywords: `vault doc document knowledge ${doc.fileName ?? ""} ${doc.summary ?? ""}`,
+        keywords: `dokumen aturan vault doc document knowledge ${doc.fileName ?? ""} ${doc.summary ?? ""}`,
       };
     });
   }, [vaultDocs, workspaceId]);
@@ -749,9 +788,9 @@ export default function WorkspaceCommandBar({
         }}
         className="top-[18%] max-w-xl translate-y-0 gap-0 overflow-hidden rounded-xl border border-border/80 bg-popover p-0 shadow-2xl sm:max-w-xl"
       >
-        <DialogTitle className="sr-only">Quick Command Bar</DialogTitle>
+        <DialogTitle className="sr-only">Pencarian cepat</DialogTitle>
         <DialogDescription className="sr-only">
-          Search and jump to workspace pages, tabs, AI agents, or Company Vault documents.
+          Cari dan buka halaman, tab, asisten AI, atau dokumen usaha.
         </DialogDescription>
 
         {/* Search Input Header */}
@@ -766,8 +805,8 @@ export default function WorkspaceCommandBar({
               setActiveIndex(0);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Jump to any page, tab, AI agent, or Vault doc..."
-            aria-label="Search workspace"
+            placeholder="Cari halaman, tab, asisten AI, atau dokumen..."
+            aria-label="Cari di ruang kerja"
             autoComplete="off"
             spellCheck={false}
             className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -780,15 +819,15 @@ export default function WorkspaceCommandBar({
         {/* Results List */}
         <div
           role="listbox"
-          aria-label="Search results"
+          aria-label="Hasil pencarian"
           className="max-h-[min(60vh,420px)] overflow-y-auto p-2"
         >
           {filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-1.5 py-10 text-center">
               <Search className="size-5 text-muted-foreground/60" aria-hidden="true" />
-              <p className="text-sm font-medium text-foreground">No matching destinations</p>
+              <p className="text-sm font-medium text-foreground">Tidak ada hasil yang cocok</p>
               <p className="text-xs text-muted-foreground">
-                Try searching for a page, tab, AI agent name, or Vault document.
+                Coba cari nama halaman, tab, asisten AI, atau dokumen.
               </p>
             </div>
           ) : (
@@ -837,7 +876,7 @@ export default function WorkspaceCommandBar({
                                 ? "bg-emerald-500"
                                 : "bg-muted-foreground/45",
                             )}
-                            title={item.statusDot === "active" ? "Active" : "Paused"}
+                            title={item.statusDot === "active" ? "Aktif" : "Dijeda"}
                           />
                         )}
                         {isSelected && (
@@ -858,11 +897,11 @@ export default function WorkspaceCommandBar({
         {/* Quiet Footer */}
         <div className="flex items-center justify-between gap-2 border-t border-border/70 bg-muted/25 px-3.5 py-2 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Open</span>
-            <span>Esc Close</span>
+            <span>↑↓ Pilih</span>
+            <span>↵ Buka</span>
+            <span>Esc Tutup</span>
           </div>
-          {isLoadingEntities && <span>Loading team &amp; vault...</span>}
+          {isLoadingEntities && <span>Memuat asisten &amp; dokumen...</span>}
         </div>
       </DialogContent>
     </Dialog>

@@ -34,11 +34,11 @@ export default function WhatsappReceivingToggle({
       await setWhatsappReceivingEnabled({ workspaceId, enabled: nextEnabled });
       toast.success(
         nextEnabled
-          ? "WhatsApp inbox On — receiving incoming messages."
-          : "WhatsApp inbox Off — incoming messages paused.",
+          ? "Kotak masuk WhatsApp aktif."
+          : "Kotak masuk WhatsApp dijeda.",
       );
     } catch (err) {
-      toast.error(getErrorMessage(err, "Could not update WhatsApp receiving status"));
+      toast.error(getErrorMessage(err, "Status WhatsApp belum bisa diubah."));
     } finally {
       setOptimisticOnline(null);
       setToggling(false);
@@ -48,8 +48,8 @@ export default function WhatsappReceivingToggle({
   if (!status?.connected) return null;
 
   const tooltipLabel = isOnline
-    ? "WhatsApp inbox On — receiving chats (click to pause)"
-    : "WhatsApp inbox Off — paused (click to resume)";
+    ? "Kotak masuk WhatsApp aktif. Tekan untuk menjeda."
+    : "Kotak masuk WhatsApp dijeda. Tekan untuk mengaktifkan.";
 
   return (
     <Tooltip>
@@ -81,7 +81,7 @@ export default function WhatsappReceivingToggle({
             <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
             <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
           </svg>
-          <span className="leading-none">{isOnline ? "On" : "Off"}</span>
+          <span className="leading-none">{isOnline ? "Aktif" : "Jeda"}</span>
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={6}>

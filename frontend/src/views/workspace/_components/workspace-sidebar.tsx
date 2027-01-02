@@ -22,7 +22,9 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Store,
   Sun,
+  Target,
   User,
   Wrench,
   type LucideIcon,
@@ -64,54 +66,41 @@ import { useAuth } from "@/hooks/use-auth.ts";
 import { isModuleEffectivelyVisible } from "@/convex/lib/workspace_settings.ts";
 import { useOptionalWorkspaceSession } from "../_lib/workspace-session-context.tsx";
 import { useLiveSession } from "@/live/use-live.ts";
+import {
+  MENU_ITEMS,
+  buildMenu,
+  isToolsOpenByDefault,
+  type MenuKey,
+} from "@/live/menu.ts";
 import RoleSwitcher from "../../live/role-switcher.tsx";
 import WorkspaceCommandBar from "./command-bar.tsx";
 import WorkspaceSwitcher from "./workspace-switcher.tsx";
 
-type NavLinkItem = {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  badge?: string;
+const MENU_ICONS: Record<MenuKey, LucideIcon> = {
+  home: Home,
+  campaign: Target,
+  approvals: ShieldCheck,
+  profile: Store,
+  marketing: Megaphone,
+  creative: Palette,
+  sales: Briefcase,
+  "back-office": Receipt,
+  projects: FolderKanban,
+  meeting: Presentation,
+  lounge: Coffee,
+  "ai-team": Bot,
+  vault: Brain,
 };
 
-type NavGroup = {
-  key: string;
-  label: string;
-  links: NavLinkItem[];
+const MODULE_BY_MENU_KEY: Partial<
+  Record<MenuKey, "lounge" | "marketing" | "creativeSocial" | "salesOps" | "backOffice">
+> = {
+  lounge: "lounge",
+  marketing: "marketing",
+  creative: "creativeSocial",
+  sales: "salesOps",
+  "back-office": "backOffice",
 };
-
-const HOME_LINK: NavLinkItem = { to: "", label: "Home", icon: Home };
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    key: "workrooms",
-    label: "Workrooms",
-    links: [
-      { to: "/rooms", label: "Projects", icon: FolderKanban },
-      { to: "/meeting", label: "Meeting Room", icon: Presentation },
-      { to: "/lounge", label: "The Lounge", icon: Coffee },
-    ],
-  },
-  {
-    key: "departments",
-    label: "Departments",
-    links: [
-      { to: "/marketing", label: "Marketing", icon: Megaphone },
-      { to: "/creative-social", label: "Creative & Social Media", icon: Palette },
-      { to: "/sales-ops", label: "Sales & Ops", icon: Briefcase },
-      { to: "/back-office", label: "Back Office", icon: Receipt },
-    ],
-  },
-  {
-    key: "ai-office",
-    label: "AI Office",
-    links: [
-      { to: "/agents", label: "AI Team", icon: Bot },
-      { to: "/knowledge", label: "Company Vault", icon: Brain },
-    ],
-  },
-];
 
 const COLLAPSED_STORAGE_KEY = "omni-cowork:sidebar-collapsed-groups-v2";
 
@@ -165,7 +154,7 @@ function CollapsibleSidebarSection({
         >
           <CollapsibleTrigger
             type="button"
-            aria-label={`Toggle ${label} section`}
+            aria-label={`Buka atau tutup ${label}`}
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate">{label}</span>
@@ -205,6 +194,10 @@ export default function WorkspaceSidebar() {
   );
   const wsId = workspaceId as Id<"workspaces">;
   const liveSession = useLiveSession();
+  const activeRole =
+    liveSession && wsId && liveSession.perusahaan.id === wsId
+      ? liveSession.peran
+      : null;
   const session = useOptionalWorkspaceSession();
   const queriedWorkspace = useQuery(
     api.workspaces.get,
@@ -242,7 +235,7 @@ export default function WorkspaceSidebar() {
   }, []);
 
   const clientBrandName =
-    brandData?.brandKit?.companyName?.trim() || workspace?.name?.trim() || "Omnicorp.";
+    brandData?.brandKit?.companyName?.trim() || workspace?.name?.trim() || "Usaha Anda";
   const lightLogo =
     brandData?.brandKit?.logoLightUrl?.trim() || brandData?.brandKit?.logoUrl?.trim() || "";
   const darkLogo = brandData?.brandKit?.logoDarkUrl?.trim() || "";
@@ -257,8 +250,21 @@ export default function WorkspaceSidebar() {
     increase: increaseFont,
     reset: resetFont,
   } = useFontScale();
-  const displayName = user?.profile.name?.trim() || user?.profile.email || "Account";
+  const displayName = user?.profile.name?.trim() || user?.profile.email || "Akun";
   const firstName = displayName.split(/\s+/)[0] || displayName;
+  const enabledModules = defaults?.enabledModules;
+  const enabledTabs = defaults?.enabledTabs;
+  const isMenuKeyVisible = (key: MenuKey) => {
+    const mod = MODULE_BY_MENU_KEY[key];
+    return mod ? isModuleEffectivelyVisible(enabledModules, enabledTabs, mod) : true;
+  };
+  const roleMenu = buildMenu(activeRole);
+  const mainItems = roleMenu.main.filter(isMenuKeyVisible);
+  const toolItems = roleMenu.tools.filter(isMenuKeyVisible);
+  const toolsOpen =
+    typeof collapsedGroups.tools === "boolean"
+      ? !collapsedGroups.tools
+      : isToolsOpenByDefault(activeRole, location.pathname, wsId ?? "");
 
   const setGroupOpen = (groupKey: string, open: boolean) => {
     setCollapsedGroups((prev) => {
@@ -282,7 +288,7 @@ export default function WorkspaceSidebar() {
       }
     } catch (err) {
       console.error("Sign out error:", err);
-      toast.error("Could not sign out");
+      toast.error("Belum bisa keluar. Coba lagi.");
     } finally {
       setSigningOut(false);
     }
@@ -327,12 +333,12 @@ export default function WorkspaceSidebar() {
             <button
               type="button"
               onClick={() => setCommandBarOpen(true)}
-              aria-label="Open quick search"
+              aria-label="Buka pencarian cepat"
               className="flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-sidebar-border/70 bg-background/40 px-2.5 text-xs text-muted-foreground transition-colors hover:border-border hover:bg-foreground/5 hover:text-foreground"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Search className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                <span className="truncate">Search</span>
+                <span className="truncate">Cari</span>
               </span>
               <kbd className="shrink-0 rounded border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                 {isMac ? "⌘K" : "Ctrl+K"}
@@ -343,140 +349,80 @@ export default function WorkspaceSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 pb-2">
-        {/* Top Anchor: Home */}
+        {/* Role main menu */}
         <SidebarGroup className="px-2.5 py-1">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <NavLink
-                to={`/w/${wsId}`}
-                end
-                className="block w-full"
-                onClick={closeMobile}
-              >
-                {({ isActive }) => (
-                  <SidebarMenuButton
-                    isActive={isActive}
-                    tooltip={HOME_LINK.label}
-                    className={navButtonClasses}
-                    asChild
+          <SidebarMenu className="gap-0.5">
+            {mainItems.map((key) => {
+              const item = MENU_ITEMS[key];
+              const Icon = MENU_ICONS[key];
+              return (
+                <SidebarMenuItem key={key}>
+                  <NavLink
+                    to={`/w/${wsId}${item.path}`}
+                    end={key === "home"}
+                    className="block w-full"
+                    onClick={closeMobile}
                   >
-                    <span className="flex w-full items-center gap-2.5">
-                      <HOME_LINK.icon />
-                      <span className="flex-1 truncate">{HOME_LINK.label}</span>
-                    </span>
-                  </SidebarMenuButton>
-                )}
-              </NavLink>
-            </SidebarMenuItem>
+                    {({ isActive }) => (
+                      <SidebarMenuButton
+                        isActive={isActive}
+                        tooltip={item.label}
+                        className={navButtonClasses}
+                        asChild
+                      >
+                        <span className="flex w-full items-center gap-2.5">
+                          <Icon />
+                          <span className="flex-1 truncate">{item.label}</span>
+                        </span>
+                      </SidebarMenuButton>
+                    )}
+                  </NavLink>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
+          {activeRole && <RoleSwitcher />}
         </SidebarGroup>
 
-        {liveSession && wsId && (
-          <SidebarGroup className="px-2.5 py-0 pt-4">
-            <SidebarGroupLabel className="h-7 px-2 text-[11px] font-medium text-muted-foreground/85">
-              Campaign
-            </SidebarGroupLabel>
-            <SidebarGroupContent className="pt-0.5">
-              <SidebarMenu className="gap-0.5">
-                {[
-                  { to: "/live/campaign", label: "Campaign", icon: Megaphone },
-                  { to: "/live/profil", label: "Profil perusahaan", icon: Briefcase },
-                  { to: "/live/persetujuan", label: "Persetujuan", icon: ShieldCheck },
-                ].map((link) => (
-                  <SidebarMenuItem key={link.to}>
+        {/* Secondary modules */}
+        {toolItems.length > 0 && (
+          <CollapsibleSidebarSection
+            label="Alat lainnya"
+            count={toolItems.length}
+            open={toolsOpen}
+            onOpenChange={(open) => setGroupOpen("tools", open)}
+          >
+            <SidebarMenu className="gap-0.5">
+              {toolItems.map((key) => {
+                const item = MENU_ITEMS[key];
+                const Icon = MENU_ICONS[key];
+                return (
+                  <SidebarMenuItem key={key}>
                     <NavLink
-                      to={`/w/${wsId}${link.to}`}
+                      to={`/w/${wsId}${item.path}`}
                       className="block w-full"
                       onClick={closeMobile}
                     >
                       {({ isActive }) => (
                         <SidebarMenuButton
                           isActive={isActive}
-                          tooltip={link.label}
+                          tooltip={item.label}
                           className={navButtonClasses}
                           asChild
                         >
                           <span className="flex w-full items-center gap-2.5">
-                            <link.icon />
-                            <span className="flex-1 truncate">{link.label}</span>
+                            <Icon />
+                            <span className="flex-1 truncate">{item.label}</span>
                           </span>
                         </SidebarMenuButton>
                       )}
                     </NavLink>
                   </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-              <RoleSwitcher />
-            </SidebarGroupContent>
-          </SidebarGroup>
+                );
+              })}
+            </SidebarMenu>
+          </CollapsibleSidebarSection>
         )}
-
-        {/* Workrooms → Departments → AI Office */}
-        {NAV_GROUPS.map((group) => {
-          const enabledModules = defaults?.enabledModules;
-          const enabledTabs = defaults?.enabledTabs;
-          const visibleLinks = group.links.filter((link) => {
-            if (group.key === "workrooms" && link.to === "/lounge") {
-              return isModuleEffectivelyVisible(enabledModules, enabledTabs, "lounge");
-            }
-            if (group.key === "departments") {
-              if (link.to === "/marketing") {
-                return isModuleEffectivelyVisible(enabledModules, enabledTabs, "marketing");
-              }
-              if (link.to === "/creative-social") {
-                return isModuleEffectivelyVisible(enabledModules, enabledTabs, "creativeSocial");
-              }
-              if (link.to === "/sales-ops") {
-                return isModuleEffectivelyVisible(enabledModules, enabledTabs, "salesOps");
-              }
-              if (link.to === "/back-office") {
-                return isModuleEffectivelyVisible(enabledModules, enabledTabs, "backOffice");
-              }
-            }
-            return true;
-          });
-          if (visibleLinks.length === 0) return null;
-          return (
-            <CollapsibleSidebarSection
-              key={group.key}
-              label={group.label}
-              count={visibleLinks.length}
-              open={!collapsedGroups[group.key]}
-              onOpenChange={(open) => setGroupOpen(group.key, open)}
-            >
-              <SidebarMenu className="gap-0.5">
-                {visibleLinks.map((link) => (
-                  <SidebarMenuItem key={link.to}>
-                    <NavLink
-                      to={`/w/${wsId}${link.to}`}
-                      className="block w-full"
-                      onClick={closeMobile}
-                    >
-                      {({ isActive }) => (
-                        <SidebarMenuButton
-                          isActive={isActive}
-                          tooltip={link.label}
-                          className={navButtonClasses}
-                          asChild
-                        >
-                          <span className="flex w-full items-center gap-2.5">
-                            <link.icon />
-                            <span className="flex-1 truncate">{link.label}</span>
-                            {link.badge && (
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                {link.badge}
-                              </span>
-                            )}
-                          </span>
-                        </SidebarMenuButton>
-                      )}
-                    </NavLink>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </CollapsibleSidebarSection>
-          );
-        })}
 
         {/* Quiet bottom utility links */}
         <SidebarGroup className="mt-auto border-t border-sidebar-border/60 px-2.5 py-2">
@@ -490,13 +436,13 @@ export default function WorkspaceSidebar() {
                 {({ isActive }) => (
                   <SidebarMenuButton
                     isActive={isActive}
-                    tooltip="Settings"
+                    tooltip="Pengaturan"
                     className="h-8 cursor-pointer rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-[inset_2px_0_0_var(--primary)] [&>svg]:size-3.5"
                     asChild
                   >
                     <span className="flex w-full items-center gap-2.5">
                       <Settings />
-                      <span className="flex-1 truncate">Settings</span>
+                      <span className="flex-1 truncate">Pengaturan</span>
                     </span>
                   </SidebarMenuButton>
                 )}
@@ -505,7 +451,7 @@ export default function WorkspaceSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 isActive={location.pathname.endsWith("/support")}
-                tooltip={SUPPORT_ITEM.label}
+                tooltip="Bantuan"
                 className="h-8 cursor-pointer rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-[inset_2px_0_0_var(--primary)] [&>svg]:size-3.5"
                 onClick={() => {
                   closeMobile();
@@ -513,7 +459,7 @@ export default function WorkspaceSidebar() {
                 }}
               >
                 <SUPPORT_ITEM.icon />
-                <span className="flex-1 truncate">{SUPPORT_ITEM.label}</span>
+                <span className="flex-1 truncate">Bantuan</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -527,8 +473,8 @@ export default function WorkspaceSidebar() {
             onClick={closeMobile}
             className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-foreground"
           >
-            <span>Free Plan</span>
-            <span className="font-semibold text-primary">Upgrade →</span>
+            <span>Paket gratis</span>
+            <span className="font-semibold text-primary">Tingkatkan →</span>
           </Link>
         )}
 
@@ -537,7 +483,7 @@ export default function WorkspaceSidebar() {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label="Account menu"
+                aria-label="Menu akun"
                 className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/5"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/12 text-[11px] font-semibold text-foreground">
@@ -551,7 +497,7 @@ export default function WorkspaceSidebar() {
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-56">
               <DropdownMenuLabel className="font-normal text-muted-foreground">
-                Signed in as <span className="font-semibold text-foreground">{firstName}</span>
+                Masuk sebagai <span className="font-semibold text-foreground">{firstName}</span>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -562,7 +508,7 @@ export default function WorkspaceSidebar() {
                 }}
               >
                 <User className="size-4 text-muted-foreground" />
-                <span>My Account</span>
+                <span>Akun saya</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer gap-2.5"
@@ -573,24 +519,24 @@ export default function WorkspaceSidebar() {
                 ) : (
                   <Moon className="size-4 text-muted-foreground" />
                 )}
-                <span>{isDarkTheme ? "Light mode" : "Dark mode"}</span>
+                <span>{isDarkTheme ? "Mode terang" : "Mode gelap"}</span>
               </DropdownMenuItem>
               <div
                 className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm"
                 role="group"
-                aria-label="Text size"
+                aria-label="Ukuran teks"
               >
                 <span className="flex items-center gap-2.5 text-foreground">
                   <ALargeSmall className="size-4 text-muted-foreground" />
-                  <span>Text size</span>
+                  <span>Ukuran teks</span>
                 </span>
                 <div className="inline-flex items-center rounded-md border border-border/80 bg-muted/40 p-0.5">
                   <button
                     type="button"
                     disabled={!canDecreaseFont}
                     onClick={decreaseFont}
-                    aria-label="Decrease text size"
-                    title="Smaller text"
+                    aria-label="Perkecil teks"
+                    title="Perkecil teks"
                     className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[11px] font-semibold text-foreground transition-colors hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     A−
@@ -599,8 +545,8 @@ export default function WorkspaceSidebar() {
                     type="button"
                     onClick={resetFont}
                     disabled={fontScale === 100}
-                    aria-label={`Text size ${fontScale} percent. Click to reset to 100 percent`}
-                    title={fontScale === 100 ? "Default size" : "Reset to 100%"}
+                    aria-label={`Ukuran teks ${fontScale} persen. Tekan untuk kembali ke 100 persen`}
+                    title={fontScale === 100 ? "Ukuran awal" : "Kembali ke 100%"}
                     className="h-6 min-w-10 cursor-pointer rounded px-1 text-center text-[11px] font-medium text-muted-foreground tabular-nums transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
                   >
                     {fontScale}%
@@ -609,8 +555,8 @@ export default function WorkspaceSidebar() {
                     type="button"
                     disabled={!canIncreaseFont}
                     onClick={increaseFont}
-                    aria-label="Increase text size"
-                    title="Larger text"
+                    aria-label="Perbesar teks"
+                    title="Perbesar teks"
                     className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[11px] font-semibold text-foreground transition-colors hover:bg-foreground/10 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     A+
@@ -657,12 +603,17 @@ export default function WorkspaceSidebar() {
                 onSelect={() => void handleSignOut()}
               >
                 <LogOut className="size-4" />
-                <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+                <span>{signingOut ? "Sedang keluar..." : "Keluar"}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <SignInButton variant="ghost" size="sm" className="justify-start" />
+          <SignInButton
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            signInText="Masuk"
+          />
         )}
       </SidebarFooter>
       {wsId && (

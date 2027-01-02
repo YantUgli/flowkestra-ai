@@ -45,13 +45,13 @@ export default function WorkspaceSwitcher({
 
   if (workspaces === undefined) return <Skeleton className="h-12 w-full rounded-lg" />;
   const current = workspaces.find((w) => w._id === workspaceId);
-  const label = brandName?.trim() || current?.name || "Company";
+  const label = brandName?.trim() || current?.name || "Usaha";
 
   return (
     <div className="w-full">
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
-          aria-label={`Switch company (${label})`}
+          aria-label={`Ganti usaha (${label})`}
           className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/5"
         >
           {logoUrl ? (
@@ -87,7 +87,7 @@ export default function WorkspaceSwitcher({
               {label}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
-              Switch company
+              Ganti usaha
             </p>
           </div>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
@@ -102,8 +102,8 @@ export default function WorkspaceSwitcher({
               if (giaPopup) {
                 giaPopup.openPopup({
                   mode: "workspace_setup",
-                  title: "Create New Workspace with GIA",
-                  subtitle: "Chat, paste your website, or attach brochures.",
+                  title: "Tambah usaha baru",
+                  subtitle: "Ceritakan usahanya, tempel alamat web, atau lampirkan brosur.",
                   allowCloneWorkspace: true,
                 });
               } else {
@@ -134,7 +134,7 @@ export default function WorkspaceSwitcher({
                       variant="outline"
                       className="shrink-0 border-amber-500/40 bg-amber-500/10 px-1.5 py-0 text-[10px] font-normal text-amber-700 dark:text-amber-300"
                     >
-                      Paused
+                      Dijeda
                     </Badge>
                   )}
                   {isCurrent && <Check className="size-3.5 text-primary" />}
@@ -151,7 +151,7 @@ export default function WorkspaceSwitcher({
             className="cursor-pointer gap-1.5 font-medium"
           >
             <Plus className="size-3.5" />
-            <span>Create new workspace</span>
+            <span>Tambah usaha baru</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -159,9 +159,9 @@ export default function WorkspaceSwitcher({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto bg-background p-5 sm:max-w-2xl">
           <DialogHeader className="sr-only">
-            <DialogTitle>Create New Workspace with GIA</DialogTitle>
+            <DialogTitle>Tambah usaha baru</DialogTitle>
             <DialogDescription>
-              Set up a separate company, brand, or client workspace guided step by step by GIA.
+              Siapkan usaha, merek, atau klien lain secara terpisah.
             </DialogDescription>
           </DialogHeader>
           <CreateWorkspaceForm onCreated={() => setCreateOpen(false)} />
