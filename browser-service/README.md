@@ -33,9 +33,14 @@ Layanan ini berjalan sebagai container dari `Dockerfile`, di project Vercel ters
 | `BROWSER_SERVICE_SECRET` | Kunci yang sama dengan backend |
 | `PORT` | `8080`, sama dengan `Dockerfile` |
 | `MAX_SESSIONS` | `2` untuk memori 2 GB |
-| `CHROME_SANDBOX` | `off` kalau Chrome tidak bisa berjalan dengan sandbox di container |
 
-Jangan mengisi kunci database atau kunci lain di project ini, karena layanan ini membuka situs yang tidak dipercaya. Sesi browser disimpan di memori, jadi hilang kalau container dimatikan atau diganti.
+Jangan mengisi kunci database atau kunci lain di project ini, karena layanan ini membuka situs yang tidak dipercaya. Sandbox Chrome berjalan di container Vercel, jadi `CHROME_SANDBOX` tidak perlu diisi.
+
+## Melanjutkan sesi
+
+Vercel bisa menjalankan beberapa container sekaligus dan mematikannya saat sepi, jadi sesi di memori tidak bisa diandalkan. Setiap jawaban `navigate` dan `act` memuat `resume`, catatan terenkripsi berisi alamat, riwayat, dan cookie situs. Klien mengirimkannya lagi di permintaan berikutnya, lalu container mana pun bisa membuka halaman itu kembali.
+
+Isian formulir yang belum dikirim dan data `localStorage` situs tidak ikut dilanjutkan.
 
 ## Menjalankan tes
 

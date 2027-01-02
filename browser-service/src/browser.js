@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { chromium } from "playwright-core";
 import {
   REFUSAL_HEADER,
@@ -25,6 +26,9 @@ const PDF_IDLE_TIMEOUT_MS = 3_000;
 const SCREENSHOT_TIMEOUT_MS = 8_000;
 const BAND_IMAGES_TIMEOUT_MS = 600;
 const BAND_SETTLE_MS = 150;
+const SLOT_WAIT_MS = 10_000;
+const SLOT_POLL_MS = 200;
+const MAX_HISTORY = 20;
 
 function sleep(ms) {
   return new Promise((resolve) => {
@@ -249,11 +253,47 @@ function capturePopupUrl(popupPage) {
   });
 }
 
+/** Dijalankan di halaman. Benar kalau kursor sedang berada di isian teks. */
+function isTextFieldFocused() {
+  const element = document.activeElement;
+  if (!element) return false;
+  if (element.isContentEditable || element.tagName === "TEXTAREA") return true;
+  const buttons = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"];
+  return element.tagName === "INPUT" && !buttons.includes(element.type);
+}
+
+async function clickAt(page, x, y) {
+  const scrollY = await page.evaluate((targetY) => {
+    // Layar pertama difoto dari posisi paling atas, lengkap dengan elemen fixed-nya.
+    const top = targetY < window.innerHeight ? 0 : targetY - window.innerHeight / 2;
+    window.scrollTo({ top, behavior: "instant" });
+    return window.scrollY;
+  }, y);
+  await page.mouse.click(x, y - (Number(scrollY) || 0));
+}
+
+/** Menyesuaikan riwayat halaman sesi dengan alamat yang sekarang terbuka. */
+function recordHistory(session, action, url) {
+  const { history } = session;
+  if (action === "back" && history[session.index - 1] !== undefined && history[session.index] !== url) {
+    session.index -= 1;
+    history[session.index] = url;
+  } else if (action === "forward" && history[session.index + 1] !== undefined && history[session.index] !== url) {
+    session.index += 1;
+    history[session.index] = url;
+  } else if (history[session.index] !== url) {
+    history.splice(session.index + 1, history.length, url);
+    if (history.length > MAX_HISTORY) history.shift();
+    session.index = history.length - 1;
+  }
+}
+
 export function createBrowserManager({
+  resumeCodec,
   isAllowed = isPublicAddress,
   ports = [80, 443],
   maxSessions = 4,
-  evictAfterMs = 60_000,
+  evictAfterMs = 0,
   idleMs = 600_000,
   operationTimeoutMs = 40_000,
   sandbox = true,
@@ -402,12 +442,44 @@ export function createBrowserManager({
       dead: false,
       lastUsed: Date.now(),
       popupTasks: [],
+      version: null,
+      history: [],
+      index: -1,
+      focus: null,
+      // Riwayat Chrome kosong di sesi yang dilanjutkan, jadi mundur dan maju memakai `history`.
+      resumed: false,
     };
     sessions.set(sessionId, session);
     return { session, isNew: true };
   }
 
-  async function initSession(session) {
+  /** Sesi di memori hanya dipakai kalau masih yang terbaru. Container lain bisa saja sudah melanjutkannya. */
+  async function claimSession(sessionId, resume) {
+    const local = sessions.get(sessionId);
+    if (local && resume && local.version !== resume.version) killSession(local);
+
+    const giveUpAt = Date.now() + SLOT_WAIT_MS;
+    for (;;) {
+      try {
+        return reserveSessionSlot(sessionId);
+      } catch (err) {
+        const someoneIsBusy = Array.from(sessions.values()).some((candidate) => candidate.busy);
+        if (!someoneIsBusy || Date.now() >= giveUpAt) throw err;
+        await sleep(SLOT_POLL_MS);
+      }
+    }
+  }
+
+  async function restoreCookies(context, cookies) {
+    try {
+      await context.addCookies(cookies);
+    } catch {
+      // Satu cookie yang ditolak tidak boleh menghilangkan cookie lainnya.
+      for (const cookie of cookies) await context.addCookies([cookie]).catch(() => {});
+    }
+  }
+
+  async function initSession(session, resume = null) {
     const instance = await ensureBrowser();
     if (session.dead) throw new ServiceError("HALAMAN_LAMBAT");
 
@@ -442,6 +514,46 @@ export function createBrowserManager({
 
     session.context = context;
     session.page = page;
+
+    if (resume) {
+      session.resumed = true;
+      session.history = resume.history;
+      session.index = resume.index;
+      session.focus = resume.focus;
+      await restoreCookies(context, resume.cookies);
+    }
+  }
+
+  async function openPage(session, rawUrl, isDead) {
+    const parsed = validateNavigationUrl(rawUrl);
+    await resolveAddress(parsed.hostname, isAllowed);
+    await gotoWithRetry(session.page, parsed.href, isDead);
+    await settlePage(session.page);
+  }
+
+  /** Foto halaman beserta catatan untuk melanjutkan sesi ini di tempat lain. */
+  async function finish(session, payload, isDead) {
+    const { page, context } = session;
+    const before = session.history[session.index];
+    const inTextField = await page.evaluate(isTextFieldFocused).catch(() => false);
+    const snapshot = await takeSnapshot(page, isDead);
+
+    recordHistory(session, payload.action, snapshot.url);
+    if (!inTextField || snapshot.url !== before) {
+      session.focus = null;
+    } else if (payload.action === "click") {
+      session.focus = { x: payload.x, y: payload.y };
+    }
+
+    session.version = crypto.randomUUID();
+    const resume = resumeCodec.seal(session.id, {
+      version: session.version,
+      history: session.history,
+      index: session.index,
+      focus: session.focus,
+      cookies: await context.cookies().catch(() => []),
+    });
+    return { ...snapshot, resume };
   }
 
   function killSession(session) {
@@ -553,12 +665,13 @@ export function createBrowserManager({
     };
   }
 
-  async function navigate(sessionId, rawUrl) {
+  async function navigate(sessionId, rawUrl, resumeToken) {
     const parsed = validateNavigationUrl(rawUrl);
     await resolveAddress(parsed.hostname, isAllowed);
+    const resume = resumeCodec.open(sessionId, resumeToken);
 
     return runInQueue(sessionId, async () => {
-      const { session, isNew } = reserveSessionSlot(sessionId);
+      const { session, isNew } = await claimSession(sessionId, resume);
       const isDead = () => session.dead;
 
       try {
@@ -566,13 +679,13 @@ export function createBrowserManager({
           operationTimeoutMs,
           async () => {
             if (isNew) {
-              await initSession(session);
+              await initSession(session, resume);
             }
             session.popupTasks = [];
             await gotoWithRetry(session.page, parsed.href, isDead);
             await settlePage(session.page);
             await closeExtraPages(session);
-            return takeSnapshot(session.page, isDead);
+            return finish(session, { action: "navigate" }, isDead);
           },
           () => killSession(session),
         );
@@ -588,38 +701,49 @@ export function createBrowserManager({
     });
   }
 
-  async function act(sessionId, payload) {
-    if (!sessions.has(sessionId)) {
+  async function act(sessionId, payload, resumeToken) {
+    const resume = resumeCodec.open(sessionId, resumeToken);
+    if (!sessions.has(sessionId) && !resume) {
       throw new ServiceError("SESI_BERAKHIR");
     }
 
     return runInQueue(sessionId, async () => {
-      const session = sessions.get(sessionId);
-      if (!session || session.dead || !session.page) {
+      const current = sessions.get(sessionId);
+      if (!resume && (!current || current.dead || !current.page)) {
         throw new ServiceError("SESI_BERAKHIR");
       }
 
-      session.busy = true;
-      session.lastUsed = Date.now();
+      const { session, isNew } = await claimSession(sessionId, resume);
       session.popupTasks = [];
-      const page = session.page;
       const isDead = () => session.dead;
-      const navigation = watchNavigation(page);
+      const { action } = payload;
+      let navigation = null;
 
       try {
         return await withDeadline(
           operationTimeoutMs,
           async () => {
-            switch (payload.action) {
+            if (isNew) await initSession(session, resume);
+            const { page } = session;
+
+            if (session.resumed && (action === "back" || action === "forward")) {
+              const target = session.index + (action === "back" ? -1 : 1);
+              await openPage(session, session.history[target] ?? session.history[session.index], isDead);
+              await closeExtraPages(session);
+              return finish(session, payload, isDead);
+            }
+
+            if (isNew) {
+              await openPage(session, session.history[session.index], isDead);
+              if (action === "type" && session.focus) {
+                await clickAt(page, session.focus.x, session.focus.y);
+              }
+            }
+
+            navigation = watchNavigation(page);
+            switch (action) {
               case "click": {
-                const { x, y } = payload;
-                const scrollY = await page.evaluate((targetY) => {
-                  // Layar pertama difoto dari posisi paling atas, lengkap dengan elemen fixed-nya.
-                  const top = targetY < window.innerHeight ? 0 : targetY - window.innerHeight / 2;
-                  window.scrollTo({ top, behavior: "instant" });
-                  return window.scrollY;
-                }, y);
-                await page.mouse.click(x, y - (Number(scrollY) || 0));
+                await clickAt(page, payload.x, payload.y);
                 break;
               }
               case "type": {
@@ -652,6 +776,8 @@ export function createBrowserManager({
                 break;
               }
               case "reload": {
+                // Sesi yang baru dilanjutkan sudah memuat halamannya dari awal.
+                if (isNew) break;
                 await page
                   .reload({ waitUntil: "domcontentloaded", timeout: ACTION_DCL_TIMEOUT_MS })
                   .catch(() => {});
@@ -690,12 +816,17 @@ export function createBrowserManager({
             }
 
             await closeExtraPages(session);
-            return takeSnapshot(page, isDead);
+            return finish(session, payload, isDead);
           },
           () => killSession(session),
         );
+      } catch (err) {
+        if (isNew && !session.page) {
+          killSession(session);
+        }
+        throw err;
       } finally {
-        navigation.stop();
+        navigation?.stop();
         session.busy = false;
         session.lastUsed = Date.now();
       }

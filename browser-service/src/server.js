@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import { createBrowserManager } from "./browser.js";
 import { ServiceError, isPublicAddress } from "./network.js";
+import { MAX_RESUME_CHARS, createResumeCodec } from "./resume.js";
 
 const MAX_BODY_BYTES = 1_048_576;
 const MIN_SECRET_LENGTH = 32;
@@ -123,11 +124,19 @@ function isNonEmptyString(value, maxLength) {
   return typeof value === "string" && value.length >= 1 && value.length <= maxLength;
 }
 
+function validateResume(body) {
+  if (body.resume === undefined || body.resume === null) return null;
+  if (!isNonEmptyString(body.resume, MAX_RESUME_CHARS)) {
+    throw new ServiceError("PERMINTAAN_TIDAK_SAH");
+  }
+  return body.resume;
+}
+
 function validateNavigate(body) {
   if (!isNonEmptyString(body.session_id, 300) || !isNonEmptyString(body.url, 2_000)) {
     throw new ServiceError("PERMINTAAN_TIDAK_SAH");
   }
-  return { sessionId: body.session_id, url: body.url };
+  return { sessionId: body.session_id, url: body.url, resume: validateResume(body) };
 }
 
 function validateAct(body) {
@@ -170,7 +179,7 @@ function validateAct(body) {
     payload.delta_y = Math.max(-4_000, Math.min(4_000, body.delta_y));
   }
 
-  return { sessionId: body.session_id, payload };
+  return { sessionId: body.session_id, payload, resume: validateResume(body) };
 }
 
 function validatePdf(body) {
@@ -186,7 +195,7 @@ export function createService(options = {}) {
     isAllowed = isPublicAddress,
     ports = [80, 443],
     maxSessions = 4,
-    evictAfterMs = 60_000,
+    evictAfterMs = 0,
     idleMs = 600_000,
     operationTimeoutMs = 40_000,
     sandbox = true,
@@ -199,6 +208,7 @@ export function createService(options = {}) {
 
   const expectedDigest = digestSecret(secret);
   const browser = createBrowserManager({
+    resumeCodec: createResumeCodec(secret),
     isAllowed,
     ports,
     maxSessions,
@@ -241,12 +251,12 @@ export function createService(options = {}) {
       const body = await readJsonBody(req);
 
       if (path === "/sessions/navigate") {
-        const { sessionId, url: targetUrl } = validateNavigate(body);
-        const snapshot = await browser.navigate(sessionId, targetUrl);
+        const { sessionId, url: targetUrl, resume } = validateNavigate(body);
+        const snapshot = await browser.navigate(sessionId, targetUrl, resume);
         sendJson(res, 200, snapshot);
       } else if (path === "/sessions/act") {
-        const { sessionId, payload } = validateAct(body);
-        const snapshot = await browser.act(sessionId, payload);
+        const { sessionId, payload, resume } = validateAct(body);
+        const snapshot = await browser.act(sessionId, payload, resume);
         sendJson(res, 200, snapshot);
       } else {
         const { html } = validatePdf(body);
