@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Replaces the ported mappings that dropped what the user typed. Runs before them, so the ported files stay as they came.
+import { ConvexError } from "./convex-values.ts";
 import { asArray, extractId, NotAvailableError, toDoc, UNHANDLED } from "./rpc-helpers.ts";
 import { FUNNEL_ASSET_TOOL_META } from "../convex-shared/lib/campaign_funnel.ts";
 import { dispatchServerMutation, dispatchServerQuery } from "./server-actions.ts";
@@ -14,6 +15,18 @@ const send = (method: string, path: string, body?: unknown) =>
   fastapiFetch<any>(path, { method, ...(body === undefined ? {} : { body }) });
 const post = (path: string, body: unknown = {}) => send("POST", path, body);
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+/** Wraps HTTP errors from `post` as `ConvexError` so `getErrorMessage` shows the server's reason. */
+async function wizardPost(path: string, body: unknown = {}): Promise<any> {
+  try {
+    return await post(path, body);
+  } catch (err) {
+    if (err instanceof Error && typeof (err as { status?: unknown }).status === "number" && err.message) {
+      throw new ConvexError({ message: err.message });
+    }
+    throw err;
+  }
+}
 
 function fields(args: Args, skip: string[], convert: (key: string) => string, missing: null | undefined): Args {
   const out: Args = {};
@@ -402,6 +415,16 @@ export const OVERRIDES: Record<string, Handler> = {
   },
   "channels:createWorkspaceWhatsAppChannel": async ({ defaultAgentId, ...a }, ws) =>
     extractId(await post(`/workspaces/${id(ws)}/channels`, { ...a, workspaceId: undefined, assignedAgentId: defaultAgentId })),
+  "agent_wizard:startGuidedCreation": async (a, ws) => {
+    const res = await wizardPost(`/workspaces/${id(ws)}/agent-wizard/start`, changed({ initialPrompt: a.initialPrompt || undefined }));
+    return { threadId: res.thread_id, wizardId: res.wizard_id };
+  },
+  "agent_wizard:stepGuidedCreation": async (a, ws) =>
+    (await wizardPost(`/workspaces/${id(ws)}/agent-wizard/${id(a.wizardId)}/step`, changed(a, "threadId", "wizardId"))).card,
+  "agent_wizard:completeGuidedCreation": async (a, ws) => {
+    const res = await wizardPost(`/workspaces/${id(ws)}/agent-wizard/${id(a.wizardId)}/complete`, changed(a, "threadId", "wizardId"));
+    return { route: `/agents/${res.agent_id}`, agentName: res.agent_name };
+  },
 
   // Workspace
   "workspaces:create": async ({ websiteUrl, ...a }) => {

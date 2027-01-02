@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
+import { ConvexError } from "./convex-values.ts";
 import { UNHANDLED } from "./rpc-helpers.ts";
 import { dispatchServerMutation, dispatchServerQuery } from "./server-actions.ts";
 import { dispatchOverride } from "./server-overrides.ts";
@@ -9,6 +10,7 @@ import { fastapiFetch, setToken } from "./store.ts";
 let calls: { method?: string; path: string; body: unknown }[];
 let replies: Record<string, unknown>;
 let notFound: Set<string>;
+let failures: Record<string, { status: number; body: unknown }>;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
@@ -22,11 +24,15 @@ beforeEach(() => {
   calls = [];
   replies = {};
   notFound = new Set();
+  failures = {};
   globalThis.fetch = async (input, init) => {
     const path = new URL(String(input)).pathname.replace("/api/v1", "");
     calls.push({ method: init?.method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (notFound.has(path)) {
       return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+    }
+    if (failures[path]) {
+      return new Response(JSON.stringify(failures[path].body), { status: failures[path].status });
     }
     return new Response(JSON.stringify(replies[path] ?? {}), { status: 200 });
   };
@@ -192,4 +198,64 @@ test("revenue summary uses workspace default currency and falls back to IDR", as
   replies["/workspaces/w2/crm/contacts"] = [];
   const fallback = await dispatchView("crm:getRevenueAttributionSummary", { workspaceId: "w2" });
   assert.equal(fallback.currency, "IDR");
+});
+
+test("agent wizard maps start, step, and complete requests and responses", async () => {
+  replies["/workspaces/w1/agent-wizard/start"] = { thread_id: "t1", wizard_id: "wiz1" };
+  const startedWithoutPrompt = await dispatchOverride("agent_wizard:startGuidedCreation", { workspaceId: "w1" });
+  const startedWithPrompt = await dispatchOverride("agent_wizard:startGuidedCreation", {
+    workspaceId: "w1", initialPrompt: "Bantu balas chat",
+  });
+  assert.deepEqual(startedWithoutPrompt, { threadId: "t1", wizardId: "wiz1" });
+  assert.deepEqual(startedWithPrompt, { threadId: "t1", wizardId: "wiz1" });
+  assert.deepEqual(calls.slice(0, 2), [
+    { method: "POST", path: "/workspaces/w1/agent-wizard/start", body: {} },
+    { method: "POST", path: "/workspaces/w1/agent-wizard/start", body: { initial_prompt: "Bantu balas chat" } },
+  ]);
+
+  const card = { wizardId: "wiz1", step: "extra_rules", stepIndex: 1, totalSteps: 2, exampleValue: "Contoh" };
+  replies["/workspaces/w1/agent-wizard/wiz1/step"] = { card };
+  const stepped = await dispatchOverride("agent_wizard:stepGuidedCreation", {
+    workspaceId: "w1", threadId: "t1", wizardId: "wiz1", action: "next", whatWhen: "Balas prospek", extraRules: undefined,
+  });
+  assert.deepEqual(stepped, card);
+  assert.deepEqual(calls[2], {
+    method: "POST", path: "/workspaces/w1/agent-wizard/wiz1/step", body: { action: "next", what_when: "Balas prospek" },
+  });
+
+  replies["/workspaces/w1/agent-wizard/wiz1/complete"] = { agent_id: "a1", agent_name: "Rina" };
+  const completed = await dispatchOverride("agent_wizard:completeGuidedCreation", {
+    workspaceId: "w1", threadId: "t1", wizardId: "wiz1", whatWhen: "Balas prospek", extraRules: "Selalu sopan",
+  });
+  assert.deepEqual(completed, { route: "/agents/a1", agentName: "Rina" });
+  assert.deepEqual(calls[3], {
+    method: "POST",
+    path: "/workspaces/w1/agent-wizard/wiz1/complete",
+    body: { what_when: "Balas prospek", extra_rules: "Selalu sopan" },
+  });
+});
+
+test("agent wizard turns HTTP errors into ConvexError and lets network errors pass through", async () => {
+  failures["/workspaces/w1/agent-wizard/wiz1/complete"] = {
+    status: 400, body: { detail: "Nama agen sudah dipakai" },
+  };
+  await assert.rejects(
+    dispatchOverride("agent_wizard:completeGuidedCreation", {
+      workspaceId: "w1", threadId: "t1", wizardId: "wiz1", whatWhen: "Balas prospek",
+    }),
+    (err: unknown) => {
+      assert.ok(err instanceof ConvexError);
+      assert.deepEqual(err.data, { message: "Nama agen sudah dipakai" });
+      return true;
+    },
+  );
+
+  const networkError = new TypeError("Failed to fetch");
+  globalThis.fetch = async () => {
+    throw networkError;
+  };
+  await assert.rejects(
+    dispatchOverride("agent_wizard:startGuidedCreation", { workspaceId: "w1" }),
+    (err: unknown) => err === networkError,
+  );
 });
