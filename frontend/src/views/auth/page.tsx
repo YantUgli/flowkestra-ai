@@ -305,9 +305,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
     try {
       const session = await startLiveSession();
       await refreshAuth();
-      window.location.assign(
-        `/w/${encodeURIComponent(session.perusahaan.id)}/live/campaign`,
-      );
+      window.location.assign(`/w/${encodeURIComponent(session.perusahaan.id)}`);
     } catch (err) {
       enteringDemoRef.current = false;
       setFormError(
@@ -610,7 +608,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
               {!demoSubmitting && <ArrowRight className="size-4" />}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Membuat ruang demo baru di server. Tidak perlu akun.
+              Ruang baru berisi usaha contoh dengan satu campaign yang sudah selesai. Tidak perlu akun.
             </p>
           </div>
         )}

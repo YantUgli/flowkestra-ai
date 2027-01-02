@@ -26,7 +26,7 @@ export function HomeCampaigns({
   return (
     <section className="space-y-3" aria-labelledby="home-campaigns-heading">
       <h2 id="home-campaigns-heading" className="text-base font-semibold text-foreground">
-        Sedang berjalan
+        Campaign
       </h2>
 
       {errorMessage ? (

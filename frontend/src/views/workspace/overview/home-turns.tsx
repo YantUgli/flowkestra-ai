@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import type { Turn } from "@/live/home.ts";
 import type { LiveRole } from "@/live/types.ts";
+import { ContinueAs } from "@/views/live/components/continue-as.tsx";
 import { LiveErrorState } from "@/views/live/components/live-page-shell.tsx";
 
 const DEFAULT_VISIBLE_REST = 5;
@@ -129,6 +130,13 @@ export function HomeTurns({
               </p>
             )}
           </div>
+          {role === "owner" && (
+            <ContinueAs
+              role="kreatif"
+              to={`/w/${workspaceId}/live/campaign`}
+              label="Buat campaign sebagai Kreatif"
+            />
+          )}
           {role === "kreatif" && (
             <div>
               <Button asChild variant="outline" size="sm">
