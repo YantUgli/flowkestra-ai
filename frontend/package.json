@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/compat/local-fallback.test.ts"
+    "test": "node --experimental-strip-types --test src/compat/*.test.ts src/live/*.test.ts"
   },
   "dependencies": {
     "@blocknote/core": "^0.57.1",

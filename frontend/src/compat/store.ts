@@ -12,6 +12,9 @@ export function isLocalToken(token: string | null): boolean {
 export function isFallbackEligibleError(err: any): boolean {
   if (!err) return true;
   if (err.isLocalMode === true) return true;
+  // With a server account, a failed request must surface as a failure instead of becoming browser-only data.
+  const token = getToken();
+  if (token && !isLocalToken(token)) return false;
   const status = err.status;
   if (status === undefined || status === null) return true;
   return status === 404 || status === 405 || status === 502 || status === 503;
@@ -67,9 +70,33 @@ export function getApiBase(): string {
   return (envUrl || "http://127.0.0.1:8010").replace(/\/$/, "");
 }
 
-export async function fastapiFetch<T = any>(
+type FetchOptions = { method?: string; body?: unknown; auth?: boolean };
+
+const readsInFlight = new Map<string, Promise<any>>();
+
+/** Identical reads that overlap share one request. A write drops them, so nothing read afterwards can be stale. */
+export async function fastapiFetch<T = any>(path: string, options: FetchOptions = {}): Promise<T> {
+  if (options.method && options.method !== "GET") {
+    readsInFlight.clear();
+    try {
+      return await sendRequest<T>(path, options);
+    } finally {
+      readsInFlight.clear();
+    }
+  }
+  const key = `${options.auth === false ? "" : getToken()} ${path}`;
+  const running = readsInFlight.get(key);
+  if (running) return running;
+  const request = sendRequest<T>(path, options).finally(() => {
+    if (readsInFlight.get(key) === request) readsInFlight.delete(key);
+  });
+  readsInFlight.set(key, request);
+  return request;
+}
+
+async function sendRequest<T>(
   path: string,
-  options: { method?: string; body?: unknown; auth?: boolean } = {},
+  options: FetchOptions,
 ): Promise<T> {
   const { method = "GET", body, auth = true } = options;
   const headers: Record<string, string> = {};
@@ -102,7 +129,7 @@ export async function fastapiFetch<T = any>(
     }
   }
   if (!res.ok) {
-    const detail = data?.detail;
+    const detail = data?.detail ?? (data?.error ? { code: data.error.kode, message: data.error.pesan } : undefined);
     const message =
       detail && typeof detail === "object"
         ? detail.message || `Request failed (${res.status})`

@@ -58,7 +58,12 @@ function CompatAuthLoader({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+
   const refreshAuth = useCallback(async () => {
+    clearTimeout(retryTimer.current);
     const token = getToken();
     if (!token) {
       setUser(null);
@@ -83,16 +88,20 @@ function CompatAuthLoader({ children }: { children: React.ReactNode }) {
     }
     try {
       const me = await fastapiFetch<any>("/users/me");
+      if (getToken() !== token) return;
       setUser(me);
-    } catch (err) {
-      if (isFallbackEligibleError(err) && getLocalCurrentUser()) {
-        setUser(getLocalCurrentUser());
-      } else {
+      setIsLoading(false);
+    } catch (err: any) {
+      // The account changed while this was running, and the newer check decides.
+      if (getToken() !== token) return;
+      if (err?.status === 401) {
         setToken(null);
         setUser(null);
+        setIsLoading(false);
+        return;
       }
-    } finally {
-      setIsLoading(false);
+      // A dropped connection says nothing about the account, so stay signed in and ask again.
+      retryTimer.current = setTimeout(() => setRetry((n) => n + 1), 3000);
     }
   }, []);
 
@@ -107,7 +116,7 @@ function CompatAuthLoader({ children }: { children: React.ReactNode }) {
       }
     });
     return unsub;
-  }, [refreshAuth]);
+  }, [refreshAuth, retry]);
 
   const value = useMemo(
     () => ({
@@ -164,6 +173,16 @@ export function AuthLoading({ children }: { children: React.ReactNode }) {
 }
 
 const queryCache = new Map<string, any>();
+let cacheToken = getToken();
+
+// Another account must never see what the previous one loaded.
+subscribe(() => {
+  const token = getToken();
+  if (token !== cacheToken) {
+    cacheToken = token;
+    queryCache.clear();
+  }
+});
 
 export function useQuery(ref: any, args?: any): any {
   const rpcKey = ref?.__rpc || "";
@@ -186,12 +205,15 @@ export function useQuery(ref: any, args?: any): any {
     let active = true;
     lastKeyRef.current = cacheKey;
     const parsedArgs = args || {};
+    const requestToken = getToken();
     dispatchQuery(rpcKey, parsedArgs)
       .then((res) => {
+        if (getToken() !== requestToken) return;
         queryCache.set(cacheKey, res);
         if (active) forceUpdate((n) => n + 1);
       })
       .catch(() => {
+        if (getToken() !== requestToken) return;
         if (!queryCache.has(cacheKey)) {
           queryCache.set(cacheKey, null);
         }

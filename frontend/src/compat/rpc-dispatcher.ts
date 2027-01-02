@@ -23,6 +23,11 @@ import { dispatchFase3Mutation } from "./mutations-fase3.ts";
 import { dispatchFase4Mutation } from "./mutations-fase4.ts";
 import { dispatchLocalFallbackMutation, dispatchLocalFallbackQuery } from "./local-fallback.ts";
 import { dispatchSaasAdminMutation, dispatchSaasAdminQuery } from "./saas-admin-compat.ts";
+import { isBackgroundCall, NotAvailableError } from "./rpc-helpers.ts";
+import { dispatchOverride } from "./server-overrides.ts";
+import { dispatchView } from "./server-views.ts";
+import { dispatchServerMutation, dispatchServerQuery } from "./server-actions.ts";
+import { dispatchLiveQuery } from "../live/compat.ts";
 
 function normalizeAgent(raw: any, workspaceId: string): any {
   const base = defaultGiaAgent(workspaceId);
@@ -250,6 +255,15 @@ function mapUser(row: any): any {
 export async function dispatchQuery(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
 
+  const liveRes = dispatchLiveQuery(rpcKey);
+  if (liveRes !== UNHANDLED) return liveRes;
+
+  const view = await dispatchView(rpcKey, args);
+  if (view !== UNHANDLED) return view;
+
+  const serverRes = await dispatchServerQuery(rpcKey, args);
+  if (serverRes !== UNHANDLED) return serverRes;
+
   // ---------------- Platform Super Admin & Builder Gaps (works in both FastAPI & local mode) ----------------
   const adminRes = await dispatchSaasAdminQuery(rpcKey, args);
   if (adminRes !== UNHANDLED) return adminRes;
@@ -268,8 +282,9 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     try {
       const me = await fastapiFetch("/users/me");
       return mapUser(me);
-    } catch {
-      return null;
+    } catch (err: any) {
+      if (err?.status === 401 || isLocalToken(getToken())) return null;
+      throw err;
     }
   }
   if (rpcKey === "users:getSettings") {
@@ -395,8 +410,11 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     const wonValue = wonContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0);
     const openContacts = (contacts || []).filter((c: any) => c.stage_id !== "won" && c.stage_id !== "lost");
     const openPipelineValue = openContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0);
-    const agents = listWorkspaceAgents(wsId);
-    const rooms = getLocalList(`rooms:${wsId}`);
+    const onServer = !isLocalToken(getToken());
+    const agents = onServer
+      ? asArray(await safeGet<any[]>(`/workspaces/${wsId}/agents`, []))
+      : listWorkspaceAgents(wsId);
+    const rooms = onServer ? asArray(await safeGet<any[]>(`/workspaces/${wsId}/rooms`, [])) : getLocalList(`rooms:${wsId}`);
     const memberList = asArray(members, "members");
     const ownersAdmins = memberList.filter((m: any) => m.role === "owner" || m.role === "admin").length;
     const unpaidDocs = (docs || []).filter((d: any) => d.status === "sent" || d.status === "accepted");
@@ -543,12 +561,17 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     };
   }
   if (rpcKey === "overview:getSalesOpsOverview" && wsId) {
-    const [ws, ticketsData, bookings, contacts, approvals] = await Promise.all([
+    const [ws, ticketsData, bookings, contacts, approvals, conversations, pipelines, tasks, catalog, suggestions] = await Promise.all([
       safeGet<any>(`/workspaces/${wsId}`, null),
       safeGet<any>(`/workspaces/${wsId}/crm/tickets`, { tickets: [] }),
       safeGet<any[]>(`/workspaces/${wsId}/crm/bookings`, []),
       safeGet<any[]>(`/workspaces/${wsId}/crm/contacts`, []),
       safeGet<any[]>(`/workspaces/${wsId}/approvals`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/conversations`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/pipelines`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/tasks`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/catalog`, []),
+      safeGet<any[]>(`/workspaces/${wsId}/crm/stage-suggestions`, []),
     ]);
     const tickets = Array.isArray(ticketsData?.tickets) ? ticketsData.tickets : [];
     const openTickets = tickets.filter((t: any) => t.stage !== "resolved");
@@ -557,6 +580,12 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
     const openContacts = (contacts || []).filter((c: any) => c.stage_id !== "won" && c.stage_id !== "lost");
     const pendingApps = (approvals || []).filter((a: any) => a.status === "pending");
     const confirmedBookings = (bookings || []).filter((b: any) => b.status === "confirmed");
+    const lostCount = (contacts || []).filter((c: any) => c.stage_id === "lost").length;
+    const closedCount = wonContacts.length + lostCount;
+    const now = new Date().toISOString();
+    const visible = asArray(conversations).filter((c: any) => !c.archived);
+    const openTasks = asArray(tasks).filter((t: any) => !t.completed);
+    const mainPipeline = asArray(pipelines).find((p: any) => p.is_default) ?? asArray(pipelines)[0];
     return {
       workspaceId: wsId,
       workspaceName: ws?.name || "",
@@ -566,9 +595,9 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
       currency: "IDR",
       totalAttentionCount: pendingApps.length + escalated.length,
       inbox: {
-        openConversationsCount: 0,
-        unreadConversationsCount: 0,
-        needsHumanCount: 0,
+        openConversationsCount: visible.filter((c: any) => c.status !== "closed").length,
+        unreadConversationsCount: visible.filter((c: any) => c.unread_count > 0).length,
+        needsHumanCount: visible.filter((c: any) => c.status === "needs_human").length,
         recentConversations: [],
       },
       pipeline: {
@@ -576,13 +605,24 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
         wonValue: wonContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0),
         openDealsCount: openContacts.length,
         openPipelineValue: openContacts.reduce((s: number, c: any) => s + Number(c.deal_value || 0), 0),
-        stageCounts: [],
+        winRatePct: closedCount ? Math.round((wonContacts.length / closedCount) * 100) : 0,
+        primaryPipelineName: mainPipeline?.name ?? "",
+        stageCounts: asArray(mainPipeline?.stages).map((stage: any) => {
+          const inStage = asArray(contacts).filter((c: any) => c.stage_id === stage.id);
+          return {
+            id: stage.id,
+            name: stage.name,
+            color: stage.color,
+            count: inStage.length,
+            value: inStage.reduce((sum: number, c: any) => sum + Number(c.deal_value || 0), 0),
+          };
+        }),
         totalContacts: (contacts || []).length,
-        pendingStageSuggestionsCount: 0,
+        pendingStageSuggestionsCount: asArray(suggestions).filter((x: any) => x.status === "pending").length,
       },
       tickets: {
         openTicketsCount: openTickets.length,
-        overdueTicketsCount: 0,
+        overdueTicketsCount: openTickets.filter((t: any) => t.sla_due_at && t.sla_due_at < now).length,
         humanReviewTicketsCount: escalated.length,
         urgentTicketsAttentionCount: escalated.length,
         urgentTickets: escalated.slice(0, 5),
@@ -598,9 +638,9 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
         recentApprovals: pendingApps.slice(0, 5).map(toDoc),
       },
       automations: { activeCount: 0, totalCount: 0, waitingRunsCount: 0 },
-      tasks: { openCount: 0, overdueCount: 0 },
-      catalog: { activeCount: 0, totalCount: 0 },
-      channels: { whatsappReceivingEnabled: true, googleCalendarConnected: false },
+      tasks: { openCount: openTasks.length, overdueCount: openTasks.filter((t: any) => t.due_at && t.due_at < now).length },
+      catalog: { activeCount: asArray(catalog).filter((x: any) => x.active !== false).length, totalCount: asArray(catalog).length },
+      channels: { whatsappReceivingEnabled: false, googleCalendarConnected: false },
     };
   }
   if (rpcKey === "marketing:getOverview" && wsId) {
@@ -1067,7 +1107,8 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
       ...toDoc(r),
     };
   }
-  if (rpcKey === "crm:getWhatsappReceivingStatus") return { enabled: true };
+  // No WhatsApp gateway is connected, so there is nothing to switch on.
+  if (rpcKey === "crm:getWhatsappReceivingStatus") return { enabled: false, connected: false };
   if (rpcKey === "crm:listBroadcasts" || rpcKey === "crm:listSequenceEnrollments" || rpcKey === "crm:listTemplates" || rpcKey === "crm:listWorkspaceTags" || rpcKey === "crm:listInteractivePresets") {
     return [];
   }
@@ -1568,6 +1609,12 @@ export async function dispatchQuery(rpcKey: string, args: Record<string, any> = 
 export async function dispatchMutation(rpcKey: string, args: Record<string, any> = {}): Promise<any> {
   const wsId = args.workspaceId || "";
 
+  const overridden = await dispatchOverride(rpcKey, args);
+  if (overridden !== UNHANDLED) {
+    notify();
+    return overridden;
+  }
+
   // ---------------- Platform Super Admin & Builder Gaps ----------------
   const adminMut = await dispatchSaasAdminMutation(rpcKey, args);
   if (adminMut !== UNHANDLED) {
@@ -1952,6 +1999,11 @@ export async function dispatchMutation(rpcKey: string, args: Record<string, any>
     return { ok: true };
   }
 
+  const serverRes = await dispatchServerMutation(rpcKey, args);
+  if (serverRes !== UNHANDLED) return serverRes;
+  if (!isLocalToken(getToken()) && !isBackgroundCall(rpcKey)) {
+    throw new NotAvailableError();
+  }
   notify();
   return null;
 }

@@ -12,6 +12,9 @@ import BrandMark from "@/components/brand-mark.tsx";
 import ConfettiBurst from "@/components/confetti-burst.tsx";
 import { useMediaQuery } from "@/hooks/use-mobile.ts";
 import WorkspaceSidebar from "./_components/workspace-sidebar.tsx";
+import { getToken, isLocalToken } from "@/compat/store.ts";
+import { useCampaignRoom } from "@/live/use-live.ts";
+import NotConnectedBanner from "../live/not-connected-banner.tsx";
 import WorkspaceRecoveryScreen from "./_components/workspace-recovery-screen.tsx";
 import GuidedTourBar from "./_components/guided-tour-bar.tsx";
 import {
@@ -129,7 +132,9 @@ function WorkspaceShell() {
     location.pathname.includes("/marketing/projects/") ||
     location.pathname.endsWith("/creative-social") ||
     location.pathname.endsWith("/sales-ops");
-  const hasOwnRightPane = Boolean(agentId || roomId || isMeetingRoom || isLoungeRoom || isGrowthApp);
+  useCampaignRoom(workspaceId);
+  const isLiveRoute = location.pathname.includes("/live/") || location.pathname.endsWith("/live");
+  const hasOwnRightPane = Boolean(agentId || roomId || isMeetingRoom || isLoungeRoom || isGrowthApp || isLiveRoute);
   const showGlobalAssistant = !hasOwnRightPane && Boolean(rightPane?.open);
 
   useEffect(() => {
@@ -705,6 +710,7 @@ function WorkspaceShell() {
             </Link>
           </div>
         )}
+        {isLocalToken(getToken()) && <NotConnectedBanner />}
         <div className="flex min-h-0 flex-1">
           <div id="workspace-main-stage" className="min-w-0 flex-1 overflow-hidden">
             <Outlet />

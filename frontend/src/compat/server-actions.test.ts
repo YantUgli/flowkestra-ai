@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { UNHANDLED } from "./rpc-helpers.ts";
+import { dispatchServerMutation, dispatchServerQuery } from "./server-actions.ts";
+import { dispatchOverride } from "./server-overrides.ts";
+import { dispatchView } from "./server-views.ts";
+import { fastapiFetch, setToken } from "./store.ts";
+
+let calls: { method?: string; path: string; body: unknown }[];
+let replies: Record<string, unknown>;
+const realFetch = globalThis.fetch;
+
+beforeEach(() => {
+  const saved = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => void saved.set(key, value),
+    removeItem: (key: string) => void saved.delete(key),
+  };
+  Object.defineProperty(globalThis, "window", { value: { localStorage }, configurable: true });
+  calls = [];
+  replies = {};
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname.replace("/api/v1", "");
+    calls.push({ method: init?.method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    return new Response(JSON.stringify(replies[path] ?? {}), { status: 200 });
+  };
+  setToken("server-token");
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  Reflect.deleteProperty(globalThis, "window");
+});
+
+test("sends a plain JSON object, not an encoded string", async () => {
+  await dispatchServerMutation("crm:toggleContactTag", { workspaceId: "w1", contactId: "c1", tag: "baru" });
+  assert.deepEqual(calls[0], {
+    method: "POST",
+    path: "/workspaces/w1/crm/contacts/actions",
+    body: { ids: ["c1"], action: "toggle_tag", tag: "baru" },
+  });
+});
+
+test("keeps the previous canvas content so an edit can be undone", async () => {
+  replies["/records/i1"] = { content: "lama" };
+  await dispatchServerMutation("projects:updateCanvasItem", { itemId: "i1", content: "baru" });
+  assert.deepEqual(calls.at(-1)?.body, { data: { content: "baru", previousContent: "lama" } });
+});
+
+test("leaves unknown calls and browser-only accounts to the older dispatcher", async () => {
+  assert.equal(await dispatchServerMutation("crm:launchBroadcast", { workspaceId: "w1" }), UNHANDLED);
+  assert.equal(await dispatchServerQuery("toString", {}), UNHANDLED);
+  setToken("fk_local_usr");
+  assert.equal(await dispatchServerMutation("crm:toggleContactTag", { workspaceId: "w1" }), UNHANDLED);
+  assert.equal(calls.length, 0);
+});
+
+test("overlapping reads share one request, but never across a write or an account change", async () => {
+  await Promise.all([fastapiFetch("/a"), fastapiFetch("/a"), fastapiFetch("/b")]);
+  assert.deepEqual(calls.map((call) => call.path), ["/a", "/b"]);
+  calls = [];
+  const before = fastapiFetch("/a");
+  const write = fastapiFetch("/a", { method: "POST", body: {} });
+  await Promise.all([before, write, fastapiFetch("/a")]);
+  assert.equal(calls.filter((call) => call.method !== "POST").length, 2);
+  calls = [];
+  const first = fastapiFetch("/a");
+  setToken("another-account");
+  await Promise.all([first, fastapiFetch("/a")]);
+  assert.equal(calls.length, 2);
+});
+
+test("a saved form sends emptied fields as null and keeps the rest", async () => {
+  replies["/crm/forms/f1"] = { id: "f1" };
+  const saved = await dispatchOverride("crm_intake:upsertLeadForm", {
+    workspaceId: "w1", formId: "f1", name: "Daftar", description: undefined, embedMode: "form_only",
+  });
+  assert.equal(saved, "f1");
+  assert.deepEqual(calls[0], {
+    method: "PATCH", path: "/crm/forms/f1", body: { name: "Daftar", description: null, embed_mode: "form_only" },
+  });
+});
+
+test("an explicit undefined assignee means unassigned, a missing one means unchanged", async () => {
+  await dispatchOverride("crm:updateContact", { workspaceId: "w1", contactId: "c1", assignedTo: undefined });
+  await dispatchOverride("crm:updateContact", { workspaceId: "w1", contactId: "c1", name: "Sari", notes: undefined });
+  assert.deepEqual(calls.map((call) => call.body), [{ assigned_to: null }, { name: "Sari" }]);
+});
+
+test("dismissing a stage suggestion never approves it", async () => {
+  await dispatchOverride("crm:resolveStageSuggestion", { workspaceId: "w1", suggestionId: "s1", decision: "dismiss" });
+  assert.deepEqual(calls[0].body, { action: "dismiss" });
+});
+
+test("account takeover actions say they are unavailable instead of looking finished", async () => {
+  await assert.rejects(dispatchOverride("saas/admin_actions:setOwnerPassword", { workspaceId: "w1", newPassword: "x" }), /belum tersedia/);
+  assert.equal(calls.length, 0);
+});
+
+test("the screen shows the role the server reports", async () => {
+  replies["/workspaces/w1/members"] = { members: [{ user_id: "u1", phone_number: "62" }], my_role: "member", my_user_id: "u1" };
+  assert.deepEqual(await dispatchView("members:getMyMembership", { workspaceId: "w1" }), {
+    role: "member", phoneNumber: "62", userId: "u1",
+  });
+  assert.deepEqual(await dispatchView("knowledge:getPermissions", { workspaceId: "w1" }), { isAdmin: false });
+});
+
+test("rules and SOPs are found by the id the screens send", async () => {
+  await dispatchOverride("rules:setEnabled", { id: "r1", enabled: false });
+  await dispatchOverride("rules:remove", { id: "r1" });
+  await dispatchOverride("sops:remove", { id: "s1" });
+  assert.deepEqual(calls.map((call) => `${call.method} ${call.path}`), [
+    "PATCH /rules/r1/enabled", "DELETE /rules/r1", "DELETE /sops/s1",
+  ]);
+});
+
+test("an agent can go back to reading everything", async () => {
+  await dispatchOverride("agents:updateVaultAssignments", { agentId: "a1", assignedDocIds: null, assignedSopIds: ["s1"] });
+  assert.deepEqual(calls[0], {
+    method: "PUT", path: "/agents/a1/vault", body: { assigned_doc_ids: null, assigned_sop_ids: ["s1"] },
+  });
+});
+
+test("form progress is sent without the visitor's answers", async () => {
+  await dispatchOverride("crm_intake:upsertPublicFormSession", {
+    slug: "daftar", sessionToken: "t1", stepReached: 1, totalSteps: 2, values: { n: "Sari" },
+  });
+  assert.deepEqual(calls[0], {
+    method: "POST", path: "/public/forms/daftar/progress", body: { session_token: "t1", step_reached: 1, total_steps: 2 },
+  });
+});
+
+test("a visitor who ticks nothing is not recorded as agreeing", async () => {
+  await dispatchOverride("crm_intake:submitPublicLeadForm", { slug: "daftar", values: { n: "Sari" } });
+  await dispatchOverride("crm_intake:submitPublicLeadForm", {
+    slug: "daftar", values: {}, consentAudit: { serviceAccepted: true, marketingAccepted: false, crossBorderAccepted: false },
+  });
+  assert.deepEqual(calls.map((call) => {
+    const body = call.body as Record<string, unknown>;
+    return [body.service_accepted, body.marketing_accepted];
+  }), [[false, false], [true, false]]);
+});
+
+test("a visitor only sees times that are still open", async () => {
+  replies["/public/booking/konsul"] = { slots: [
+    { start_at: "a", end_at: "b", label: "09:00 - 09:30", available: false, remaining_seats: 0 },
+    { start_at: "c", end_at: "d", label: "09:30 - 10:00", available: true, remaining_seats: 1 },
+  ] };
+  const { slots } = await dispatchOverride("crm_bookings:getPublicAvailableSlots", { slug: "konsul", date: "2030-01-07" });
+  assert.deepEqual(slots.map((slot: Record<string, unknown>) => [slot.time, slot.startAt, slot.spotsLeft]), [["09:30", "c", 1]]);
+});

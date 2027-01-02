@@ -567,7 +567,11 @@ export default function RoomComposer({
               onChange={(e) => handleModelChange(e.target.value)}
               className="h-7 max-w-[148px] cursor-pointer rounded-md border border-border/70 bg-background/80 px-1.5 text-[11px] text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <option value="">Default ({aiModelsData?.defaultFastModel || "gemini-3.5-flash-lite"})</option>
+              <option value="">
+                {aiModelsData?.appConfigured || aiModelChoices.length
+                  ? `Default (${aiModelsData?.defaultFastModel})`
+                  : "AI belum tersambung"}
+              </option>
               {aiModelChoices.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}

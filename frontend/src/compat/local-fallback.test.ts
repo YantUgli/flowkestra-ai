@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isFallbackEligibleError, isLocalToken, LOCAL_TOKEN_PREFIX } from "./store.ts";
-import { toDoc } from "./rpc-helpers.ts";
+import { isBackgroundCall, toDoc } from "./rpc-helpers.ts";
 
 test("isLocalToken identifies local fallback tokens only", () => {
   assert.equal(isLocalToken(`${LOCAL_TOKEN_PREFIX}usr_123`), true);
@@ -29,4 +29,11 @@ test("toDoc maps snake_case to camelCase and sets _id", () => {
   assert.equal(doc._id, "ws_1");
   assert.equal(doc.workspaceName, "Demo");
   assert.equal(typeof doc._creationTime, "number");
+});
+
+test("only automatic calls may be skipped quietly", () => {
+  assert.equal(isBackgroundCall("crm:markConversationRead"), true);
+  assert.equal(isBackgroundCall("crm:markConversationUnread"), false);
+  assert.equal(isBackgroundCall("channels:recordTestSend"), false);
+  assert.equal(isBackgroundCall("marketing:focusCampaignInChat"), false);
 });

@@ -57,3 +57,32 @@ export function extractId(res: any): any {
   }
   return res;
 }
+
+const BACKGROUND_CALLS = new Set([
+  "crm:ensureDefaults",
+  "crm:markConversationRead",
+  "crm_copilot:markFollowDirectiveApplied",
+  "documents:ensureStarterTemplates",
+  "facilitator:markPhoneViewed",
+  "landing_pages:recordLandingPageView",
+  "marketing:ensureMarketingProjects",
+  "onboarding:endTour",
+  "onboarding:markKnowledgePushed",
+  "onboarding:stepTour",
+  "projects:ensureBoardTab",
+  "rooms:markGuidedPopupApplied",
+  "rooms:markWorkspaceNavApplied",
+  "rooms:setCurrentPresenter",
+]);
+
+/** Calls the screens make by themselves. They may be skipped quietly, unlike something the user clicked. */
+export function isBackgroundCall(rpcKey: string): boolean {
+  return BACKGROUND_CALLS.has(rpcKey);
+}
+
+export class NotAvailableError extends Error {
+  constructor() {
+    super("Fitur ini belum tersedia di server. Tidak ada yang disimpan.");
+    this.name = "NotAvailableError";
+  }
+}

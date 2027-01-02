@@ -63,6 +63,8 @@ import { SUPPORT_ITEM } from "@/lib/agent-nav.ts";
 import { useAuth } from "@/hooks/use-auth.ts";
 import { isModuleEffectivelyVisible } from "@/convex/lib/workspace_settings.ts";
 import { useOptionalWorkspaceSession } from "../_lib/workspace-session-context.tsx";
+import { useLiveSession } from "@/live/use-live.ts";
+import RoleSwitcher from "../../live/role-switcher.tsx";
 import WorkspaceCommandBar from "./command-bar.tsx";
 import WorkspaceSwitcher from "./workspace-switcher.tsx";
 
@@ -202,6 +204,7 @@ export default function WorkspaceSidebar() {
     loadCollapsedGroups,
   );
   const wsId = workspaceId as Id<"workspaces">;
+  const liveSession = useLiveSession();
   const session = useOptionalWorkspaceSession();
   const queriedWorkspace = useQuery(
     api.workspaces.get,
@@ -367,6 +370,46 @@ export default function WorkspaceSidebar() {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
+
+        {liveSession && wsId && (
+          <SidebarGroup className="px-2.5 py-0 pt-4">
+            <SidebarGroupLabel className="h-7 px-2 text-[11px] font-medium text-muted-foreground/85">
+              Campaign
+            </SidebarGroupLabel>
+            <SidebarGroupContent className="pt-0.5">
+              <SidebarMenu className="gap-0.5">
+                {[
+                  { to: "/live/campaign", label: "Campaign", icon: Megaphone },
+                  { to: "/live/profil", label: "Profil perusahaan", icon: Briefcase },
+                  { to: "/live/persetujuan", label: "Persetujuan", icon: ShieldCheck },
+                ].map((link) => (
+                  <SidebarMenuItem key={link.to}>
+                    <NavLink
+                      to={`/w/${wsId}${link.to}`}
+                      className="block w-full"
+                      onClick={closeMobile}
+                    >
+                      {({ isActive }) => (
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          tooltip={link.label}
+                          className={navButtonClasses}
+                          asChild
+                        >
+                          <span className="flex w-full items-center gap-2.5">
+                            <link.icon />
+                            <span className="flex-1 truncate">{link.label}</span>
+                          </span>
+                        </SidebarMenuButton>
+                      )}
+                    </NavLink>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+              <RoleSwitcher />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         {/* Workrooms → Departments → AI Office */}
         {NAV_GROUPS.map((group) => {

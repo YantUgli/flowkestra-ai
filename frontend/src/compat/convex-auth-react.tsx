@@ -4,6 +4,10 @@ import React, { useCallback, useContext } from "react";
 import { CompatAuthContext, ConvexProvider, type ConvexReactClient } from "./convex-react.tsx";
 import { clearLocalAuth, localSignIn, localSignUp } from "./local-fallback.ts";
 import { fastapiFetch, getToken, isFallbackEligibleError, isLocalToken, notify, setToken } from "./store.ts";
+import { clearLiveSession } from "../live/session.ts";
+
+// Browser-only accounts are for developing screens without a backend. They must never appear by accident.
+const LOCAL_ACCOUNTS = process.env.NEXT_PUBLIC_LOCAL_ACCOUNTS === "1";
 
 export function ConvexAuthProvider({
   client,
@@ -63,7 +67,7 @@ export function useAuthActions() {
           });
           token = res.token;
         } catch (err) {
-          if (!isFallbackEligibleError(err)) throw err;
+          if (!LOCAL_ACCOUNTS || !isFallbackEligibleError(err)) throw err;
           const res = localSignUp({
             name: data.name,
             email: data.email,
@@ -90,7 +94,7 @@ export function useAuthActions() {
         });
         token = res.token;
       } catch (err) {
-        if (!isFallbackEligibleError(err)) throw err;
+        if (!LOCAL_ACCOUNTS || !isFallbackEligibleError(err)) throw err;
         const res = localSignIn({
           email: data.email,
           password: data.password,
@@ -113,6 +117,7 @@ export function useAuthActions() {
         // Clear local session regardless
       }
     }
+    clearLiveSession();
     clearLocalAuth();
     setToken(null);
     await refreshAuth();

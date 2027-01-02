@@ -45,6 +45,8 @@ export default function WhatsappReceivingToggle({
     }
   };
 
+  if (!status?.connected) return null;
+
   const tooltipLabel = isOnline
     ? "WhatsApp inbox On — receiving chats (click to pause)"
     : "WhatsApp inbox Off — paused (click to resume)";

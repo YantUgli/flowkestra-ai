@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api.js";
+import { CompatAuthContext } from "@/compat/convex-react.tsx";
+import { LiveApiError } from "@/live/client.ts";
+import { startLiveSession } from "@/live/session.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
@@ -112,7 +115,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { isAuthenticated, isLoading, refreshAuth } = useContext(CompatAuthContext);
   const { signIn } = useAuthActions();
   const publicCfg = useQuery(api.saas.admin.getPublicAuthConfig, {});
 
@@ -157,7 +160,9 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
   );
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const enteringDemoRef = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [fieldErrors, setFieldErrors] = useState<
@@ -181,7 +186,7 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
 
   // Redirect away from public auth routes once signed in (admin portal handles its own view switch)
   useEffect(() => {
-    if (!isLoading && isAuthenticated && routeMode !== "admin") {
+    if (!isLoading && isAuthenticated && routeMode !== "admin" && !enteringDemoRef.current) {
       navigate(safeRedirect, { replace: true });
     }
   }, [isAuthenticated, isLoading, navigate, routeMode, safeRedirect]);
@@ -278,6 +283,29 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
         el?.focus();
         break;
       }
+    }
+  };
+
+  const handleEnterDemo = async () => {
+    setFormError(null);
+    setDemoSubmitting(true);
+    enteringDemoRef.current = true;
+    try {
+      const session = await startLiveSession();
+      await refreshAuth();
+      window.location.assign(
+        `/w/${encodeURIComponent(session.perusahaan.id)}/live/campaign`,
+      );
+    } catch (err) {
+      enteringDemoRef.current = false;
+      setFormError(
+        err instanceof LiveApiError
+          ? err.pesan
+          : err instanceof Error
+            ? err.message
+            : "Tidak bisa terhubung ke server Flowkestra.",
+      );
+      setDemoSubmitting(false);
     }
   };
 
@@ -570,6 +598,29 @@ function AuthExperienceForm({ routeMode }: { routeMode: AuthShellMode }) {
         <div aria-live="polite" className="sr-only">
           {formError ?? ""}
         </div>
+
+        {/* Live Demo Entry */}
+        {(routeMode === "signIn" || routeMode === "signUp") && (
+          <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-3.5">
+            <Button
+              type="button"
+              disabled={demoSubmitting || submitting || googleSubmitting}
+              onClick={() => void handleEnterDemo()}
+              className="h-10 w-full cursor-pointer gap-2 font-medium"
+            >
+              {demoSubmitting && <Loader2 className="size-4 animate-spin" />}
+              <span>
+                {demoSubmitting
+                  ? "Menyiapkan ruang demo..."
+                  : "Masuk ke ruang demo"}
+              </span>
+              {!demoSubmitting && <ArrowRight className="size-4" />}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Membuat ruang demo baru di server. Tidak perlu akun.
+            </p>
+          </div>
+        )}
 
         {/* Google Federated Login (when configured on server) */}
         {googleAuthEnabled &&
