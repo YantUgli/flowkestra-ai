@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
 import { getAgentBadgeClasses } from "@/lib/badge-styles.ts";
 import { getErrorMessage } from "@/lib/errors.ts";
+import { isRiskyLabel } from "@/lib/ui-action-risk.ts";
 import { cn } from "@/lib/utils.ts";
 import {
   type StepProgressStatus,
@@ -37,38 +38,19 @@ const ACTION_META: Record<
   UiActionType,
   { label: string; icon: typeof MousePointerClick }
 > = {
-  click: { label: "Click", icon: MousePointerClick },
-  type: { label: "Type", icon: Keyboard },
-  toggle: { label: "Toggle", icon: ToggleRight },
-  select: { label: "Select", icon: ListFilter },
-  scroll: { label: "Scroll", icon: ArrowDownUp },
-  navigate: { label: "Navigate", icon: Compass },
-  hover: { label: "Hover", icon: MousePointerClick },
-  press_key: { label: "Press key", icon: Keyboard },
+  click: { label: "Klik", icon: MousePointerClick },
+  type: { label: "Ketik", icon: Keyboard },
+  toggle: { label: "Ubah sakelar", icon: ToggleRight },
+  select: { label: "Pilih", icon: ListFilter },
+  scroll: { label: "Gulir", icon: ArrowDownUp },
+  navigate: { label: "Buka halaman", icon: Compass },
+  hover: { label: "Arahkan", icon: MousePointerClick },
+  press_key: { label: "Tekan tombol", icon: Keyboard },
 };
 
-const NEGATED_HIGH_RISK_RE =
-  /\b(?:without|not|no|never|don'?t|do\s+not|skip|avoid)\s+(?:deleting|delete|trashing|trash|destroying|destroy|purging|purge|erasing|erase|removing|remove|sending|send|broadcasting|broadcast|dispatching|dispatch|paying|pay|charging|charge|refunding|refund|purchasing|purchase|buying|buy|transferring|transfer|subscribing|subscribe)\b/gi;
-
-const BENIGN_UI_CHIP_REMOVAL_RE =
-  /\b(?:remove|removing|removed)\s+(?:[\w'-]+\s+){0,5}(?:tag|tags|chip|chips|pill|pills|label|labels|prompt|prompts|item|items|filter|filters|badge|badges|option|options|selection|field|fields|block|blocks|attachment|attachments|text|copy|line|lines|deadline|promo|discount|offer|headline|subheadline|caption|hashtag|hashtags|slide|slides|placeholder|wording|section|greeting|cta|button|banner)\b/gi;
-
-const HIGH_RISK_ACTION_PATTERN =
-  /\b(?:delete|deleting|deleted|trash|trashing|destroy|destroying|purge|purging|erase|erasing|remove|removing|removed|send|sending|sent|broadcast|broadcasting|dispatch|dispatching|pay|paying|paid|payment|checkout|purchase|purchasing|buy|buying|charge|charging|refund|refunding|transfer|transferring|subscribe|subscribing|upgrade\s+plan)\b/i;
-
-function textRequiresApproval(text: string | undefined): boolean {
-  if (!text) return false;
-  const cleaned = text
-    .replace(NEGATED_HIGH_RISK_RE, " ")
-    .replace(BENIGN_UI_CHIP_REMOVAL_RE, " ");
-  return HIGH_RISK_ACTION_PATTERN.test(cleaned);
-}
-
 function isDestructivePlan(plan: UiActionPlan): boolean {
-  if (plan.steps.some((step) => step.destructive)) return true;
-  if (textRequiresApproval(plan.summary)) return true;
   return plan.steps.some(
-    (step) => textRequiresApproval(step.targetLabel) || textRequiresApproval(step.thought),
+    (step) => Boolean(step.destructive) || isRiskyLabel(step.targetLabel),
   );
 }
 
@@ -163,7 +145,7 @@ function PlanStepsList({
                 )}
                 {step.destructive && (
                   <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-                    Destructive
+                    Berisiko
                   </span>
                 )}
               </div>
@@ -194,10 +176,11 @@ export default function UiActionPlanCard({
   const [undoing, setUndoing] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
+  const isMine = plan.isMine === true;
   const liveProgress = agentCursor?.activePlanProgress[messageId];
   const isUndone = Boolean(agentCursor?.undonePlanIds[messageId]);
   const isActivelyRunning = liveProgress?.status === "running";
-  const canUndoPlan = Boolean(agentCursor?.canUndo(messageId)) && !isActivelyRunning;
+  const canUndoPlan = isMine && Boolean(agentCursor?.canUndo(messageId)) && !isActivelyRunning;
   const isWaitingToRun =
     plan.status === "approved" &&
     !isActivelyRunning &&
@@ -227,6 +210,7 @@ export default function UiActionPlanCard({
       : null;
 
   const canResumeInspect =
+    isMine &&
     plan.mode === "inspect" &&
     !isActivelyRunning &&
     (plan.status === "stopped" || liveProgress?.status === "stopped") &&
@@ -250,7 +234,7 @@ export default function UiActionPlanCard({
         allowResume: true,
       });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not resume inspection"));
+      toast.error(getErrorMessage(error, "Gagal melanjutkan"));
     } finally {
       setSubmitting(null);
     }
@@ -285,7 +269,7 @@ export default function UiActionPlanCard({
         });
       }
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not approve UI action plan"));
+      toast.error(getErrorMessage(error, "Langkah gagal disetujui"));
     } finally {
       setSubmitting(null);
     }
@@ -302,7 +286,7 @@ export default function UiActionPlanCard({
         status: "cancelled",
       });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not cancel UI action plan"));
+      toast.error(getErrorMessage(error, "Langkah gagal dibatalkan"));
     } finally {
       setSubmitting(null);
     }
@@ -311,8 +295,8 @@ export default function UiActionPlanCard({
   if (plan.status === "proposed") {
     const destructive = isDestructivePlan(plan);
     const pauseReason = destructive
-      ? "Needs approval before Delete, Send, or Pay"
-      : "Act is paused — approve to run";
+      ? "Perlu persetujuanmu sebelum dijalankan"
+      : "Kontrol layar sedang dijeda. Setujui untuk menjalankan";
 
     return (
       <div className="mt-2 rounded-lg border border-amber-500/35 bg-card p-3 text-xs shadow-xs">
@@ -337,7 +321,7 @@ export default function UiActionPlanCard({
             </p>
           </div>
           <span className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
-            Approval required
+            Perlu persetujuan
           </span>
         </div>
 
@@ -350,33 +334,35 @@ export default function UiActionPlanCard({
           </p>
         )}
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            className="h-7 cursor-pointer gap-1 text-xs"
-            disabled={submitting !== null}
-            onClick={() => void handleApproveAndRun()}
-          >
-            {submitting === "approve" ? (
-              <Spinner className="size-3" />
-            ) : (
-              <Play className="size-3 fill-current" />
-            )}
-            Approve &amp; Run
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 cursor-pointer gap-1 text-xs text-muted-foreground"
-            disabled={submitting !== null}
-            onClick={() => void handleCancel()}
-          >
-            <X className="size-3" />
-            Cancel
-          </Button>
-        </div>
+        {isMine && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 cursor-pointer gap-1 text-xs"
+              disabled={submitting !== null}
+              onClick={() => void handleApproveAndRun()}
+            >
+              {submitting === "approve" ? (
+                <Spinner className="size-3" />
+              ) : (
+                <Play className="size-3 fill-current" />
+              )}
+              Setujui &amp; jalankan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 cursor-pointer gap-1 text-xs text-muted-foreground"
+              disabled={submitting !== null}
+              onClick={() => void handleCancel()}
+            >
+              <X className="size-3" />
+              Batal
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -396,7 +382,6 @@ export default function UiActionPlanCard({
     liveProgress?.completedSteps ??
     plan.completedSteps ??
     (isCompleted ? plan.steps.length : 0);
-  const stepWord = doneCount === 1 ? "step" : "steps";
 
   const handleUndoPlan = async () => {
     if (!agentCursor || undoing || !canUndoPlan) return;
@@ -411,16 +396,16 @@ export default function UiActionPlanCard({
   const statusHeadline = isActivelyRunning
     ? activeThought
     : isUndone
-      ? `Undone · ${plan.summary}`
+      ? `Diurungkan · ${plan.summary}`
       : isWaitingToRun
-        ? `Ready: ${plan.summary}`
+        ? `Siap: ${plan.summary}`
         : isCompleted
-          ? `${plan.summary} (${doneCount} ${stepWord})`
+          ? `${plan.summary} (${doneCount} langkah)`
           : isCancelled
-            ? `Cancelled · ${plan.summary}`
+            ? `Dibatalkan · ${plan.summary}`
             : displayError
-              ? `${plan.summary} · failed`
-              : `Stopped · ${plan.summary}`;
+              ? `${plan.summary} · gagal`
+              : `Dihentikan · ${plan.summary}`;
 
   const timingLabel = isActivelyRunning
     ? `${elapsedSec}s`
@@ -464,13 +449,13 @@ export default function UiActionPlanCard({
           )}
         </button>
 
-        {isWaitingToRun && agentCursor && workspaceId && (
+        {isMine && isWaitingToRun && agentCursor && workspaceId && (
           <button
             type="button"
             onClick={handleRunApprovedPlan}
             className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10"
           >
-            Run
+            Jalankan
           </button>
         )}
 
@@ -481,7 +466,7 @@ export default function UiActionPlanCard({
             onClick={() => void handleResumeInspect()}
             className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
           >
-            {submitting === "resume" ? "Resuming…" : "Resume"}
+            {submitting === "resume" ? "Melanjutkan…" : "Lanjutkan"}
           </button>
         )}
 
@@ -492,7 +477,7 @@ export default function UiActionPlanCard({
             onClick={() => void handleUndoPlan()}
             className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground disabled:opacity-50"
           >
-            {undoing ? "Undoing…" : "Undo"}
+            {undoing ? "Mengurungkan…" : "Urungkan"}
           </button>
         )}
 
@@ -503,7 +488,7 @@ export default function UiActionPlanCard({
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-destructive hover:bg-destructive/10"
           >
             <Square className="size-2 fill-current" />
-            Stop
+            Hentikan
           </button>
         )}
       </div>
@@ -537,10 +522,10 @@ export default function UiActionPlanCard({
           {plan.resolvedByName && !isActivelyRunning && !isWaitingToRun && (
             <p className="pt-0.5 text-[10px] text-muted-foreground/80">
               {plan.status === "cancelled"
-                ? `Cancelled by ${plan.resolvedByName}`
+                ? `Dibatalkan oleh ${plan.resolvedByName}`
                 : plan.status === "stopped"
-                  ? `Stopped (${doneCount}/${plan.steps.length})`
-                  : `Done (${doneCount}/${plan.steps.length})`}
+                  ? `Dihentikan (${doneCount}/${plan.steps.length})`
+                  : `Selesai (${doneCount}/${plan.steps.length})`}
             </p>
           )}
         </div>

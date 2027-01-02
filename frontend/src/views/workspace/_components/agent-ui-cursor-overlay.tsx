@@ -202,12 +202,12 @@ export default function AgentUiCursorOverlay() {
 
   const pillLabel =
     phase === "thinking"
-      ? thought && thought !== "Thinking..."
+      ? thought && thought !== "Berpikir..."
         ? thought
         : thinkingSecs > 0
-          ? `Thinking (${thinkingSecs}s)...`
-          : "Thinking..."
-      : thought || "Working...";
+          ? `Berpikir (${thinkingSecs}s)...`
+          : "Berpikir..."
+      : thought || "Bekerja...";
 
   const overlayContent = (
     <div

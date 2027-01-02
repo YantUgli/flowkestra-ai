@@ -16,16 +16,39 @@ const send = (method: string, path: string, body?: unknown) =>
 const post = (path: string, body: unknown = {}) => send("POST", path, body);
 const snake = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
-/** Wraps HTTP errors from `post` as `ConvexError` so `getErrorMessage` shows the server's reason. */
-async function wizardPost(path: string, body: unknown = {}): Promise<any> {
+/** Wraps HTTP errors as `ConvexError` so `getErrorMessage` shows the server's reason. */
+async function serverSend(method: string, path: string, body: unknown = {}): Promise<any> {
   try {
-    return await post(path, body);
+    return await send(method, path, body);
   } catch (err) {
     if (err instanceof Error && typeof (err as { status?: unknown }).status === "number" && err.message) {
       throw new ConvexError({ message: err.message });
     }
     throw err;
   }
+}
+const wizardPost = (path: string, body: unknown = {}) => serverSend("POST", path, body);
+
+const stringifyCut = (value: unknown, max: number): string | null => {
+  if (value === undefined || value === null || value === "") return null;
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.slice(0, max) || null;
+};
+
+function cleanInspectionPageContext(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  let text = value;
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const rest = { ...(parsed as Record<string, unknown>) };
+      delete rest.screenshotDataUrl;
+      text = JSON.stringify(rest);
+    }
+  } catch {
+    // Not JSON; keep raw text and cut below.
+  }
+  return text.slice(0, 6000) || undefined;
 }
 
 function fields(args: Args, skip: string[], convert: (key: string) => string, missing: null | undefined): Args {
@@ -467,14 +490,34 @@ export const OVERRIDES: Record<string, Handler> = {
   "rooms:send": async (a) => {
     const content = String(a.content ?? "").trim();
     if (!content) return null;
-    const seen = [a.pageContext, a.uiSnapshot].filter(Boolean)
-      .map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join("\n");
     await post(`/rooms/${id(a.roomId)}/messages`, {
-      content, threadId: a.threadId ?? null, agentId: a.agentId ?? null, model: selectedModel(a.model),
-      pageContext: seen.slice(0, 6000) || null,
+      content,
+      threadId: a.threadId ?? null,
+      agentId: a.agentId ?? null,
+      model: selectedModel(a.model),
+      pageContext: stringifyCut(a.pageContext, 6000),
+      uiSnapshot: stringifyCut(a.uiSnapshot, 30000),
+      canAct: Boolean(a.canAct),
+      screenId: stringifyCut(a.screenId, 80),
+      chainId: stringifyCut(a.chainId, 80),
       attachmentName: a.attachedAssetName ?? (a.imageDataUrl ? "gambar layar" : null),
     });
     return null;
+  },
+  "rooms:resolveUiActionPlan": (a) => {
+    const body: Args = { planId: a.planId, status: a.status };
+    if (a.completedSteps !== undefined) body.completedSteps = a.completedSteps;
+    if (a.error !== undefined) body.error = a.error;
+    return serverSend("PATCH", `/room-messages/${id(a.messageId)}/ui-plan`, body);
+  },
+  "rooms:submitUiInspectionResult": (a) => {
+    const body: Args = { planId: a.planId };
+    const uiSnapshot = stringifyCut(a.uiSnapshot, 30000);
+    if (uiSnapshot !== null) body.uiSnapshot = uiSnapshot;
+    const pageContext = cleanInspectionPageContext(a.pageContext);
+    if (pageContext !== undefined) body.pageContext = pageContext;
+    if (a.error !== undefined) body.error = a.error;
+    return serverSend("POST", `/room-messages/${id(a.messageId)}/ui-plan/inspection`, body);
   },
   "test_chat:send": async (a) => {
     const res = await post(`/agents/${id(a.agentId)}/test-chat`, {

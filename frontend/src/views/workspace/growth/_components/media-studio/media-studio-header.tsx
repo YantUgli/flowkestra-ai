@@ -367,6 +367,11 @@ export function MediaStudioHeader({
           variant="default"
           disabled={saving}
           title="Send artwork to Posting Calendar Inbox (stays in editor)"
+          data-omni-effect={
+            onOpenSchedule
+              ? "Konten disimpan lalu langsung dikirim ke Posting Calendar Inbox, tanpa memilih tanggal."
+              : undefined
+          }
           onClick={() =>
             onOpenSchedule ? onOpenSchedule() : onOpenCalendar()
           }

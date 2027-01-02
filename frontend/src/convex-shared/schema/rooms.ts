@@ -66,6 +66,9 @@ export const uiActionPlan = v.object({
   executedAt: v.optional(v.string()),
   resolvedAt: v.optional(v.string()),
   resolvedByName: v.optional(v.string()),
+  screenId: v.optional(v.string()),
+  chainId: v.optional(v.string()),
+  isMine: v.optional(v.boolean()),
 });
 export type UiActionPlan = Infer<typeof uiActionPlan>;
 

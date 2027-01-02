@@ -713,6 +713,7 @@ const RoomMessage = memo(function RoomMessage({
               (message.uiActionPlan.status === "proposed" ||
                 message.uiActionPlan.status === "stopped" ||
                 message.uiActionPlan.status === "approved" ||
+                message.uiActionPlan.status === "completed" ||
                 Boolean(message.uiActionPlan.error)) && (
                 <UiActionPlanCard
                   messageId={message._id}

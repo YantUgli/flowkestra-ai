@@ -160,6 +160,8 @@ type ProjectChatPanelProps = {
   firstVisitGreeting?: ReactNode;
 };
 
+const SCREEN_ID = `scr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
 const MAJOR_AREA_LABELS: Record<string, string> = {
   "creative-social": "Studio konten",
   marketing: "Marketing",
@@ -396,6 +398,7 @@ export default function ProjectChatPanel({
   const { zoom, resetZoom } = useChatZoom(messagesScrollRef);
 
   const [creatingThread, setCreatingThread] = useState(false);
+  const [awaitingReply, setAwaitingReply] = useState(false);
   const [confirmClearChat, setConfirmClearChat] = useState(false);
   const [clearingChat, setClearingChat] = useState(false);
   const [savingMeetingDecisions, setSavingMeetingDecisions] = useState(false);
@@ -453,6 +456,7 @@ export default function ProjectChatPanel({
   const seenPlanIdsRef = useRef<Set<string>>(new Set());
   const seededPlansKeyRef = useRef<string | null>(null);
   const lastConsumedQueuedIdRef = useRef<string | null>(null);
+  const lastChainIdRef = useRef<string | null>(null);
 
   const last = messages?.at(-1);
   const lastHasOnboardingStepCard = Boolean(
@@ -645,6 +649,18 @@ export default function ProjectChatPanel({
     routeExternalBuildPatchFallback,
   ]);
 
+  const setCursorChatThread = agentCursor?.setChatThread;
+  const cursorChatTitle = pageContext?.title?.trim() || roomName;
+  useEffect(() => {
+    if (!setCursorChatThread || !allowContinuation) return;
+    setCursorChatThread(
+      effectiveThreadId
+        ? { workspaceId, roomId: feedRoomId, threadId: effectiveThreadId, title: cursorChatTitle }
+        : null,
+    );
+    return () => setCursorChatThread(null);
+  }, [setCursorChatThread, allowContinuation, workspaceId, feedRoomId, effectiveThreadId, cursorChatTitle]);
+
   const threadPlanKey = `${feedRoomId}:${effectiveThreadId ?? "main"}`;
   useEffect(() => {
     if (!messages) return;
@@ -674,13 +690,20 @@ export default function ProjectChatPanel({
       );
 
       if (plan.status === "approved" && !alreadyStartedOrDone) {
-        if (actRef.current && runCursorPlan) {
+        // Rooms are shared, so only execute plans requested from this exact tab/screen.
+        if (
+          actRef.current &&
+          runCursorPlan &&
+          plan.isMine === true &&
+          plan.screenId === SCREEN_ID
+        ) {
           seenPlanIdsRef.current.add(plan.id);
           void runCursorPlan({
             messageId: m._id,
             workspaceId,
             plan,
             getPageContext: getLatestPageContext,
+            auto: true,
           });
         }
       } else if (
@@ -784,9 +807,11 @@ export default function ProjectChatPanel({
         Boolean(panelRef.current?.closest('[aria-hidden="true"]')) ||
         (Boolean(document.querySelector('[data-presentation-stage="true"]')) &&
           !panelRef.current?.closest('[data-presentation-stage="true"]'));
+      const chainId = `chn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      lastChainIdRef.current = chainId;
       if (effectiveCanAct && !isPassive) {
-        actGraceUntilRef.current = Date.now() + 3000;
-        agentCursor?.beginActSession(cosName, "Reading screen & thinking...");
+        actGraceUntilRef.current = Date.now() + 2500;
+        agentCursor?.beginActSession(cosName, "Membaca layar...");
       }
       const currentBuildTargetTab = bridge?.getBuildTargetTab();
       const storedLandingDraft = bridge?.getActiveLandingDraft?.(workspaceId) ?? null;
@@ -800,32 +825,44 @@ export default function ProjectChatPanel({
               returnPath: storedLandingDraft.returnPath,
             }
           : undefined;
-      await send({
-        roomId: feedRoomId,
-        ...(!isMeeting ? { contextRoomId } : {}),
-        threadId: targetThreadId,
-        content: finalContent,
-        pageContext: resolvedPageContext,
-        uiSnapshot,
-        activeCanvasItemId,
-        userEditedCanvas: userEditedCanvas || undefined,
-        imageDataUrl: payload.imageDataUrl || autoSnapshot,
-        ...(attachedAssetStorageId
-          ? {
-              attachedAssetStorageId,
-              ...(attachedAssetName ? { attachedAssetName } : {}),
-            }
-          : {}),
-        canPushToCenterPane: bridge?.hasCenterPaneTarget() ?? false,
-        buildTargetTab: currentBuildTargetTab,
-        ...(originatingLandingDraft ? { originatingLandingDraft } : {}),
-        hasPresentationBoard: hasBoardStage,
-        canAct: effectiveCanAct,
-        reasoningMode: payload.reasoningMode,
-        ...(extraOpts?.hiddenFromFeed ? { hiddenFromFeed: true } : {}),
-      });
+      setAwaitingReply(true);
+      try {
+        await send({
+          roomId: feedRoomId,
+          ...(!isMeeting ? { contextRoomId } : {}),
+          threadId: targetThreadId,
+          content: finalContent,
+          pageContext: resolvedPageContext,
+          uiSnapshot,
+          activeCanvasItemId,
+          userEditedCanvas: userEditedCanvas || undefined,
+          imageDataUrl: payload.imageDataUrl || autoSnapshot,
+          ...(attachedAssetStorageId
+            ? {
+                attachedAssetStorageId,
+                ...(attachedAssetName ? { attachedAssetName } : {}),
+              }
+            : {}),
+          canPushToCenterPane: bridge?.hasCenterPaneTarget() ?? false,
+          buildTargetTab: currentBuildTargetTab,
+          ...(originatingLandingDraft ? { originatingLandingDraft } : {}),
+          hasPresentationBoard: hasBoardStage,
+          canAct: effectiveCanAct,
+          screenId: SCREEN_ID,
+          chainId,
+          reasoningMode: payload.reasoningMode,
+          ...(extraOpts?.hiddenFromFeed ? { hiddenFromFeed: true } : {}),
+        });
+        if (effectiveCanAct && !isPassive) {
+          actGraceUntilRef.current = Date.now() + 2500;
+        }
+      } finally {
+        setAwaitingReply(false);
+      }
       return true;
     } catch (error) {
+      actGraceUntilRef.current = 0;
+      agentCursor?.finishActSession();
       toast.error(getErrorMessage(error, "Pesan gagal dikirim"));
       return false;
     }
@@ -1001,7 +1038,7 @@ export default function ProjectChatPanel({
   };
 
   const chatTitle = activeThread?.title ?? "Obrolan baru";
-  const isBusy = live.length > 0 || Boolean(agentCursor?.isRunning);
+  const isBusy = awaitingReply || live.length > 0 || Boolean(agentCursor?.isRunning);
   const isGroupRoom = isMeeting || participantUserIds.length > 1 || feedParticipants.length > 1;
   const primaryAgent = giaAgent ?? feedParticipants[0];
   const primaryAgentFirstName = primaryAgent?.name.trim().split(/\s+/)[0] || "AI";
@@ -1025,6 +1062,9 @@ export default function ProjectChatPanel({
   };
 
   const handleStopAll = () => {
+    if (lastChainIdRef.current) {
+      agentCursor?.stopChain(lastChainIdRef.current);
+    }
     agentCursor?.stopActivePlan();
     live.forEach((m) => void stop({ messageId: m._id }));
   };
@@ -1293,7 +1333,7 @@ export default function ProjectChatPanel({
   useEffect(() => {
     if (!canAct || cursorRunning || live.length === 0) return;
     if (isPanelShadowedByPresentation()) return;
-    beginActSession?.(liveAgentName || cosName, liveProgressText || "Thinking...");
+    beginActSession?.(liveAgentName || cosName, liveProgressText || "Berpikir...");
   }, [canAct, cursorRunning, live.length, liveProgressText, liveAgentName, cosName, beginActSession]);
 
   // Glide the emerald Act cursor directly onto any board block updated by backend tools during an Act session
@@ -1339,7 +1379,14 @@ export default function ProjectChatPanel({
 
   useEffect(() => {
     if (isPanelShadowedByPresentation()) return;
-    if (!cursorVisible || cursorSticky || cursorRunning || hasPendingApprovedPlan || live.length > 0) {
+    if (
+      !cursorVisible ||
+      cursorSticky ||
+      cursorRunning ||
+      awaitingReply ||
+      hasPendingApprovedPlan ||
+      live.length > 0
+    ) {
       return;
     }
     if (cursorPhase === "thinking" || cursorPhase === "acting") {
@@ -1356,6 +1403,7 @@ export default function ProjectChatPanel({
     cursorSticky,
     cursorRunning,
     cursorPhase,
+    awaitingReply,
     hasPendingApprovedPlan,
     live.length,
     finishActSession,

@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api.js";
 import type { Id } from "@/convex/_generated/dataModel.d.ts";
 import type { UiActionPlan, UiActionStep } from "@/convex/schema/rooms.ts";
+import { getErrorMessage } from "@/lib/errors.ts";
+import { isRiskyLabel } from "@/lib/ui-action-risk.ts";
 import {
   collectRecentWorkspaceErrors,
   collectWorkspaceUiSnapshot,
@@ -22,6 +24,7 @@ import {
   isElementInAllowedWorkspaceBoundary,
   isSensitiveElement,
 } from "./collect-ui-snapshot.ts";
+import { useRightPane } from "./use-right-pane.ts";
 import { useOptionalWorkspaceEditorBridge } from "./workspace-editor-bridge-core.ts";
 import { captureWorkspaceSnapshot } from "../meeting/_lib/capture-board.ts";
 
@@ -62,6 +65,15 @@ export type RunPlanInput = {
   plan: UiActionPlan;
   getPageContext?: () => string;
   allowResume?: boolean;
+  auto?: boolean;
+};
+
+/** The chat that is open now. It has to stay open when a plan leaves the page, or nothing picks up the next steps. */
+export type CursorChatThread = {
+  workspaceId: Id<"workspaces">;
+  roomId: Id<"rooms">;
+  threadId: Id<"projectThreads">;
+  title: string;
 };
 
 export type AgentCursorContextValue = {
@@ -73,6 +85,8 @@ export type AgentCursorContextValue = {
   undoPlan: (messageId: Id<"roomMessages">) => Promise<boolean>;
   runPlan: (input: RunPlanInput) => Promise<void>;
   stopActivePlan: () => void;
+  stopChain: (chainId: string) => void;
+  setChatThread: (thread: CursorChatThread | null) => void;
   beginActSession: (
     agentName?: string,
     thought?: string,
@@ -339,12 +353,85 @@ function isElementVisibleForInteraction(el: Element): boolean {
   return true;
 }
 
+function refuseRiskyLabel(label: string): never {
+  throw new Error(`"${label}" perlu persetujuanmu dulu. Klik sendiri, atau minta GIA mengajukannya.`);
+}
+
+function assertNotRiskyAction(
+  el: Element,
+  requiresApproval: boolean,
+  options?: { checkAlertDialog?: boolean; value?: string },
+): void {
+  if (requiresApproval) return;
+  const label = extractElementLabel(el);
+  if (options?.checkAlertDialog && el.closest('[role="alertdialog"]')) {
+    refuseRiskyLabel(label || "Konfirmasi");
+  }
+  if (isRiskyLabel(label)) {
+    refuseRiskyLabel(label);
+  }
+  if (options?.value !== undefined && isRiskyLabel(options.value)) {
+    refuseRiskyLabel(options.value);
+  }
+}
+
+const NON_TEXT_INPUT_TYPES = new Set(["button", "checkbox", "image", "radio", "range", "reset", "submit"]);
+
+/** Enter in a message box may send it at once, and only searching is known to be harmless. */
+function enterMaySubmit(el: Element): boolean {
+  const isTextField =
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(el.type)) ||
+    (el instanceof HTMLElement && el.isContentEditable);
+  if (!isTextField) return false;
+  const isSearch =
+    (el instanceof HTMLInputElement && el.type === "search") ||
+    ["searchbox", "combobox"].includes(el.getAttribute("role") ?? "") ||
+    /\b(?:cari|search)\b/i.test(extractElementLabel(el));
+  return !isSearch;
+}
+
+function isDisabledControl(el: Element): boolean {
+  return el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
+}
+
+function assertNotRiskyEnterTarget(el: Element): void {
+  if (el.closest('[role="alertdialog"]') || enterMaySubmit(el)) {
+    refuseRiskyLabel(`Enter di ${extractElementLabel(el) || "kolom ini"}`);
+  }
+  if (
+    el.matches(
+      'button, a[href], input[type="submit"], input[type="button"], [role="button"], [role="link"]',
+    )
+  ) {
+    const label = extractElementLabel(el);
+    if (isRiskyLabel(label)) {
+      refuseRiskyLabel(label);
+    }
+  }
+  if (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+  ) {
+    const submitBtn = el.form?.querySelector(
+      'button[type="submit"], input[type="submit"], button:not([type])',
+    );
+    if (submitBtn) {
+      const submitLabel = extractElementLabel(submitBtn);
+      if (isRiskyLabel(submitLabel)) {
+        refuseRiskyLabel(submitLabel);
+      }
+    }
+  }
+}
+
 function assertAllowedTargetElement(el: Element, labelHint: string): void {
   if (el.closest('[data-right-pane], [data-omni-cursor-overlay]')) {
-    throw new UiTargetSecurityError(`Refused action on out-of-scope element "${labelHint}".`);
+    throw new UiTargetSecurityError(`GIA tidak boleh menyentuh "${labelHint}".`);
   }
   if (!isElementInAllowedWorkspaceBoundary(el) || isSensitiveElement(el, extractElementLabel(el))) {
-    throw new UiTargetSecurityError(`Refused action on protected or sensitive field "${labelHint}".`);
+    throw new UiTargetSecurityError(`GIA tidak boleh menyentuh "${labelHint}".`);
   }
 }
 
@@ -412,14 +499,15 @@ function findTargetElement(step: UiActionStep): Element {
     for (const el of candidates) {
       if (!isElementVisibleForInteraction(el)) continue;
       const lbl = normalizeLabel(extractElementLabel(el));
-      if (lbl && (lbl.includes(wanted) || wanted.includes(lbl))) {
+      // Very short labels are part of almost anything, and the wrong button would be clicked.
+      if (Math.min(lbl.length, wanted.length) >= 4 && (lbl.includes(wanted) || wanted.includes(lbl))) {
         assertAllowedTargetElement(el, labelHint);
         return el;
       }
     }
   }
 
-  throw new Error(`Could not find "${labelHint}" on the current screen.`);
+  throw new Error(`"${labelHint}" tidak ditemukan di layar ini.`);
 }
 
 async function waitForTargetElement(
@@ -497,7 +585,11 @@ function dispatchHoverAction(el: Element): void {
   el.dispatchEvent(new MouseEvent("mousemove", eventInit));
 }
 
-function dispatchPressKeyAction(target: Element, rawKey: string): void {
+function dispatchPressKeyAction(
+  target: Element,
+  rawKey: string,
+  requiresApproval: boolean,
+): void {
   const key = rawKey.trim() || "Enter";
   if (target instanceof HTMLElement && !target.closest("[data-right-pane], [data-omni-cursor-overlay]")) {
     target.focus({ preventScroll: true });
@@ -507,6 +599,9 @@ function dispatchPressKeyAction(target: Element, rawKey: string): void {
     !document.activeElement.closest("[data-right-pane], [data-omni-cursor-overlay]")
       ? document.activeElement
       : target;
+  if (!requiresApproval && key.toLowerCase() === "enter") {
+    assertNotRiskyEnterTarget(eventTarget);
+  }
   const keyInit: KeyboardEventInit = {
     key,
     code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
@@ -605,13 +700,14 @@ function dispatchTypeAction(el: Element, value: string): void {
     return;
   }
 
-  throw new Error("Target element is not an editable text field.");
+  throw new Error("Bagian ini tidak bisa diketik.");
 }
 
 async function dispatchSelectAction(
   el: Element,
   desiredValue: string,
   signal: AbortSignal,
+  requiresApproval: boolean,
 ): Promise<void> {
   const wanted = desiredValue.trim();
   const wantedLower = wanted.toLowerCase();
@@ -625,7 +721,7 @@ async function dispatchSelectAction(
       options.find((opt) => normalizeLabel(opt.textContent ?? "") === wantedLower) ??
       options.find((opt) => normalizeLabel(opt.textContent ?? "").includes(wantedLower));
     if (!match) {
-      throw new Error(`Option "${wanted}" not found in select control.`);
+      throw new Error(`Pilihan "${wanted}" tidak ditemukan.`);
     }
     setNativeControlValue(el, match.value);
     return;
@@ -644,7 +740,14 @@ async function dispatchSelectAction(
 
     if (!match) {
       el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      throw new Error(`Option "${wanted}" not found in dropdown.`);
+      throw new Error(`Pilihan "${wanted}" tidak ditemukan.`);
+    }
+    if (!requiresApproval) {
+      const matchLabel = extractElementLabel(match);
+      if (match.closest('[role="alertdialog"]') || isRiskyLabel(matchLabel)) {
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        refuseRiskyLabel(matchLabel || wanted);
+      }
     }
     dispatchPointerAndClick(match);
     await abortableSleep(POST_ACTION_PAUSE_MS, signal);
@@ -851,6 +954,29 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
   const resolveUiActionPlan = useMutation(api.rooms.resolveUiActionPlan);
   const submitUiInspectionResult = useMutation(api.rooms.submitUiInspectionResult);
   const bridge = useOptionalWorkspaceEditorBridge();
+  const rightPane = useRightPane();
+  const rightPaneRef = useRef(rightPane);
+  useEffect(() => {
+    rightPaneRef.current = rightPane;
+  }, [rightPane]);
+  const chatThreadRef = useRef<CursorChatThread | null>(null);
+  const setChatThread = useCallback((thread: CursorChatThread | null) => {
+    chatThreadRef.current = thread;
+  }, []);
+  /** Every area has its own chat, so this one is pinned before the page changes. */
+  const keepChatOpen = useCallback((workspaceId: string) => {
+    const pane = rightPaneRef.current;
+    const chat = chatThreadRef.current;
+    if (!pane?.setPinnedFollowThread || !chat || chat.workspaceId !== workspaceId) return;
+    pane.setOpen(true);
+    if (pane.pinnedFollowThread?.workspaceId === workspaceId) return;
+    pane.setPinnedFollowThread({
+      ...chat,
+      route: `${window.location.pathname}${window.location.search}`,
+      source: "auto",
+      label: chat.title,
+    });
+  }, []);
 
   const [cursorState, setCursorState] = useState<AgentCursorState>(INITIAL_CURSOR_STATE);
   const [activePlanProgress, setActivePlanProgress] = useState<Record<string, PlanProgressState>>(
@@ -861,19 +987,22 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
   const [undonePlanIds, setUndonePlanIds] = useState<Record<string, boolean>>({});
 
   const startedPlanIdsRef = useRef<Set<string>>(new Set());
+  const stoppedChainIdsRef = useRef<Set<string>>(new Set());
   const undoRecordsRef = useRef<Record<string, PlanUndoRecord>>({});
   const activeRunRef = useRef<{
     abortController: AbortController;
     messageId: Id<"roomMessages">;
     workspaceId: Id<"workspaces">;
     planId: string;
+    chainId?: string;
+    waitingForInspection?: boolean;
     completedSteps: number;
   } | null>(null);
 
   const beginActSession = useCallback(
     (
       agentName = "Agent",
-      thought = "Thinking...",
+      thought = "Berpikir...",
       options?: { sticky?: boolean },
     ) => {
       const origin = getActButtonOrigin();
@@ -884,7 +1013,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
           return {
             ...prev,
             agentName: agentName || prev.agentName,
-            thought: thought || prev.thought || "Thinking...",
+            thought: thought || prev.thought || "Berpikir...",
             phase: prev.phase === "idle" ? "thinking" : prev.phase,
             thinkingSince: prev.thinkingSince ?? Date.now(),
             stickySpotlight,
@@ -897,7 +1026,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
           y: origin.y,
           agentName,
           agentColor: "emerald",
-          thought: thought || "Thinking...",
+          thought: thought || "Berpikir...",
           phase: "thinking",
           thinkingSince: Date.now(),
           targetRect: null,
@@ -1033,6 +1162,11 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const stopChain = useCallback((chainId: string) => {
+    if (!chainId) return;
+    stoppedChainIdsRef.current.add(chainId);
+  }, []);
+
   const stopActivePlan = useCallback(() => {
     const current = activeRunRef.current;
     activeRunRef.current = null;
@@ -1040,6 +1174,9 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
     finishActSession();
 
     if (!current) return;
+    if (current.chainId) {
+      stoppedChainIdsRef.current.add(current.chainId);
+    }
     current.abortController.abort();
     // Allow inspect plans to be cleanly resumed later if stopped.
     startedPlanIdsRef.current.delete(current.planId);
@@ -1086,7 +1223,11 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
       plan,
       getPageContext,
       allowResume,
+      auto,
     }: RunPlanInput) => {
+      if (plan.chainId && auto && stoppedChainIdsRef.current.has(plan.chainId)) {
+        return;
+      }
       if (allowResume && plan.mode === "inspect") {
         startedPlanIdsRef.current.delete(plan.id);
       }
@@ -1095,8 +1236,18 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
       }
       startedPlanIdsRef.current.add(plan.id);
 
-      if (activeRunRef.current) {
+      const previousRun = activeRunRef.current;
+      // Avoid stopping an inspect plan that is only waiting for the server to return the next plan in the same chain.
+      const isChainHandoff = Boolean(
+        previousRun?.waitingForInspection &&
+          plan.chainId &&
+          previousRun.chainId === plan.chainId,
+      );
+      if (previousRun && !isChainHandoff) {
         stopActivePlan();
+      }
+      if (plan.chainId && !auto) {
+        stoppedChainIdsRef.current.delete(plan.chainId);
       }
 
       const abortController = new AbortController();
@@ -1114,6 +1265,8 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
         messageId,
         workspaceId,
         planId: plan.id,
+        chainId: plan.chainId,
+        waitingForInspection: false,
         completedSteps: 0,
       };
       setIsRunning(true);
@@ -1147,7 +1300,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
           y: prev.visible ? prev.y : origin.y,
           agentName,
           agentColor,
-          thought: plan.summary || "Starting...",
+          thought: plan.summary || "Memulai...",
           phase: "acting",
           thinkingSince: undefined,
           targetRect: null,
@@ -1195,6 +1348,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             });
             await abortableSleep(GLIDE_PAUSE_MS, signal);
             didNavigate = true;
+            if (plan.mode === "inspect") keepChatOpen(workspaceId);
             navigate(targetPath);
             await abortableSleep(POST_ACTION_PAUSE_MS, signal);
           } else if (step.action === "scroll") {
@@ -1333,7 +1487,11 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
                 : null,
             });
             await abortableSleep(GLIDE_PAUSE_MS, signal);
-            dispatchPressKeyAction(resolvedTarget, step.value ?? step.targetLabel ?? "Enter");
+            dispatchPressKeyAction(
+              resolvedTarget,
+              step.value ?? step.targetLabel ?? "Enter",
+              plan.requiresApproval,
+            );
             await abortableSleep(POST_ACTION_PAUSE_MS, signal);
           } else {
             const studioFrameForInspect =
@@ -1453,7 +1611,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
                       ? ` Available Landing Page sections: ${scrollRes.availableSections.join(", ")}.`
                       : "";
                     throw new Error(
-                      `${err instanceof Error ? err.message : `Could not find "${step.targetLabel}"`}${avail}`,
+                      `${err instanceof Error ? err.message : `"${step.targetLabel}" tidak ditemukan di layar ini.`}${avail}`,
                       { cause: err },
                     );
                   }
@@ -1489,7 +1647,12 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             });
             await abortableSleep(GLIDE_PAUSE_MS, signal);
 
+            if (step.action !== "hover" && isDisabledControl(targetEl)) {
+              throw new Error(`"${step.targetLabel}" belum aktif di layar ini.`);
+            }
+
             if (step.action === "toggle") {
+              assertNotRiskyAction(targetEl, plan.requiresApproval, { checkAlertDialog: true });
               domUndoSteps.push({
                 kind: "dom_toggle",
                 targetId: targetEl.getAttribute("data-omni-ui-id") ?? step.targetId,
@@ -1500,6 +1663,10 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
               dispatchPointerAndClick(targetEl);
               setCursorState((prev) => ({ ...prev, clicking: false }));
             } else if (step.action === "click") {
+              assertNotRiskyAction(targetEl, plan.requiresApproval, { checkAlertDialog: true });
+              if (targetEl.closest('a[href], [role="link"], [data-sidebar="sidebar"], [data-omni-region="sidebar"]')) {
+                keepChatOpen(workspaceId);
+              }
               const existingUiId = targetEl.getAttribute("data-omni-ui-id");
               const docBlockContainer = targetEl.closest("[data-doc-block]") ?? targetEl.parentElement;
               const wasClickToEdit = targetEl.hasAttribute("data-omni-click-to-edit");
@@ -1558,6 +1725,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
               }
               dispatchTypeAction(resolvedTargetEl, textToType);
             } else if (step.action === "select") {
+              assertNotRiskyAction(targetEl, plan.requiresApproval, { value: step.value ?? "" });
               const previousValue =
                 targetEl instanceof HTMLSelectElement ? targetEl.value : undefined;
               if (previousValue !== undefined) {
@@ -1571,7 +1739,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
               setCursorState((prev) => ({ ...prev, clicking: true }));
               await abortableSleep(CLICK_PULSE_MS, signal);
               setCursorState((prev) => ({ ...prev, clicking: false }));
-              await dispatchSelectAction(targetEl, step.value ?? "", signal);
+              await dispatchSelectAction(targetEl, step.value ?? "", signal, plan.requiresApproval);
             }
 
             await abortableSleep(POST_ACTION_PAUSE_MS, signal);
@@ -1627,7 +1795,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             visible: true,
             phase: "thinking",
             thinkingSince: Date.now(),
-            thought: "Waiting for screen to load...",
+            thought: "Menunggu halaman terbuka...",
             targetRect: null,
             clicking: false,
           }));
@@ -1649,13 +1817,13 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
 
         if (plan.mode === "inspect" && inspectSettleResult?.interruptedByNavigation) {
           const navError =
-            "Inspection paused because the page changed before loading finished. Click Resume to inspect again.";
+            "Terhenti karena halamannya berubah. Klik Lanjutkan untuk mencoba lagi.";
           startedPlanIdsRef.current.delete(plan.id);
           if (activeRunRef.current?.planId === plan.id) {
             activeRunRef.current = null;
+            setIsRunning(false);
+            finishActSession();
           }
-          setIsRunning(false);
-          finishActSession();
           setActivePlanProgress((prev) => {
             const current = prev[messageId];
             if (!current) return prev;
@@ -1703,6 +1871,18 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
         });
 
         if (plan.mode === "inspect") {
+          if (activeRunRef.current?.planId === plan.id) {
+            activeRunRef.current.waitingForInspection = true;
+          }
+          setCursorState((prev) => ({
+            ...prev,
+            visible: true,
+            phase: "thinking",
+            thinkingSince: Date.now(),
+            thought: "Membaca layar baru...",
+            targetRect: null,
+            clicking: false,
+          }));
           const rawSnapshot = collectWorkspaceUiSnapshot();
           const finalUrl =
             inspectSettleResult?.finalUrl ||
@@ -1722,13 +1902,16 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             planId: plan.id,
             ...(uiSnapshot ? { uiSnapshot } : {}),
             ...(pageContext ? { pageContext } : {}),
-          }).catch(async () => {
+          }).catch(async (inspectErr: unknown) => {
+            const inspectMsg = getErrorMessage(inspectErr, "GIA belum bisa melanjutkan");
+            toast.error(inspectMsg);
             await resolveUiActionPlan({
               messageId,
               workspaceId,
               planId: plan.id,
-              status: "completed",
+              status: "stopped",
               completedSteps,
+              error: inspectMsg,
             }).catch(() => {});
           });
         } else {
@@ -1742,8 +1925,9 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
         }
         if (activeRunRef.current?.planId === plan.id) {
           activeRunRef.current = null;
+          setIsRunning(false);
+          finishActSession();
         }
-        setIsRunning(false);
       } catch (error: unknown) {
         if (isAbortError(error)) {
           // stopActivePlan handles explicit Stop; also surface clean interrupted status on unmount/navigation abort.
@@ -1755,7 +1939,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             if (plan.mode === "inspect") {
               startedPlanIdsRef.current.delete(plan.id);
               const interruptMsg =
-                "Inspection was interrupted before the target screen finished loading. Click Resume to try again.";
+                "Terhenti karena halamannya berubah. Klik Lanjutkan untuk mencoba lagi.";
               setActivePlanProgress((prev) => {
                 const current = prev[messageId];
                 if (!current) return prev;
@@ -1783,10 +1967,8 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
         }
 
         const errMessage =
-          error instanceof Error ? error.message : "Could not complete UI action step.";
-        if (activeRunRef.current?.planId === plan.id) {
-          activeRunRef.current = null;
-        }
+          error instanceof Error ? error.message : "Langkah ini gagal dijalankan.";
+        const wasStillActive = activeRunRef.current?.planId === plan.id;
         if (completedSteps > 0 && (bridgeRestores.length > 0 || domUndoSteps.length > 0 || didNavigate)) {
           undoRecordsRef.current[messageId] = {
             planId: plan.id,
@@ -1796,8 +1978,11 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
           };
           setUndoAvailableIds((prev) => ({ ...prev, [messageId]: true }));
         }
-        setIsRunning(false);
-        finishActSession();
+        if (wasStillActive) {
+          activeRunRef.current = null;
+          setIsRunning(false);
+          finishActSession();
+        }
 
         setActivePlanProgress((prev) => {
           const current = prev[messageId];
@@ -1835,7 +2020,8 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
             ...(uiSnapshot ? { uiSnapshot } : {}),
             ...(pageContext ? { pageContext } : {}),
             error: errMessage,
-          }).catch(async () => {
+          }).catch(async (inspectErr: unknown) => {
+            toast.error(getErrorMessage(inspectErr, "GIA belum bisa melanjutkan"));
             await resolveUiActionPlan({
               messageId,
               workspaceId,
@@ -1857,7 +2043,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [bridge, finishActSession, navigate, resolveUiActionPlan, stopActivePlan, submitUiInspectionResult],
+    [bridge, finishActSession, keepChatOpen, navigate, resolveUiActionPlan, stopActivePlan, submitUiInspectionResult],
   );
 
   const canUndo = useCallback(
@@ -1908,7 +2094,7 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
       }
 
       setUndonePlanIds((prev) => ({ ...prev, [messageId]: true }));
-      toast.success("Reverted Inspector changes");
+      toast.success("Perubahan dari GIA diurungkan");
       return true;
     },
     [navigate, undonePlanIds],
@@ -1961,6 +2147,8 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
       undoPlan,
       runPlan,
       stopActivePlan,
+      stopChain,
+      setChatThread,
       beginActSession,
       focusStageTarget,
       finishActSession,
@@ -1973,6 +2161,8 @@ export function AgentCursorProvider({ children }: { children: ReactNode }) {
       undoPlan,
       runPlan,
       stopActivePlan,
+      stopChain,
+      setChatThread,
       beginActSession,
       focusStageTarget,
       finishActSession,

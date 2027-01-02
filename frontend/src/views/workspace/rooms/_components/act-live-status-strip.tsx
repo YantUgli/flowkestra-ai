@@ -177,7 +177,7 @@ export function deriveLiveActStatus(params: {
     const stepText =
       lastMsg.uiActionPlan.steps?.[0]?.thought?.trim() ||
       lastMsg.uiActionPlan.summary?.trim() ||
-      "Running page action...";
+      "Menjalankan langkah...";
     return {
       agentName: lastMsg.senderName,
       label: stepText,
@@ -224,7 +224,7 @@ export function ActLiveStatusStrip({
           className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-destructive-foreground transition hover:bg-destructive"
         >
           <Square className="size-2.5 fill-current" />
-          Stop
+          Hentikan
         </button>
       )}
     </div>

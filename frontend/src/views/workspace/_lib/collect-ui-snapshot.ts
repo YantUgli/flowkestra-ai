@@ -74,6 +74,15 @@ export type UiSnapshotElement = {
   currentValue?: string;
   checked?: boolean;
   disabled?: boolean;
+  /** The page or tab that is already open. */
+  current?: boolean;
+  /** Clicking it only opens a menu, so the contents still have to be read. */
+  opensMenu?: boolean;
+  /** The button that opens the menu this element sits in. */
+  openedById?: string;
+  openedByLabel?: string;
+  /** What the button really does, when its label alone would mislead. Set with data-omni-effect. */
+  effect?: string;
 };
 
 export type WorkspaceUiSnapshot = {
@@ -438,6 +447,26 @@ function readElementValue(el: Element): { currentValue?: string; checked?: boole
   return {};
 }
 
+function isCurrentPageOrTab(el: Element): boolean {
+  const ariaCurrent = el.getAttribute("aria-current");
+  return (
+    (ariaCurrent !== null && ariaCurrent !== "false") ||
+    (el.matches("a[href]") && el.getAttribute("data-active") === "true") ||
+    (el.getAttribute("role") === "tab" && el.getAttribute("aria-selected") === "true")
+  );
+}
+
+function readMenuLinks(el: Element): Pick<UiSnapshotElement, "opensMenu" | "openedById" | "openedByLabel"> {
+  const popup = el.getAttribute("aria-haspopup");
+  const triggerId = el.closest('[role="menu"]')?.getAttribute("aria-labelledby");
+  const trigger = triggerId ? el.ownerDocument.getElementById(triggerId) : null;
+  const openedById = trigger?.getAttribute("data-omni-ui-id");
+  return {
+    ...(popup === "menu" || popup === "true" ? { opensMenu: true } : {}),
+    ...(trigger && openedById ? { openedById, openedByLabel: extractElementLabel(trigger) } : {}),
+  };
+}
+
 function syncCounterFromDom(doc: Document): void {
   const existing = doc.querySelectorAll("[data-omni-ui-id]");
   for (const el of existing) {
@@ -670,6 +699,7 @@ export function collectWorkspaceUiSnapshot(doc: Document = document): string | u
     }
 
     const uiId = assignOrReuseUiId(el, usedIds);
+    const effect = el.getAttribute("data-omni-effect")?.trim();
     const item: UiSnapshotElement = {
       uiId,
       region,
@@ -679,6 +709,9 @@ export function collectWorkspaceUiSnapshot(doc: Document = document): string | u
       ...(currentValue !== undefined ? { currentValue } : {}),
       ...(checked !== undefined ? { checked } : {}),
       ...(disabled ? { disabled: true } : {}),
+      ...(isCurrentPageOrTab(el) ? { current: true } : {}),
+      ...readMenuLinks(el),
+      ...(effect ? { effect } : {}),
     };
     elements.push(item);
   }

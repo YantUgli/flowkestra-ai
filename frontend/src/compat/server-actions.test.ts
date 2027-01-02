@@ -382,3 +382,161 @@ test("browser overrides send back the latest resume note of the same browser onl
     { action: "back", item_id: "web-2" },
   ]);
 });
+
+test("rooms:send sends snapshot separately, cuts long fields, and handles absent values", async () => {
+  const longContext = "c".repeat(6500);
+  const longSnapshot = "s".repeat(31000);
+  const longId = "x".repeat(95);
+
+  await dispatchOverride("rooms:send", {
+    roomId: "r1",
+    threadId: "t1",
+    content: "Buka halaman kontak",
+    pageContext: longContext,
+    uiSnapshot: longSnapshot,
+    canAct: true,
+    screenId: longId,
+    chainId: longId,
+  });
+  await dispatchOverride("rooms:send", {
+    roomId: "r2",
+    content: "Halo dari lounge",
+    pageContext: { title: "Lounge", url: "/lounge" },
+  });
+
+  assert.deepEqual(calls[0], {
+    method: "POST",
+    path: "/rooms/r1/messages",
+    body: {
+      content: "Buka halaman kontak",
+      threadId: "t1",
+      agentId: null,
+      model: null,
+      pageContext: longContext.slice(0, 6000),
+      uiSnapshot: longSnapshot.slice(0, 30000),
+      canAct: true,
+      screenId: longId.slice(0, 80),
+      chainId: longId.slice(0, 80),
+      attachmentName: null,
+    },
+  });
+  assert.deepEqual(calls[1], {
+    method: "POST",
+    path: "/rooms/r2/messages",
+    body: {
+      content: "Halo dari lounge",
+      threadId: null,
+      agentId: null,
+      model: null,
+      pageContext: JSON.stringify({ title: "Lounge", url: "/lounge" }),
+      uiSnapshot: null,
+      canAct: false,
+      screenId: null,
+      chainId: null,
+      attachmentName: null,
+    },
+  });
+});
+
+test("ui plan overrides map method, path, body, drop screenshotDataUrl, and omit absent fields", async () => {
+  replies["/room-messages/m1/ui-plan"] = { status: "completed" };
+  replies["/room-messages/m2/ui-plan/inspection"] = { status: "ok", agent_message: { id: "a2" } };
+
+  const res1 = await dispatchOverride("rooms:resolveUiActionPlan", {
+    messageId: "m1",
+    planId: "p1",
+    status: "approved",
+  });
+  await dispatchOverride("rooms:resolveUiActionPlan", {
+    messageId: "m1",
+    planId: "p1",
+    status: "stopped",
+    completedSteps: 2,
+    error: "Dihentikan",
+  });
+
+  const hugeCtx = JSON.stringify({
+    title: "Kontak",
+    text: "t".repeat(6500),
+    screenshotDataUrl: `data:image/png;base64,${"A".repeat(20000)}`,
+  });
+  const longSnap = "u".repeat(31000);
+  const res2 = await dispatchOverride("rooms:submitUiInspectionResult", {
+    messageId: "m2",
+    planId: "p2",
+    uiSnapshot: longSnap,
+    pageContext: hugeCtx,
+  });
+  await dispatchOverride("rooms:submitUiInspectionResult", {
+    messageId: "m2",
+    planId: "p2",
+    pageContext: "n".repeat(6500),
+    error: "Gagal baca",
+  });
+  await dispatchOverride("rooms:submitUiInspectionResult", {
+    messageId: "m2",
+    planId: "p3",
+  });
+
+  assert.deepEqual(res1, { status: "completed" });
+  assert.deepEqual(res2, { status: "ok", agent_message: { id: "a2" } });
+
+  assert.deepEqual(calls[0], {
+    method: "PATCH",
+    path: "/room-messages/m1/ui-plan",
+    body: { planId: "p1", status: "approved" },
+  });
+  assert.deepEqual(calls[1], {
+    method: "PATCH",
+    path: "/room-messages/m1/ui-plan",
+    body: { planId: "p1", status: "stopped", completedSteps: 2, error: "Dihentikan" },
+  });
+
+  const inspectBody = calls[2].body as Record<string, string>;
+  assert.equal(calls[2].method, "POST");
+  assert.equal(calls[2].path, "/room-messages/m2/ui-plan/inspection");
+  assert.equal(inspectBody.planId, "p2");
+  assert.equal(inspectBody.uiSnapshot.length, 30000);
+  assert.equal(inspectBody.pageContext.length, 6000);
+  assert.equal(inspectBody.pageContext.includes("screenshotDataUrl"), false);
+  assert.equal("error" in inspectBody, false);
+
+  assert.deepEqual(calls[3], {
+    method: "POST",
+    path: "/room-messages/m2/ui-plan/inspection",
+    body: { planId: "p2", pageContext: "n".repeat(6000), error: "Gagal baca" },
+  });
+  assert.deepEqual(calls[4], {
+    method: "POST",
+    path: "/room-messages/m2/ui-plan/inspection",
+    body: { planId: "p3" },
+  });
+});
+
+test("ui plan overrides forward 403 server message as ConvexError", async () => {
+  failures["/room-messages/m1/ui-plan"] = {
+    status: 403,
+    body: { detail: "Hanya peminta yang boleh menyetujui rencana ini" },
+  };
+  failures["/room-messages/m2/ui-plan/inspection"] = {
+    status: 403,
+    body: { detail: "Akses ditolak untuk inspeksi" },
+  };
+
+  await assert.rejects(
+    dispatchOverride("rooms:resolveUiActionPlan", { messageId: "m1", planId: "p1", status: "approved" }),
+    (err: unknown) => {
+      assert.ok(err instanceof ConvexError);
+      assert.deepEqual(err.data, { message: "Hanya peminta yang boleh menyetujui rencana ini" });
+      return true;
+    },
+  );
+  await assert.rejects(
+    dispatchOverride("rooms:submitUiInspectionResult", { messageId: "m2", planId: "p2" }),
+    (err: unknown) => {
+      assert.ok(err instanceof ConvexError);
+      assert.deepEqual(err.data, { message: "Akses ditolak untuk inspeksi" });
+      return true;
+    },
+  );
+});
